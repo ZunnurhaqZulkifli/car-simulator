@@ -172,6 +172,30 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/"
 } }</script>
+<script>
+(() => { // boot errors on screen (docs/DRIVE-MODULES.md, debugging): off once main.js has run and two frames are drawn
+  const seen = new Set(), at = (f, l, c) => f ? `${f.replace(location.origin + '/', '')}:${l}:${c} ` : '';
+  const show = text => {
+    if (seen.has(text) || seen.size > 8) return;
+    seen.add(text);
+    let box = document.getElementById('boot-error');
+    if (!box) {
+      box = Object.assign(document.createElement('pre'), { id: 'boot-error', textContent: 'The drive failed to start (docs/DRIVE-MODULES.md: debugging)' });
+      box.style.cssText = 'position:fixed;z-index:99;left:16px;right:16px;top:16px;margin:0;padding:14px 16px;max-height:60vh;overflow:auto;white-space:pre-wrap;background:#2a0d0f;color:#ffd7d7;border:1px solid #ff5a5a;border-radius:8px;font:13px/1.45 ui-monospace,monospace';
+      (document.body || document.documentElement).append(box);
+    }
+    box.textContent += '\n\n' + text;
+  };
+  const onError = e => {
+    if (e instanceof ErrorEvent) show(at(e.filename, e.lineno, e.colno) + e.message + (e.error?.stack ? '\n' + e.error.stack.split('\n').slice(1, 5).join('\n') : ''));
+    else if (e.target?.tagName === 'SCRIPT' && e.target.type === 'module') show('could not load ' + (e.target.src || 'the page\'s module script') + ' or a module it imports (the Network tab says which)');
+  };
+  const onReject = e => show('unhandled rejection: ' + (e.reason?.stack ?? e.reason));
+  addEventListener('error', onError, true); // (capturing: a script that fails to load fires on itself, not up to window)
+  addEventListener('unhandledrejection', onReject);
+  window.__bootDone = () => { removeEventListener('error', onError, true); removeEventListener('unhandledrejection', onReject); };
+})();
+</script>
 </head>
 <body>
 <div id="hud">I ignition, again or hold to start · W gas · S brake · Space handbrake · A/D steer · R reverse · ←/→ signal · L lights, H high beam · C in-car view · two-finger swipe to look around · Tab car menu · Esc close
@@ -306,320 +330,9 @@ import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import NORDSCHLEIFE from './js/nordschleife.js';
 import KARAK from './js/karak.js?v=6';
-
-// The drivable cars (?car=, picked in the garage at home). Each runs on its own car page - engine, gearbox, gauges -
-// with a model of the same car as its body (?v= on its URL once the file is edited, past browsers' cached copy). A model's parts are found by matching "material|mesh|parent" names:
-// paint (repainted Black Sapphire, or paintColor), glass (its windows made clear), wheels and tyre (hung on
-// pivots that spin and steer), steering (searched for its rim, from `near` if it hides inside a bigger mesh; with
-// no `re`, the built wheel goes at `near`; `look`: how high over its centre the eye looks for the cluster; `inset`: how far short of what it sees there the cluster
-// goes, for dials deep in tubes; `size`: how wide it looks, 0.36 m at 1 m, smaller where the wheel hides more; `eye`: the driver's eye off the wheel's centre, [0, 0.3, -0.55] m; `depth`: how far behind the rim what turns reaches, 0.05 m; `tilt`: the rim's lean back in degrees, fitted in prep with `near` as its centre - no search, for a rim whose ring the search can't pick out; `from`: the car whose model it came from, credited too), tail (its rear half glows when braking), head/tail/mirror lamps (where the
-// amber signals go; reverse: the reversing lamps, lit in R), engine (where it sits, 'mid' or 'rear' - front if not given -
-// for the smoke and fire when it blows), wind (dB more wind noise: its page mixes its engine loud), credit (title, page, licence if not by-nc-sa, author if not Ddiaz Design and their page), stiff (its
-// springs and anti-roll bars: 1 = an everyday saloon, 3.2° of body roll per g; 2 = half that, a third less pitch, quicker).
-// Every model keeps the side its maker built it with: the left-hand-drive cars are driven from the left, the JDM ones
-// from the right - nothing is mirrored
-const CARS = {
-  x1: {
-    name: 'BMW X1 xDrive20d', page: 'bmw-x1-xdrive20d', model: '/models/bmw-x1-e84.glb?v=2', length: 4.477, wheelbase: 2.76, redline: 4850, // rpm, for the phone pad's shift lights
-    credit: ['BMW X1 2013', 'https://sketchfab.com/3d-models/bmw-x1-2013-302b32456b054dbdb5b72a08aca2bb80', 'by', 'DEMON_SCARY1235', 'https://sketchfab.com/szymonpasterczyk734'],
-    wheelsCredit: ['2020 BMW X1 xDrive 18d', 'https://sketchfab.com/3d-models/2020-bmw-x1-xdrive-18d-4ca3a2247af44e51919074565ed93486'], // its M Y-spoke wheels
-    // the E84 LCI: its parts named by role in prep (the wheels and the steering wheel cut out of merged meshes, the
-    // wheel scaled up to a real one's size), on black M Y-spoke wheels off the F48's model
-    paint: /^x1_paint\|/, glass: /^x1_glass\|/,
-    wheels: /^x1_(tyre|rim|disc|cap)/, tyre: /^x1_tyre/,
-    steering: { re: /^cabin_steering\|/, near: [0.361, 1.038, 0.336], inset: 0.09 }, // (the rim's centre, by a circle fit); the cluster in front of the binnacle hood's lip
-    tail: { re: /^x1_tail/, idle: 0.25, brake: 6, keep: v => v.y < 1.25 }, // (the clusters, not the third brake light up by the spoiler)
-    lamps: { head: /^x1_head/, tail: /^x1_tail/ },
-    exhaustX: 0.45,
-    arrows: [37.6, 62.4, 15.42], // where the E84's own turn arrows sit (BMW ST1205)
-    grip : 1.6,
-    chassis: { m: 1650, front: 0.53, rear: 0.6, h: 0.6 }, // kg, the front's share of the weight, the rear's of the drive (xDrive), CG height m
-    stiff: 0.6, // tall and softly sprung
-  },
-  m3: {
-    name: 'BMW M3 CS Touring', page: 'bmw-m3-touring', model: '/models/bmw-m3-cs-touring.glb', length: 4.801, wheelbase: 2.857, redline: 7200,
-    grip: 2.4, // g: track-biased tyres, the GT-R's grip (everyday cars: 0.92)
-    chassis: { m: 1850, front: 0.52, rear: 0.75 }, // M xDrive, rear-biased (all of it in 2WD)
-    stiff: 2.4, // the GT-R's springs and bars (its page starts in M Chassis Sport, as the GT-R's in SUSP Normal)
-    credit: ['2025 BMW M3 CS Touring', 'https://sketchfab.com/3d-models/2025-bmw-m3-cs-touring-ebda8c29a8ef4ec789391e918d52ef55'],
-    glass: /Window_Material1\|/,
-    glassPlain: true,
-    wheels: /Wheel1A_3D/, tyre: /Wheel1A_3D/,
-    // inside the one-piece interior, which comes twice: a see-through layer over a solid glow layer. Turned, the two
-    // speckle through each other, so the see-through layer's wheel is left out
-    steering: { re: /InteriorA_Material1\||^red_Int\|/, near: [0.375, 0.885, 0.35], drop: /^m3cs\w*InteriorA_Material1\|/ },
-    // its lights are layered so that no layer's glow shows through: a soft red glow is laid over each tail light instead
-    tail: { keep: v => v.y > 0.75 && v.y < 1 && Math.abs(v.x) > 0.45 }, // the clusters at the rear corners
-    lamps: { head: /LightEmissiveA_Material1\|/, tail: /LightEmissiveA_Material1\|/ },
-    exhaustX: 0.4, exhaustBoth: true, // tips both sides
-  },
-  m5: {
-    name: 'BMW M5 CS', page: 'bmw-m5-cs', model: '/models/bmw-m5-competition.glb', length: 4.983, wheelbase: 2.982, redline: 7200, 
-    grip: 2.4, stiff: 2.4, // as agile as the GT-R: its grip, springs and bars (M Chassis Sport by default, as the GT-R's SUSP Normal)
-    chassis: { m: 1825, front: 0.53, rear: 0.75 },
-    credit: ['2021 BMW M5 Competition', 'https://sketchfab.com/3d-models/2021-bmw-m5-competition-29a4c13761cb40e6a050871bd40a0963'],
-    glass: /^bMAT_Glass1\|(?!bSM_FrontKit)/, glassPlain: true, // (not the headlight lenses)
-    wheels: /Wheel1A_3D|\|bSM_(Hub|Disk)_/, tyre: /Wheel1A_3D/, // the calipers (bSM_Brake_) stay put
-    // in the interior's merged meshes: found by its rim, which sits here
-    steering: { re: /^bMAT_Details_(MAT1|INT1)\|bD_Body_/, near: [0.4, 0.96, 0.405] },
-    // one light material for every lamp: its rear half (tail lights, third brake light) glows
-    tail: { re: /^bMAT_Lights1\|/, fromMap: true, idle: 0.25, brake: 6, keep: v => v.y > 0.8 }, // (signals: up in the clusters, not on the bumper)
-    lamps: { head: /^bMAT_Lights1\|bSM_FrontKit/, tail: /^bMAT_Lights1\|bSM_RearKit/, mirror: /^bMAT_Lights1\|bANC_Door_[LR]_0[456]_/ },
-    exhaustX: 0.5, exhaustBoth: true, // tips both sides
-  },
-  m140: {
-    name: 'BMW M140i xDrive', page: 'bmw-140i', model: '/models/bmw-m140i.glb?v=4', length: 4.324, wheelbase: 2.69, redline: 7400, 
-    grip: 2.2, stiff: 1.45,
-    chassis: { m: 1600, front: 0.54, rear: 0.6 },
-    credit: ['2018 BMW M140i', 'https://sketchfab.com/3d-models/2018-bmw-m140i-24f09cc46773424fb2a3922427f1c37d', 'by'],
-    paint: /^iBody1\|/, glass: /^iGlass_Clear_Windshield1\|/, glassPlain: true,
-    wheels: /^(iRim1|iTyres1|iBreak1)\|/, tyre: /^iTyres1\|/, // the (blue) calipers stay put
-    steering: { re: /\|cabin_steering$/, near: [-0.37, 0.905, 0.2], inset: 0.06, size: 0.33, from: 'f30' }, // right-hand drive as built: the 320d's wheel (the same M Sport one) in place of its low-poly one; the cluster in front of the binnacle's lip
-    tail: {}, // its lights are already full red, so they can't glow brighter: only the red glow over them shows braking
-    lamps: { head: /^iWhite_Glow1\|/, tail: /^iRed_Glow1\|/, mirror: /^iMirror1\|/ },
-    exhaustX: 0.5, exhaustBoth: true, // tips both sides
-  },
-  // a BeamNG car cut down to an M Sport 320d, its wheels, tyres and steering wheel fitted and its cabin's parts named cabin_
-  f30: {
-    name: 'BMW 320d', page: 'bmw-320d', model: '/models/bmw-320d-f30.glb?v=3', length: 4.633, wheelbase: 2.81, redline: 5500,
-    credit: ['BMW 3 Series MK6 (F30)', 'https://sketchfab.com/3d-models/bmw-3-series-mk6-f30-2011-2018-087efd9833714af2a68561bde9181985', 'by', 'DEMON_SCARY1235', 'https://sketchfab.com/szymonpasterczyk734'],
-    grip: 1.6, stiff: 1.15, // M Sport springs
-    chassis: { m: 1550, front: 0.49, rear: 1 },
-    drift: true, // on a wet or snowy road, the road's real friction (the others keep their share of their dry grip)
-    paint: /^F30paint\|/, paintColor: 0x1f3866, glass: /^F30_glass\|/, glassPlain: true, // blue, like the garage photo
-    wheels: /\|wheel_/, tyre: /^F30_tyre\|/,
-    // its wheel raised 6 cm over the column's cover (v=3, tools/f30/raise-wheel.mjs), the head left where it was: the hub
-    // hides the cover's face, which showed over it as a plate floating in front of the dash, and the rim's top crosses the binnacle
-    steering: { re: /\|cabin_steering$/, near: [0.366, 0.937, 0.339], eye: [0, 0.24, -0.55], look: 0.07, size: 0.3 }, // between the rim and the column's cover
-    tail: {}, // its brake lights are thin strips: the red glow over each tail light shows braking
-    lamps: { head: /^F30_headlight\|.*\|_12[01]$/, tail: /^F30_optikazad\|/, mirror: /^F30_signal_[LR]\|.*\|_10[01]$/ }, // (not the fog lights)
-    exhaustX: 0.44,
-  },
-  // a 540d M Sport turned nose-first, its rims cut out of its black trim so only they spin, Cerium Grey for its chrome,
-  // cognac seats, and every part named by its role
-  m550: {
-    name: 'BMW M550d xDrive', page: 'bmw-550d-mk2', model: '/models/bmw-m550d-g30.glb', length: 4.963, wheelbase: 2.975, redline: 6200,
-    credit: ['BMW 5-Series Sedan (G30) LCI', 'https://sketchfab.com/3d-models/bmw-5-series-sedan-g30-lci-c2910a4e0d154f2ebdc41e6265eaaac3', 'by', 'Mona x Supercars', 'https://sketchfab.com/Car2022'],
-    grip: 2.2, stiff: 1.75,
-    chassis: { m: 1950, front: 0.53, rear: 0.6 },
-    paint: /\|paint_(body|parts)\|/, paintColor: 0x403c38, glass: /\|glass\|/, glassPlain: true, // dark graphite, like the garage photo
-    wheels: /\|wheel_/, tyre: /\|wheel_tyre_\d\|/,
-    steering: { re: /\|cabin_wheel\|/, near: [0.395, 0.92, 0.385] }, // (it shares its mesh with the centre console)
-    tail: { re: /\|tail_lights\|/, fromMap: true, idle: 0.25, brake: 6 },
-    lamps: { head: /\|head_accents\|/, tail: /\|tail_lights\|/ },
-    exhaustX: 0.5, exhaustBoth: true, // tips both sides
-  },
-  // merged by material under shuffled names: turned nose-first, its parts named by role (the rest cabin_) and its rims blacked
-  e60: {
-    name: 'BMW M5 E60', page: 'bmw-m5-e60', model: '/models/bmw-m5-e60.glb?v=2', length: 4.855, wheelbase: 2.889, redline: 8250,
-    credit: ['BMW M5 (E60)', 'https://sketchfab.com/3d-models/bmw-m5-e60-02b103c91e0947cb940a769851e69dd6', 'by', 'GT Cars: Hyperspeed', 'https://sketchfab.com/Car2022'],
-    grip: 2.0, stiff: 1.7, wind: 8,
-    chassis: { m: 1830, front: 0.52, rear: 1 },
-    paint: /\|paint_\d+\|/, paintColor: 0xf2f2ee, glass: /\|glass_1\|/, glassPlain: true, // Alpine White
-    wheels: /\|wheel_/, tyre: /\|wheel_tyre_1\|/,
-    steering: { re: /\|cabin_/, near: [0.377, 0.903, 0.45], look: 0.13 }, // spread over several meshes: found by its rim
-    tail: {},
-    lamps: { head: /\|head_lights_1\|/, tail: /\|tail_lights_1\|/ },
-    exhaustX: 0.5, exhaustBoth: true, // tips both sides
-  },
-  // already nose-first: its front lid split off the paint onto a gloss black of its own ("bonnet") and its rims white
-  gt3: {
-    name: 'Porsche 911 GT3 RS', page: 'porsche-911-gt3-rs', model: '/models/porsche-911-gt3-rs.glb', length: 4.557, wheelbase: 2.453, redline: 9000,
-    credit: ['2019 Porsche 911 (991.2) GT3 RS', 'https://sketchfab.com/3d-models/2019-porsche-911-9912-gt3-rs-97ea84db846e4945961dffb8b2d7af18'],
-    grip: 2.8, // Cup tyres and downforce: the garage's grippiest
-    chassis: { m: 1420, front: 0.39, rear: 1, h: 0.45 }, // the engine behind the rear axle
-    engine: 'rear',
-    stiff: 3.6, // race-car springs and bars: it barely leans
-    paint: /^991_2phong2SG1\|/, paintColor: 0x8fd41e, glass: /^991_2phong18SG1\|/, glassPlain: true, // lime
-    wheels: /Wheel1A_3D|^991_2phong2[01]SG1\|/, tyre: /Wheel1A_3D/, // the calipers stay put
-    steering: { re: /^991_2phong9SG1\|/, near: [0.338, 0.815, 0.245], look: 0.115, inset: 0.15 }, // over the rims of its five dial tubes
-    tail: { keep: v => v.y > 0.7 && v.y < 0.9 }, // the clusters (not the bumper reflectors or third brake light)
-    lamps: { head: /^991_2phong8SG1\|/, tail: /^991_2phong12SG1\|/ },
-    exhaustX: 0.06, exhaustBoth: true, // twin tips in the middle
-  },
-  // a BeamNG E90 kit cut down to one 335i: M Sport front and sills, LCI angel-eye lights, 18" double-spokes in black
-  // on made-up 225/40 R18 tyres, the sport seats moved in from the exploded set; levelled (it came 4.5° nose-down),
-  // spec-gloss swapped for plain materials and every part named by role
-  e90: {
-    name: 'BMW 335i', page: 'bmw-335i-e90', model: '/models/bmw-335i-e90.glb', length: 4.549, wheelbase: 2.76, redline: 7000,
-    credit: ['BMW 3 Series (E90) 2004-2012', 'https://sketchfab.com/3d-models/bmw-3-series-e90-2004-2012-1d3485a460a84fe6bde59bd8ee8f7334', 'by', 'DEMON_SCARY1235', 'https://sketchfab.com/szymonpasterczyk734'],
-    grip: 1.9, stiff: 1.3, wind: 10,
-    chassis: { m: 1600, front: 0.51, rear: 1 },
-    paint: /^e90_paint\|/, paintColor: 0xb4b8bc, glass: /^e90_glass\|/, glassPlain: true, // Titanium Silver
-    wheels: /\|wheel_/, tyre: /^e90_tyre\|/,
-    steering: { re: /\|cabin_steering/, near: [0.369, 0.862, 0.404], look: 0.115, inset: 0.08, size: 0.295 }, // in front of its dial tubes' rims, whole in the wheel's upper opening
-    tail: { re: /^e90_tail\|/, idle: 0.25, brake: 6 },
-    lamps: { head: /^e90_lens\|/, tail: /^e90_tail\|/ },
-    exhaustX: 0.48, exhaustBoth: true, // a tip each side
-    arrows: [37.6, 62.4, 15.42], // where the E9x's own turn arrows sit (BMW ST502)
-  },
-  // the stock JDM car - already nose-first and right-hand drive, as built, the steering wheel a node of
-  // its own, the spare wheel under the front lid left out of the wheels; prep paints its own white wheels (not grey
-  // metal), dims its lamps' baked glow and masks the cabin trim's alpha so the dash can't paint over the turned wheel
-  nsx: {
-    name: 'Honda NSX-R', page: 'honda-nsx-r', model: '/models/honda-nsx-r-1992.glb', length: 4.42, wheelbase: 2.53, redline: 8000,
-    credit: ['1992 Honda NSX-R', 'https://sketchfab.com/3d-models/1992-honda-nsx-r-a21edb35a7714774a10b74642e815ca2'],
-    grip: 2.2, stiff: 2.3, // the NSX-R's stiffer springs and bars
-    chassis: { m: 1230, front: 0.42, rear: 1, h: 0.42 }, engine: 'mid', // mid-engined
-    paint: /^\w*MI_1213_Body_Paint_006\|/, paintColor: 0xd81a24, glass: /^\w*MI_Glass1\||^glass_light\|\w*SM_Body_/, glassPlain: true, // Formula Red, metallic; the black roof stays (the screen behind the seats is on its lamps' glass)
-    paintMat: { metalness: 0.55, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.03 },
-    wheels: /Ani_(Wheel_[FB][LR]\d|Disc_Scale_FR)/, tyre: /^\w*MI_Tyre1\|\w*Ani_/, // (not the calipers, or the spare under the front lid)
-    steering: { re: /SK_Body_Bones/, near: [-0.329, 0.707, 0.399], look: 0.085, inset: 0.03, size: 0.5 }, // the whole wide binnacle, both dials clear of the rim
-    tail: { re: /^\w*MI_Light1\|/, idle: 0.25, brake: 6, keep: v => v.y < 0.85 }, // (the bar, not the third brake light on the spoiler)
-    lamps: { head: /^(\w*MI_Light1|glass_light)\|\w*SM_Bumper_F/, tail: /^(\w*MI_Light1|glass_light)\|\w*SM_Light_B/ },
-    popups: { re: /SK_Light_F/, lit: /^(\w*MI_Light1|glass_light)\|/, hinge: [0.67, 1.51], angle: 23 }, // the pods swing up about the lids' rear edge until the lenses face ahead
-    exhaustX: 0.55, exhaustBoth: true, // a tip each side
-    arrows: [14.7, 85.3, 25.8], // in the empty windows either side of the dials
-  },
-  // the N-Attack Package car, as it comes: nose-first, right-hand drive, Nismo white on black
-  // wheels and gold calipers. Prep merges each wheel's ~150 pieces (and each caliper's 24) into one mesh, so it draws as
-  // few meshes as the other cars, and cuts the steering wheel out of the one-piece interior (rim, spokes, pods, paddles)
-  gtr: {
-    name: 'Nissan GT-R NISMO', page: 'nissan-gt-r-nismo', model: '/models/nissan-gt-r-nismo.glb', length: 4.69, wheelbase: 2.78, redline: 7100,
-    credit: ['2017 Nissan GT-R Nismo (R35) N-Attack Package', 'https://sketchfab.com/3d-models/2017-nissan-gt-r-nismo-r35-n-attack-package-7cd3306866984e44979cb9b12e340c12'],
-    grip: 2.4, stiff: 2.4, wind: 6, // the Nismo's sticky Dunlops, stiff springs and bars
-    chassis: { m: 1720, front: 0.54, rear: 0.7, h: 0.48 }, // ATTESA E-TS: rear-biased, up to 50:50 when the rears slip
-    glass: /Window_Material1\|/, glassPlain: true,
-    wheels: /Wheel1A_3D/, tyre: /Wheel1A_3D/, // the calipers stay put
-    // the wheel on its own (its spokes reach 9 cm behind the rim); the cluster in front of the binnacle's side walls,
-    // which would clip the speedo and the small gauges, and over the model's own dials
-    // + the hub's red R: a decal of the badge mesh (its other badges lie outside the wheel's disc, so stay put)
-    steering: { re: /\|cabin_steering\||^\w*_2017BadgeA_Material1\|/, near: [-0.37, 0.889, 0.278], depth: 0.1, look: 0.12, inset: 0.15, size: 0.42 },
-    tail: { re: /LightA_Material1\|/, fromMap: true, idle: 0.25, brake: 6, keep: v => v.y > 0.7 && Math.abs(v.x) > 0.4 }, // the four round lamps
-    lamps: { head: /LightA_Material1\|/, tail: /LightA_Material1\|/ },
-    exhaustX: 0.61, exhaustBoth: true, // a pair of tips at each corner
-    arrows: [3.9, 90.85, 9.1], // in the binnacle's empty top corners
-  },
-  // as it comes: nose-first, left-hand drive, on 22s with red calipers; painted Nardo Grey, the solid grey the RS 6 launched
-  // in. Prep merges each wheel's ~140 pieces (and each caliper's) into one mesh and cuts the steering wheel - rim, spokes,
-  // badges, buttons and the paddles behind it - out of the interior meshes
-  rs6: {
-    name: 'Audi RS 6 Avant', page: 'audi-rs6-avant', model: '/models/audi-rs6-avant.glb?v=2', length: 4.995, wheelbase: 2.929, redline: 6900,
-    credit: ['2020 Audi RS6 Avant', 'https://sketchfab.com/3d-models/2020-audi-rs6-avant-980dbda2cbbb4bae8decaed2fa80aa0c'],
-    grip: 2.2, stiff: 1.9, wind: 4, // quattro on 285/30 R22s, the RS sport suspension's springs and bars
-    chassis: { m: 1950, front: 0.57, rear: 0.6, h: 0.55 }, // the V8 ahead of the front axle; quattro's 40:60
-    paint: /Paint_Material1\|/, paintColor: 0x717476, glass: /Window_Material1\|/, glassPlain: true,
-    paintMat: { metalness: 0.05, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03 }, // solid paint under clear coat
-    wheels: /Wheel1A_3D/, tyre: /Wheel1A_3D/, // the calipers stay put
-    // (depth: the paddles reach 16 cm behind the rim); the cluster in the C8's screen opening, on the screen, above its lower lip
-    steering: { re: /\|cabin_steering/, near: [0.381, 0.913, 0.465], depth: 0.18, look: 0.095, inset: 0.02, size: 0.38 },
-    tail: { re: /LightA_Material1\|/, fromMap: true, idle: 0.25, brake: 6, keep: v => v.y > 0.7 && v.y < 1.1 }, // the clusters, not the bumper reflectors or the roof's brake light
-    lamps: { head: /LightA_Material1\|/, tail: /LightA_Material1\|/ },
-    exhaustX: 0.62, exhaustBoth: true, // the big oval tips at the diffuser's ends
-  },
-  // GT Cars: Hyperspeed's M3 with its whole cabin: turned nose-first, left-hand drive as built, its own blue under the
-  // carbon roof, on gold-caliper 19s. Prep cuts the wheels and the steering wheel out of its merged meshes, names every
-  // part by role, keys its lamps (corona rings lit as DRLs, projectors with the headlights, tail lenses, reversing panes),
-  // gives its parts finishes three.js shows right, cuts what no camera sees and simplifies the rest
-  f80: {
-    name: 'BMW M3 F80', page: 'bmw-m3-f80', model: '/models/bmw-m3-f80.glb?v=2', length: 4.671, wheelbase: 2.812, redline: 7600,
-    credit: ['BMW M3 (F80)', 'https://sketchfab.com/3d-models/bmw-m3-f80-7be23191bef447f68133afbf63f1e669', 'by', 'GT Cars: Hyperspeed', 'https://sketchfab.com/Car2022'],
-    grip: 2.2, stiff: 2, wind: 8, // Pilot Super Sports on adaptive M suspension: firmer than the E60's, softer than the CS cars'
-    chassis: { m: 1595, front: 0.52, rear: 1 },
-    paint: /\|paint_\d+\|/, paintColor: 0x0089ee, glass: /\|glass_\d+\|/, glassPlain: true, // the model's own blue
-    paintMat: { metalness: 0.45, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03 }, // metallic under clear coat
-    wheels: /\|wheel_(rim|tyre|disc)_\d+\|/, tyre: /\|wheel_tyre_\d+\|/, // the calipers stay put
-    // (the rim's circle fit, raised 1.2 cm in prep for the seat; depth: the hub's back); the cluster on the binnacle's
-    // blacked dial faces, as wide as the wheel's upper opening lets it
-    steering: { re: /\|cabin_steering_\d+\|/, near: [0.362, 0.91, 0.423], depth: 0.08, look: 0.1, inset: 0.03, size: 0.42 },
-    tail: { re: /\|tail_lights_\d+\|/, idle: 0.25, brake: 6 },
-    lamps: { head: /\|head_lights_\d+\|/, tail: /\|tail_lights_\d+\|/, reverse: /\|reverse_lights_\d+\|/ }, // reverse: the white panes in the boot-lid lamps
-    exhaustX: 0.33, exhaustBoth: true, // a pair of tips each side
-  },
-  // as it comes: nose-first, left-hand drive, Alpine White under a black panoramic roof, on 21s with blue M calipers. Prep
-  // names its parts by role, splits the lamps' baked-lit glow map by role (the DRLs lit, the projectors with the
-  // headlights, the third brake light only braking, the reversing lights in R) and cuts what no camera can see
-  x3: {
-    name: 'BMW X3 M40i', page: 'bmw-x3-m40i', model: '/models/bmw-x3-m40i.glb?v=1', length: 4.716, wheelbase: 2.864, redline: 7000,
-    credit: ['2024 BMW X3 M40i', 'https://sketchfab.com/3d-models/2024-bmw-x3-m40i-d35d04aac7f242d997af5d8d2d7fbeca'],
-    grip: 2.0, stiff: 0.85, // M Sport suspension on a tall SUV: firmer than the X1's, more roll than any saloon here
-    chassis: { m: 1955, front: 0.52, rear: 0.6, h: 0.6 }, // xDrive, rear-biased; an SUV's high CG
-    paint: /\|paint_\d+\|/, paintColor: 0xf2f2ee, glass: /\|glass_\d+\|/, glassPlain: true, // Alpine White, its own colour
-    paintMat: { metalness: 0.05, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }, // solid paint under clear coat
-    wheels: /\|wheel_(rim|tyre|disc)_\d\|/, tyre: /\|wheel_tyre_\d\|/, // the calipers stay put
-    // (depth: the paddles sit 8 cm behind the rim); the live cluster just in front of the model's own (blacked) screen, as wide
-    steering: { re: /\|cabin_steering_\d\|/, near: [0.377, 1.076, 0.337], depth: 0.1, look: 0.1, inset: 0.03, size: 0.39 },
-    tail: { re: /\|tail_lights_\d\|/, idle: 0.25, brake: 6 }, // (2: the third brake light, a third as bright: dark until braking)
-    // the signals and the brake glow on the body's outer lamps; reverse: the white bar along each tailgate lamp's foot
-    lamps: { head: /\|head_lights_\d\|/, tail: /\|tail_lights_1\|/, mirror: /\|mirror_lights_\d\|/, reverse: /\|reverse_lights_\d\|/ },
-    exhaustX: 0.56, exhaustBoth: true, // a round tip at each end of the diffuser
-    arrows: [40.86, 61.32, 23.81], // over the OS7 display's own arrow telltales
-  },
-  // as it comes: nose-first, left-hand drive, grey with its AMG side decals and red aero accents (its own paint: no
-  // `paint`, the decals are in its texture), on 19s with red calipers. Prep names its parts by role, splits the lamps'
-  // baked-lit glow map by role (the eyebrow DRLs lit, the projectors with the headlights, the third brake light only
-  // braking, the reversing lights in R), blacks the MBUX widescreen's driver half and cuts what no camera can see
-  a45: {
-    name: 'Mercedes-AMG A 45 S', page: 'mercedes-amg-a45s', model: '/models/mercedes-amg-a45s.glb?v=1', length: 4.445, wheelbase: 2.729, redline: 7200,
-    credit: ['2023 Mercedes-Benz A45 S AMG 4Matic', 'https://sketchfab.com/3d-models/2023-mercedes-benz-a45-s-amg-4matic-7dcef373c52c44ffb0bfbd85a1da1ed2'],
-    grip: 2.1, stiff: 1.9, // Pilot Sport 4 S on AMG RIDE CONTROL: firmer than the M140i, about the RS 6 (its page's DYNAMIC SELECT firms it up)
-    chassis: { m: 1720, front: 0.59, rear: 0.3, h: 0.5 }, // 4MATIC+: front-driven, up to half to the rear
-    glass: /\|glass_\d+\|/, glassPlain: true,
-    wheels: /\|wheel_(rim|tyre|disc)_\d\|/, tyre: /\|wheel_tyre_\d\|/, // the calipers stay put
-    // the rim's circle fit and lean (tilt: its own buttons out-count it on drive.html's ring search), where it is modelled;
-    // the eye 1.5 cm under the usual 0.3 (0.18 over the screen's top, as the others sit over their dash); the live
-    // cluster inside the MBUX widescreen's blacked driver half (as tall; it follows the wheel's x, 1 cm left of the
-    // screen's middle) - the rim's top crosses its upper corners, as in the car
-    steering: { re: /\|cabin_steering_\d\|/, near: [0.355, 0.904, 0.269], tilt: 19.8, eye: [0, 0.285, -0.55], depth: 0.12, look: 0.116, inset: 0.02, size: 0.3 },
-    tail: { re: /\|tail_lights_\d\|/, idle: 0.25, brake: 6 }, // (2: the third brake light, a third as bright: dark until braking)
-    // the signals and the brake glow on the body's outer lamps; reverse: the white pane in each tailgate lamp
-    lamps: { head: /\|head_lights_\d\|/, tail: /\|tail_lights_1\|/, mirror: /\|mirror_lights_\d\|/, reverse: /\|reverse_lights_\d\|/ },
-    exhaustX: 0.52, exhaustBoth: true, // a pair of round tips at each end of the diffuser
-  },
-  // Nieve5677's W222 with its whole cabin, stood up nose-first (it came lying on its back), left-hand drive as built, in
-  // Obsidian Black on bright silver 19" turbine wheels. Prep names its parts by role, cuts the wheels and the steering
-  // wheel out of its merged meshes (the wheel shrunk to a real one's 0.385 m), keys its lamps (the LED eyebrows lit as
-  // DRLs, the projectors with the headlights, the tail lamps' red fins and lens, their white feet in R), blacks the
-  // widescreen's driver half, cuts what no camera sees and simplifies the rest
-  s400d: {
-    name: 'Mercedes-Benz S 400 d', page: 'mercedes-s400d', model: '/models/mercedes-s400d.glb?v=1', length: 5.125, wheelbase: 3.035, redline: 5200,
-    credit: ['Mercedes-Benz S-class (Mk6)(W222) HQ Interior', 'https://sketchfab.com/3d-models/mercedes-benz-s-class-mk6w222-hq-interior-c2fe0916576241b385ef4845bb916b61', 'by', 'Nieve5677', 'https://sketchfab.com/iori308408'],
-    grip: 1.9, stiff: 0.85, // AIRMATIC in Comfort: a two-tonne saloon that leans
-    chassis: { m: 2075, front: 0.52, rear: 0.55, h: 0.55 }, // 4MATIC: a fixed 45:55 split
-    paint: /\|paint_\d+\|/, paintColor: 0x15171b, glass: /\|glass_\d+\|/, glassPlain: true, // Obsidian Black metallic
-    paintMat: { metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03 }, // metallic under clear coat
-    wheels: /\|wheel_(rim|tyre|disc)_\d+\|/, tyre: /\|wheel_tyre_\d+\|/, // the calipers stay put
-    // the rim's circle fit and lean (tilt), the wheel 7 cm under where it was modelled (its rim crossed the middle of the
-    // widescreen from any seat) so the whole screen shows over it; the eye 0.455 over the wheel, 0.16 over the screen's
-    // cowl, as the BMWs sit over their dash; the live cluster on the widescreen's blacked driver half, as tall and as wide
-    steering: { re: /\|cabin_steering_\d+\|/, near: [0.391, 0.747, 0.602], tilt: 13.9, eye: [0, 0.455, -0.55], depth: 0.09, look: 0.245, inset: 0.02, size: 0.37 },
-    tail: { re: /\|tail_lights_\d+\|/, idle: 0.25, brake: 6 }, // (1: the red fins, 2: the lens over them)
-    // the signals and the brake glow on the body's outer lamps; reverse: the white foot of each tail lamp
-    lamps: { head: /\|head_lights_\d+\|/, tail: /\|tail_lights_\d+\|/, mirror: /\|mirror_lights_\d+\|/, reverse: /\|reverse_lights_\d+\|/ },
-    exhaustX: 0.55, exhaustBoth: true, // a trapezoid tip at each end of the bumper's chrome strip
-  },
-  // simonthedigger's MP1 Actros 4x2 tractor and its tandem-axle Shell tank semi-trailer: one model, split in prep into the
-  // tractor and its `trailer` (which rides the fifth wheel on its own: trailer, below), the parts named by role, the lamps
-  // keyed (the head lamps' glass dark until lit, the red tail bars), and a cab inside built for it (the model has none:
-  // tools/actros/drive/cab.mjs - dash, binnacle, seats, lining, the wheel that turns), left-hand drive. Every part as
-  // delivered (stock: no tuning, dyno or handling in the menus). length: the tractor's; width its body's (no mirrors) -
-  // its door windows clear from the cab too; track, tyreR its own
-  actros: {
-    name: 'Mercedes-Benz Actros 1848 LS', page: 'mercedes-actros-1848', thumb: false, model: '/models/mercedes-actros-1848.glb?v=3', length: 5.542, wheelbase: 3.57, redline: 2100,
-    credit: ['Fuel Truck', 'https://sketchfab.com/3d-models/fuel-truck-443da3cd0f4547c980e52168bfbe7b76', 'by', 'simonthedigger', 'https://sketchfab.com/abdullahjavedyo90'],
-    grip: 0.75, stiff: 0.5, // truck tyres; a tall cab on its own springs that leans
-    chassis: { m: 14300, front: 0.55, rear: 1, h: 1.25 }, // the rig empty, the tractor's CG
-    width: 2.5, track: 2.0, tyreR: 0.538,
-    wheels: /\|wheel_tyre_\d\|/, tyre: /\|wheel_tyre_\d\|/, // (the rear duals: one pivot a side)
-    tail: { re: /\|tail_lights_\d\|/, idle: 0.25, brake: 6 }, // the bar at the tractor frame's end (the trailer's: trailer.tail)
-    lamps: { head: /\|head_lights_\d\|/, tail: /\|tail_lights_\d\|/ },
-    exhaust: [-1.15, 0.45, -0.6], // its tailpipe out to the right under the frame, ahead of the rear wheels (car space)
-    glass: /\|glass_1\|/, glassPlain: true,
-    // the built wheel (500 mm, its column 55° down: near, tilt; r: its disc, bigger than a car's), the eye 2.40 m up at the back
-    // wall's seat; look / size: the live cluster on the binnacle's face (0.52 x 0.235, square to the eye), as wide
-    steering: { re: /\|cabin_steering_\w+\|/, near: [0.55, 1.88, 2.08], tilt: 55, r: 0.3, depth: 0.1, eye: [0, 0.52, -0.48], look: 0.327, inset: 0.01, size: 0.59 },
-    stock: true,
-    // the semi-trailer: its node in the model; hitch: the kingpin on the fifth wheel's plate (car space: 0.77 m ahead of the
-    // rear axle); axle: its tandem's middle that far behind the pin; span: its front and tail (m along it from the pin);
-    // nose: the tractor's front (m ahead of its mid-wheelbase); its wheels and tail lamps; jackknife: the furthest the two
-    // fold (degrees: ISO 1726 has a semi clear at least 90°; this model's tank meets the cab's back only past ~135°: assumed, tools/actros/drive/README.md);
-    // cam: the chase camera's distance (x Settings') and the height it looks at (m), for a 15 m rig
-    trailer: { node: 'trailer', hitch: [0, 0.917, -1.017], axle: 6.943, span: [1.455, -10.705], nose: 3.076, wheels: /^trailer_wheel_/, tail: /^trailer_tail_/, jackknife: 100, cam: [2.2, 2.2] },
-  },
-};
-CARS.e530 = { ...CARS.m550, name: 'BMW 530e xDrive', grip: 2.2, page: 'bmw-530e', redline: 6500, paintColor: 0x1a3363 }; // the M550d's body, in blue like the garage photo
-// the cars the basement parks, each in its own bay (a rig doesn't fit down there: it starts at the fuel depot)
-const PARKED = Object.values(CARS).filter(C => !C.trailer);
+import { expose } from './js/drive/debug.js';
+import * as cars from './js/drive/cars/index.js';
+import { CARS, PARKED } from './js/drive/cars/index.js';
 // ?car= takes a key above or the car page's slug (the main menu's Drive links); ?test_drive=1 runs the car page
 // without saving - for trying things out, the drive otherwise saves the car like its own page does
 const query = new URLSearchParams(location.search), TEST_DRIVE = query.has('test_drive');
@@ -637,14 +350,14 @@ try { driftMode = localStorage.getItem('drive-drift') === '1'; } catch {}
 // the car's tyre grip in g (CAR.grip): what full A/D asks of it, the same at any speed as a real road car's - it
 // doesn't fade at 130 km/h, so a fast corner still turns in
 const GRIP = (CAR.grip ?? 0.92) * 9.81;
-let wet = 1; // the road's share of that in this weather: 1 dry, less wet or in snow (the weather sets it, below)
-let roadMu = 1; // the road's real friction: 1 dry, 0.65 wet, 0.28 snow (set by the weather too)
+let wet = 1; const setWet = v => (wet = v); // the road's share of that in this weather: 1 dry, less wet or in snow (the weather sets it, below)
+let roadMu = 1; const setRoadMu = v => (roadMu = v); // the road's real friction: 1 dry, 0.65 wet, 0.28 snow (set by the weather too)
 // the tyres' friction on this road (g): their grip times the weather's share - or, in drift mode, the drift car's (the
 // 320d's) on a wet or snowy road, the road's real friction
 // the car's tuned chassis (car-handling.js: its page's Handling tab), relative to its stock one and read every frame -
 // as delivered until its page has loaded (and for the self-checks below)
 const HD0 = { front: 1, rear: 1, aeroF: 0, aeroR: 0, cda: 0, response: 1, ratio: 1, kRoll: 1, kPitch: 1, zeta: 1, drop: 0, dh: 0, biasRot: 0, lsd: 0.25, coast: 0.1, wet: 1, stiffF: 1, stiffR: 1 };
-let HD = HD0;
+let HD = HD0; const setHD = v => (HD = v);
 // each axle's grip (x the tyres') at u m/s - downforce grows with u² - and what the car corners at: the weaker axle
 // limits it (as car-handling.js's own axles)
 function axles(u) {
@@ -1095,7 +808,7 @@ const townOf = (X, Z, plan, bend, r = 80) => ({ X, Z, r, plan: townPlan(X, Z, pl
 // exit; downtown's middle crossing is a roundabout. Held still: the car park's corner, where the Gombak link and the bridge
 // join the ring; the roundabout floats
 const STREET_X = [2450, 2700, 2950, 3230, 3450], STREET_Z = [-1000, -750, -500, -280, 0]; // block lines: the outer ones the ring, x 2700 the avenue
-const RING_R = 80, ROUND0 = { x: 2950, z: -500, r: 28 }; // the ring's corner radius; the roundabout (before the bend), r to its centre line
+const RING_R = 80; const ROUND0 = { x: 2950, z: -500, r: 28 }; // the ring's corner radius; the roundabout (before the bend), r to its centre line
 const CITY_T = townOf(STREET_X, STREET_Z, { skip: [1], round: ROUND0, jog: { '1,3': -55, '3,0': 45, '3,3': -40 } },
   { seed: 1.37, pins: [[2730, -960, 75, 260], [2580, 0, 20, 300], [2450, -750, 15, 300], [ROUND0.x, ROUND0.z, 60, 220, 1]] });
 const [roundX, roundZ] = CITY_T.bend(ROUND0.x, ROUND0.z), ROUND = { x: roundX, z: roundZ, r: ROUND0.r };
@@ -1456,8 +1169,8 @@ const ROADS = [A, M, K1, K2, K3, RW, D, Y, V, S, ...STREETS, T, TR, PL, PG, ...U
 // Collisions: what stands in the car's way - walls, guardrails, buildings, posts, trees - kept as capsules (a segment
 // a-b and r round it; a = b for a post or a tree) standing from y0 to y1, in 40 m cells, each in every cell that a car
 // circle touching it could be centred in. The car is three circles along its length (collide, below)
-const CELL = 40, CAR_R = (CAR.width ?? 1.9) / 2, solids = new Map(); // (CAR_R: half the car's width)
-let solidBend = null; const bentSolids = []; // while a town is built (planned square): its bend; what it put down, bent (the self-check)
+const CELL = 40; const CAR_R = (CAR.width ?? 1.9) / 2, solids = new Map(); // (CAR_R: half the car's width)
+let solidBend = null; const setSolidBend = v => (solidBend = v); const bentSolids = []; // while a town is built (planned square): its bend; what it put down, bent (the self-check)
 function solid(ax, az, bx, bz, r = 0, y0 = -Infinity, y1 = Infinity) {
   if (solidBend) { [ax, az] = solidBend(ax, az); [bx, bz] = solidBend(bx, bz); bentSolids.push(ax, az, bx, bz, r); }
   const m = r + CAR_R, cell = v => Math.floor(v / CELL);
@@ -1511,7 +1224,7 @@ function squares(g, material) {
   }
 }
 // while batch is set (colour -> geometries), strips gather there, to be drawn by endBatch as one mesh per colour
-let batch;
+let batch; const setBatch = v => (batch = v);
 function endBatch() {
   for (const [color, geos] of batch) squares(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
   batch = undefined;
@@ -1641,7 +1354,7 @@ strip(VL, -2.6, 0.006, 2.6, 0.006, 0x8c857a);
 // only round the outside (its left), a grass island in the middle
 const gapOf = r => i => Math.min(...JUNCTIONS.map(j => Math.hypot(r.P[i].x - j.x, r.P[i].z - j.z) - (j.r ?? 0)));
 const KERB_R = 6; // the rounded kerbs at the grid's crossings, below
-batch = new Map();
+setBatch(new Map());
 for (const r of STREETS) {
   const gaps = r.P.map((_, i) => gapOf(r)(i)), gap = i => gaps[i];
   const lift = r.ew || Math.abs(r.P[r.N].x - r.P[0].x) > 300 ? 0.003 : 0; // east-west a hair higher: no flicker where they overlap
@@ -1826,7 +1539,7 @@ nightLit.push([homeGlass, 0.7]);
       slab(x1 - x0, h + 0.5, z1 - z0, color).translate((x0 + x1) / 2, -0.5, (z0 + z1) / 2);
     };
     const p0 = parts.length, t0 = parkTrees.length, c0 = scene.children.length;
-    solidBend = bend;
+    setSolidBend(bend);
     for (let k = 0; k < X.length - 1; k++) for (let j = 0; j < Z.length - 1; j++) {
       const [bx0, bx1, bz0, bz1] = plan.block(k, j), x0 = bx0 + M, x1 = bx1 - M, z0 = bz0 + M, z1 = bz1 - M;
       if (special(k, j, x0, x1, z0, z1, rnd)) continue;
@@ -1853,7 +1566,7 @@ nightLit.push([homeGlass, 0.7]);
       const len = Math.hypot(bx - ax, bz - az) - 15, n = Math.ceil(len / 20);
       piece((ax === bx ? new THREE.PlaneGeometry(4, len, 1, n) : new THREE.PlaneGeometry(len, 4, n, 1)).rotateX(-Math.PI / 2).translate((ax + bx) / 2, 0.012, (az + bz) / 2), 0xb8ad97);
     }
-    solidBend = null;
+    setSolidBend(null);
     for (const g of parts.slice(p0)) bendGeo(g, bend);
     parkTrees.splice(t0, Infinity, ...parkTrees.slice(t0).map(p => bend(...p)).filter(p => !nearStreet(...p, 10)));
     for (const c of scene.children.slice(c0)) {
@@ -2038,7 +1751,7 @@ nightLit.push([homeGlass, 0.7]);
 // ~21 m - two columns under a cap - none on the autobahn's carriageways or the on-ramp, one in the median
 {
   const up = i => BR.P[i].y > 0.4, mid = nearestSample(BR, 2000, -750), piers = [];
-  batch = new Map();
+  setBatch(new Map());
   for (const s of [1, -1]) {
     strip(BR, s * 7.5, 0, s * 7.5, 1.1, 0xd6d4ce, up);
     strip(BR, s * 7.5, -1.5, s * 7.5, 0, 0xb8b5ad, up);
@@ -2095,7 +1808,7 @@ const deckWall = (ax, az, bx, bz, y, wh) => {
 {
   const { x0, x1, z0, z1, h, lane, door } = CP, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, top = (CP.levels - 1) * h;
   const CONC = 0xa9a69e, WALL = 0xd6d4ce, LINE = 0xeeeeee, box = deckBox, wall = deckWall;
-  batch = new Map();
+  setBatch(new Map());
   for (let k = 0; k < CP.levels; k++) {
     const y = k * h;
     if (k) box(x1 - x0, 0.3, z1 - z0, cx, y - 0.28, cz, CONC);
@@ -2677,7 +2390,7 @@ function tankRow(g, x0, x1, z, rad, h) {
 }
 {
   const b = HOME_BAY, under = i => Math.abs(i - b.i) <= 3;
-  batch = new Map();
+  setBatch(new Map());
   strip(HT, -7, 0.012, 7, 0.012, 0x3a3a3c);
   for (const s of [1, -1]) paint(HT, s * 6.6, 0.15, i => i > 9 && i < HT.N - 9);
   strip(HT, -2.2, 0.014, 2.2, 0.014, 0x9a968e, under);
@@ -2745,7 +2458,7 @@ const ugShell = []; // its meshes: the chase camera stays on its side of them
 {
   const { x0, x1, x2, z0, z1, h, levels } = UG, cx = (x1 + x2) / 2, cz = (z0 + z1) / 2, low = -levels * h - 0.28, back = z1 - 6;
   const CONC = 0xa9a69e, WALL = 0xd6d4ce, LINE = 0xeeeeee, FLOOR = 0x55585c, box = deckBox, wall = deckWall;
-  batch = new Map();
+  setBatch(new Map());
   box(x2 - x1, 0.3, z1 - z0, cx, -0.4, cz, CONC); // over the top deck, under the land
   for (let k = 1; k <= levels; k++) {
     box(x2 - x1, 0.29, z1 - z0, cx, -k * h - 0.28, cz, CONC); // (its underside the ceiling below)
@@ -2837,7 +2550,7 @@ for (const p of SIDE) if (!p.fuel) workshop(p.r.P[p.i].x + p.r.L[p.i].x * 58 * p
     box(1.2, h + 2, 1.2, p.x, (h - 2) / 2, p.z, turn);
     box(7.6, 0.7, 1.6, p.x, h - 0.35, p.z, turn);
   };
-  batch = new Map();
+  setBatch(new Map());
   for (const U of [XK, XW, NW]) {
     strip(U, -4.2, 0.016, 4.2, 0.016, 0x3a3a3c);
     for (const s of [1, -1]) {
@@ -2891,7 +2604,7 @@ for (const p of SIDE) if (!p.fuel) workshop(p.r.P[p.i].x + p.r.L[p.i].x * 58 * p
     batch.get(0x3a3a3c).push(g);
   };
   const stop = i => Math.abs(i - iS - 18) <= 44; // the service area's forecourt, both sides
-  batch = new Map([[0x3a3a3c, []]]);
+  setBatch(new Map([[0x3a3a3c, []]]));
   strip(W, -7.6, 0.013, 0, 0.013, 0x3a3a3c, i => half(i, -1)); // (a hair over the oval's asphalt where it leaves it)
   strip(W, 0, 0.013, 7.6, 0.013, 0x3a3a3c, i => half(i, 1));
   paint(W, 0.2, 0.2, i => i < W.iC && W.P[i].x < -414); // (once off the hard shoulder's line)
@@ -3319,7 +3032,7 @@ turnSkyway(0);
   ground(KQ.water, -0.06, new THREE.MeshStandardMaterial({ color: 0x2b6f8c, roughness: 0.12, metalness: 0.1 }));
   ground(KQ.sand, -0.04, new THREE.MeshLambertMaterial({ color: 0xe3d3a6 }));
   ground(KQ.green, -0.05, new THREE.MeshLambertMaterial({ color: 0x6f9a52 }));
-  batch = new Map();
+  setBatch(new Map());
   const disc = (x, z, r, y, color) => { const g = new THREE.CircleGeometry(r, 24).rotateX(-Math.PI / 2).translate(ox + x, y, oz + z).toNonIndexed(); g.deleteAttribute('uv'); (batch.get(color) ?? batch.set(color, []).get(color)).push(g); };
   for (const [x, z, r] of KQ.junctions) { disc(x, z, Math.min(12 + r, 22), 0.01, 0x9a9890); disc(x, z, Math.min(7.5 + r * 0.6, 14), 0.0135, 0x3a3a3c); }
   const piers = [];
@@ -3425,7 +3138,7 @@ for (const p of KQ_PARKS) {
   mergeSite(g);
 }
 { // Kuantan's road in, from the LPT's end: as the west road's highway
-  batch = new Map([[ASPH, []]]);
+  setBatch(new Map([[ASPH, []]]));
   strip(KU, -7.6, 0.013, 7.6, 0.013, ASPH);
   for (const s of [1, -1]) {
     paint(KU, s * 0.2, 0.15);
@@ -4006,7 +3719,7 @@ for (const s of [1, -1]) {
 }
 // steering wheel, tilted on its column; it turns 15x the front wheels' angle
 const wheelMat = new THREE.MeshLambertMaterial({ color: 0x151515 });
-let steeringWheel = new THREE.Group(); // the model's own wheel takes over once it loads
+let steeringWheel = new THREE.Group(); const setSteeringWheel = v => (steeringWheel = v); // the model's own wheel takes over once it loads
 const column = new THREE.Group();
 steeringWheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 10, 40), wheelMat));
 for (const [w, h, x, y] of [[0.16, 0.035, 0.09, 0], [0.16, 0.035, -0.09, 0], [0.035, 0.15, 0, -0.095]]) {
@@ -4051,10 +3764,10 @@ scene.add(car);
 // car space (metres, front +Z, left +X) so it can be sized, its
 // wheels hung on pivots that spin and steer, and its steering wheel turned about its own rim. CAR's patterns say which
 // part is which
-let usingModel = false;
+let usingModel = false; const setUsingModel = v => (usingModel = v);
 const tintGlass = () => { windowGlass.visible = !inCar; };
 const modelLamps = { 1: [], [-1]: [] }, modelTail = [], modelTailGlow = [], modelHeadGlow = [], modelHead = [], modelReverse = [];
-const popup = new THREE.Group(); let popK = 0; // pop-up headlamps (CAR.popups: the pods' parts, the ones that light, hinge [y, z], degrees up): their hinge, and how far up (0-1)
+const popup = new THREE.Group(); let popK = 0; const setPopK = v => (popK = v); // pop-up headlamps (CAR.popups: the pods' parts, the ones that light, hinge [y, z], degrees up): their hinge, and how far up (0-1)
 // a model's parts ({ id: "material|mesh|parent", mat, geo }) baked into car space - C's real length, tyres on the
 // ground, centred - its paint parts in `paint`, its glass made up as C says: this car's, and the basement's parked ones
 const is = (p, re) => !!re && re.test(p.id);
@@ -4243,7 +3956,7 @@ new GLTFLoader().loadAsync(CAR.model).then(({ scene: gltf }) => {
     const swOuter = new THREE.Group();
     swOuter.position.copy(pivot);
     swOuter.quaternion.copy(colQ);
-    steeringWheel = new THREE.Group();
+    setSteeringWheel(new THREE.Group());
     swOuter.add(steeringWheel);
     for (const p of steerParts) {
       const [turning, fixed] = split(p, at => {
@@ -4337,7 +4050,7 @@ new GLTFLoader().loadAsync(CAR.model).then(({ scene: gltf }) => {
   car.add(root);
   texQuality(car);
   if (trailerSrc) buildTrailer(trailerSrc, parts.norm, midZ);
-  usingModel = true;
+  setUsingModel(true);
 }).catch(e => console.warn(`${CAR.name} model not loaded - keeping the built car:`, e));
 // The semi-trailer (CAR.trailer): a body of its own on the tractor's fifth wheel. Its parts (the model's trailer node),
 // baked into car space as the tractor's were, hang from its kingpin - the trailer's origin - with its tandem's middle L m
@@ -4527,7 +4240,7 @@ let PITCH = pitchOf(), CAM_DIST = camSet.dist * RIG_CAM[0];
 // and the car framed as high above the cluster panel as the M3 sits over its own (the shortest cluster), whatever this
 // car's cluster height: its middle this far (tan of the angle) above the panel's top
 const CHASE_GAP = 0.3;
-let orbitYaw = 0, orbitPitch = PITCH;
+let orbitYaw = 0, orbitPitch = PITCH; const setOrbitYaw = v => (orbitYaw = v), setOrbitPitch = v => (orbitPitch = v);
 function lookBy(dx, dy) {
   orbitYaw += dx * 0.005;
   orbitPitch = Math.min(1.4, Math.max(0.05, orbitPitch - dy * 0.005));
@@ -4565,7 +4278,7 @@ function onKey(e) {
 // cluster's green arrows and a relay tick all follow what's lit
 const FLASH = 0.66; // s per on + off
 const signal = { side: 0, t: 0 }; // side: 1 = left, -1 = right
-let lit = 0, arrows = {}, actx;
+let lit = 0, arrows = {}, actx; const setActx = v => (actx = v);
 // the wind's (and the relay's tick's) sound: made at load - playing at once if the page may (opened by a click on the
 // main menu) - and resumed by any key or click, or by the phone pad once this page has had one (it can't unlock it)
 function audioOn() {
@@ -4599,7 +4312,7 @@ function relayTick(on) { // a short blip: a higher tick as it lights, a lower to
 // a crash (hit: m/s into it): a thud through the body, the crunch of panels folding - noise in uneven grains - and,
 // in a hard one, bits of glass and trim pinging off; louder and longer the harder the hit. Hits within 0.2 s of a
 // harder one are part of it
-let crashAt = -1, crashHit = 0;
+let crashAt = -1, crashHit = 0; const setCrashAt = v => (crashAt = v);
 function crash(hit) {
   actx ??= new AudioContext();
   if (actx.state === 'suspended') actx.resume();
@@ -4727,7 +4440,7 @@ showLimits();
 // cluster's set-up pop-ups. The throttle opens the car page's accelerator directly; the brake
 // holds S with the brake limiter set to the slider (in the loop below), so the pedal ramps as S does
 const pad = { s: 0, t: 0, b: 0, h: false, at: 0 };
-let padWs, padHints = {}, padModes = [], padTicks = 0;
+let padWs, padHints = {}, padModes = []; const setPadWs = v => (padWs = v), setPadHints = v => (padHints = v), setPadModes = v => (padModes = v); let padTicks = 0;
 function padInput(m) {
   const w = frame.contentWindow, clamp = (v, lo) => Math.min(1, Math.max(lo, +v || 0));
   const s = clamp(m.s, -1), t = clamp(m.t, 0), b = clamp(m.b, 0), accel = w.document.getElementById('throttle');
@@ -4750,7 +4463,7 @@ const padSend = m => padWs?.readyState === WebSocket.OPEN && padWs.send(JSON.str
 // pongs), its last input, and whether it went quiet mid-drive; and a log of what went on - this page's, the relay's and
 // the phone's own events, newest last, the last 1,000 kept by this browser (drive.padLog), to find out why it drops
 const padLink = { rtt: null, rtts: [], pingAt: 0, inAt: 0, lost: false, openAt: 0, down: false };
-let padLog = [], padCleared = 0;
+let padLog = [], padCleared = 0; const setPadCleared = v => (padCleared = v);
 try { padLog = JSON.parse(localStorage.getItem('drive.padLog')) || []; padCleared = +localStorage.getItem('drive.padLogCleared') || 0; } catch {}
 if (!Array.isArray(padLog)) padLog = [];
 const padKey = e => `${e.src}|${e.t}|${e.ev}|${e.origin || ''}`, padSeen = new Set(padLog.map(padKey)); // (the relay sends its last 100 again on every connect)
@@ -4852,7 +4565,7 @@ function showPadLink(url) { // the relay copies the phone's link to the clipboar
   setTimeout(() => el.hidden = true, 10000);
 }
 (function padConnect() {
-  padWs = new WebSocket('ws://localhost:8765');
+  setPadWs(new WebSocket('ws://localhost:8765'));
   padWs.onopen = () => { padLink.openAt = performance.now(); padLink.down = false; padEv('relay-open'); };
   padWs.onmessage = e => {
     let m;
@@ -4991,7 +4704,7 @@ const carried = () => FUELS.find(([id]) => level('tanker', id) > 0.01)?.[0]; // 
 const depotEl = document.getElementById('depot'), depotFuels = document.getElementById('depot-fuels');
 depotFuels.innerHTML = FUELS.map(([id, name, c]) => `<button data-fuel="${id}" style="--fc:${c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4.5 6 7.9 6 11a6 6 0 0 1-12 0c0-3.1 3-6.5 6-11z"/></svg>${name}<small></small></button>`).join('');
 const depotDump = document.getElementById('depot-dump');
-let loadFuel, dumping = false, depotClosed = false, haulBay, loadShown = ''; // the fuel picked at the depot; unloading all of it back there; its menu closed for this stop; the tanker bay the rig's stopped in
+let loadFuel, dumping = false, depotClosed = false, haulBay, loadShown = ''; const setDepotClosed = v => (depotClosed = v); // the fuel picked at the depot; unloading all of it back there; its menu closed for this stop; the tanker bay the rig's stopped in
 depotEl.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
@@ -5044,7 +4757,7 @@ function tankerTick(dt) { // the rig's load and what it does in a bay; what the 
   tankMove(b.place, aboard, Math.min(UNLOAD_RATE * dt, room, level('tanker', aboard)));
   return `Unloading ${fuelName(aboard)} into ${whose} tank - start the engine (I) to stop`;
 }
-let fuelShown; // the car's tank (its readout, L) while the home pump runs
+let fuelShown; const setFuelShown = v => (fuelShown = v); // the car's tank (its readout, L) while the home pump runs
 let fueling = false;
 function refuel(on) {
   if (on === fueling) return;
@@ -5071,7 +4784,7 @@ const swapCar = (page, at) => { // the car page saves on its way out
 };
 const startBay = CP_BAYS[/^bay(\d+)$/.exec(query.get('at'))?.[1]];
 const startUg = (query.get('at') || 'basement') === 'basement' ? UG_BAYS[PARKED.indexOf(CAR)] : undefined; // (no ?at= too: every drive starts there)
-let garageClosed = !!startBay; // closed for this visit (and in the bay a swap started in); reopens after driving out and back in
+let garageClosed = !!startBay; const setGarageClosed = v => (garageClosed = v); // closed for this visit (and in the bay a swap started in); reopens after driving out and back in
 garageEl.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b?.dataset.car && b.dataset.car !== CAR.page) swapCar(b.dataset.car, inBay() ?? (atHome() > 0 ? 'home' + (atHome() + 1) : undefined));
@@ -5093,7 +4806,7 @@ const homeGarage = () => inBasement(state.x, state.z, state.y) || (state.x > UG.
 // the mechanic: stop in its bay and its menu opens the car menu on the car's own servicing, tuning or dyno tab.
 // Servicing and engine repairs only show in the car menu here - the mechanic is where the car gets fixed
 const shopEl = document.getElementById('shop');
-let shopClosed = false, wasInShop = false;
+let shopClosed = false, wasInShop = false; const setShopClosed = v => (shopClosed = v), setWasInShop = v => (wasInShop = v);
 shopEl.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -5105,7 +4818,7 @@ const inShop = () => SHOPS.some(p => inSite(p, 4, 5));
 // home's garage, and its basement's bays with the engine off: the mechanic's tabs and the house's fuel tank (atPump);
 // in a bay the car list too (closed in the bay a swap started in)
 const homeEl = document.getElementById('home'), homeSwap = document.getElementById('home-swap');
-let homeClosed = !!startUg;
+let homeClosed = !!startUg; const setHomeClosed = v => (homeClosed = v);
 homeEl.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.dataset.car === CAR.page) return;
@@ -5116,7 +4829,7 @@ homeEl.addEventListener('click', e => {
 });
 // the pit garage: the mechanic's menu and the car list in one, and the fuel rig (atPump)
 const pitEl = document.getElementById('pit');
-let pitClosed = false;
+let pitClosed = false; const setPitClosed = v => (pitClosed = v);
 pitEl.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.dataset.car === CAR.page) return;
@@ -5136,7 +4849,7 @@ const panelAnchor = new THREE.Object3D();
 const panelCam = new THREE.PerspectiveCamera();
 panelCam.add(panelAnchor);
 const panelClose = document.getElementById('panel-close');
-let panelOpen = false, panelFit = 1, clusterH = 510;
+let panelOpen = false, panelFit = 1, clusterH = 510; const setClusterH = v => (clusterH = v);
 function setPanel(open, tab) {
   const w = frame.contentWindow, doc = w?.document;
   if (!doc?.querySelector('.cluster')) return; // still loading
@@ -5171,11 +4884,11 @@ function topOpen() {
   if (!teleportEl.hidden) return () => teleportEl.hidden = true;
   if (!weatherEl.hidden) return () => weatherEl.hidden = true;
   if (!settingsEl.hidden) return () => settingsEl.hidden = true;
-  if (!garageEl.hidden) return () => { garageClosed = true; garageEl.hidden = true; };
-  if (!shopEl.hidden) return () => { shopClosed = true; shopEl.hidden = true; };
-  if (!homeEl.hidden) return () => { homeClosed = true; homeEl.hidden = true; };
-  if (!pitEl.hidden) return () => { pitClosed = true; pitEl.hidden = true; };
-  if (!depotEl.hidden) return () => { depotClosed = true; depotEl.hidden = true; };
+  if (!garageEl.hidden) return () => { setGarageClosed(true); garageEl.hidden = true; };
+  if (!shopEl.hidden) return () => { setShopClosed(true); shopEl.hidden = true; };
+  if (!homeEl.hidden) return () => { setHomeClosed(true); homeEl.hidden = true; };
+  if (!pitEl.hidden) return () => { setPitClosed(true); pitEl.hidden = true; };
+  if (!depotEl.hidden) return () => { setDepotClosed(true); depotEl.hidden = true; };
 }
 // C (view), Tab (car menu), ` (teleport), ' (overview map), / (lap timer), \ (time & weather), ] (settings), the arrows (signals, throttle limit), O/P (brake limit) and Space (handbrake) are this
 // page's; the car page never sees them - the M3's uses C itself, and Space is its footbrake. Space still reaches it in
@@ -5231,7 +4944,7 @@ frame.addEventListener('load', () => {
   const serviceTick = w.CarService.tick; // the brake pedal (0-100) only reaches CarService
   w.CarService.tick = i => { carPage.braking = i.braking; carPage.ignition = i.ignition; return serviceTick.call(w.CarService, drift.on || drift.slide ? { ...i, slip: Math.max(i.slip || 0, drift.slide * roadMu * 1.5) } : i); };
   // the frame and its hole sized to this car's cluster (the CSS3D panel keeps its width), the chase panel kept on screen
-  clusterH = Math.ceil(w.document.querySelector('.cluster').getBoundingClientRect().height);
+  setClusterH(Math.ceil(w.document.querySelector('.cluster').getBoundingClientRect().height));
   frame.style.height = clusterH + 'px';
   hole.geometry.dispose();
   hole.geometry = new THREE.PlaneGeometry(1100, clusterH);
@@ -5253,14 +4966,14 @@ frame.addEventListener('load', () => {
   }
   w.addEventListener('blur', () => keys.clear());
   // the phone pad's buttons: this car's own key hints ("<kbd>G</kbd>Drivelogic"), key -> label
-  padHints = {};
+  setPadHints({});
   for (const span of w.document.querySelectorAll('.keys span')) {
     const label = span.cloneNode(true);
     label.querySelectorAll('kbd').forEach(k => k.remove());
     for (const k of span.querySelectorAll('kbd')) padHints[k.textContent.trim().toLowerCase()] ??= label.textContent.replace(/^\W+/, '').trim();
   }
   // and its Driving Experience Control (Comfort / Sport / Eco Pro), which has no key: only buttons on its page
-  padModes = [...w.document.querySelectorAll('.mode-btn')].map(b => [b.dataset.mode, b.textContent.trim()]);
+  setPadModes([...w.document.querySelectorAll('.mode-btn')].map(b => [b.dataset.mode, b.textContent.trim()]));
   // and the cluster's set-up pop-up (the M cars: Drivelogic, engine, M1...), mirrored on the phone
   const popItems = w.document.getElementById('pop-items');
   if (popItems) new MutationObserver(() => {
@@ -5569,8 +5282,8 @@ function teleport(to) {
   Object.assign(state, to, { speed: 0, steer: 0 });
   carPage.speed = 0;
   frame.contentWindow.crashSpeed = 0; // the car page carries on from a standstill
-  sprung.speed = sprung.accel = lastRoll = 0; // no lurch from the speed it had
-  camYaw = state.heading + orbitYaw; // the chase camera straight in behind it
+  sprung.speed = sprung.accel = setLastRoll(0); // no lurch from the speed it had
+  setCamYaw(state.heading + orbitYaw); // the chase camera straight in behind it
   rigReset(); // (its trailer straight behind)
   for (const t of tracks) t.at = null; // no tyre mark across the map
   Object.assign(mapView, { x: state.x, z: state.z, look: 0 });
@@ -5949,7 +5662,7 @@ const fumes = Array.from({ length: 150 }, () => {
   return { s, age: 1, life: 1, from: 0, to: 0, alpha: 0, fall: 0, drag: 0, vel: new THREE.Vector3() };
 });
 const flashEl = document.getElementById('flash'), fumeAt = new THREE.Vector3(), jit = () => Math.random() - 0.5;
-let fumeNext = 0, blowAt = -Infinity, trickleDue = 0, pourDue = 0, shake = 0;
+let fumeNext = 0, blowAt = -Infinity, trickleDue = 0, pourDue = 0, shake = 0; const setShake = v => (shake = v);
 // one sprite: from (car space) at vel (m/s, world) plus carry x the car's own, living life s, growing from -> to m,
 // glow: additive, fall: m/s² down (- rises), drag: 1/s - so at speed it leaves with the car and trails off behind
 function fume(x, y, z, vx, vy, vz, life, from, to, colour, alpha, glow = false, fall = 0, drag = 0.8, carry = 0.9) {
@@ -6022,7 +5735,7 @@ const tyreSmoke = Array.from({ length: 240 }, () => {
 let smokeDue = 0, smokeNext = 0;
 // how hard the car page is pulling (m/s², eased) - from where this page last left its speed, so what the handbrake or a hit
 // scrubbed off doesn't count as braking
-let pull = 0, lastRoll = 0, handedBack = Infinity;
+let pull = 0, lastRoll = 0, handedBack = Infinity; const setPull = v => (pull = v), setLastRoll = v => (lastRoll = v), setHandedBack = v => (handedBack = v);
 function markQuad(a, b, ka, kb) {
   const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, sx = dz / d * MARK_W / 2, sz = -dx / d * MARK_W / 2; // wound to face up
   const i = markNext++ % MARKS;
@@ -6072,7 +5785,7 @@ function tyres(dt, roll, skid, onRollers) {
 }
 
 const pumpEl = document.getElementById('pump'), rollersEl = document.getElementById('rollers');
-let camYaw = state.heading, camPitch = PITCH, wheelSpin = 0, steerIn = 0;
+let camYaw = state.heading, camPitch = PITCH, wheelSpin = 0, steerIn = 0; const setCamYaw = v => (camYaw = v), setCamPitch = v => (camPitch = v), setWheelSpin = v => (wheelSpin = v), setSteerIn = v => (steerIn = v);
 const tilt = { pitch: 0, roll: 0 };
 const AXLE = CAR.track ? WHEELBASE / 2 : 1.38, TRACK2 = (CAR.track ?? 1.6) / 2; // where the ground's read: under the axles and the wheels (a car's ~2.76 x 1.6, a truck's own)
 // the body on its springs: it squats pulling away, dives under braking, leans out of a corner, and rocks as it settles.
@@ -6160,7 +5873,7 @@ let flashing = false; // your high beam on (the traffic ahead moves over for it)
 function headlightsTick(dt = 0) {
   const doc = frame.contentWindow.document, on = carPage.ignition && !!doc?.getElementById('lights-btn')?.classList.contains('active');
   // pop-up headlamps rise with the lights (~0.8 s, as their motors take) and fold away with them or the key
-  popK = Math.min(1, Math.max(0, popK + (on ? dt : -dt) / 0.8));
+  setPopK(Math.min(1, Math.max(0, popK + (on ? dt : -dt) / 0.8)));
   if (CAR.popups) popup.rotation.x = -THREE.MathUtils.degToRad(CAR.popups.angle) * THREE.MathUtils.smoothstep(popK, 0, 1);
   const b = on && doc.getElementById('highbeam-btn')?.classList.contains('active') ? BEAMS.high : BEAMS.low;
   flashing = b === BEAMS.high;
@@ -6512,7 +6225,7 @@ function onto(n, q, at, d) { // carrying on along road q from sample at, way d, 
 }
 // each road's cars, in order along it; the roads under your car, where you are on each - sample s, o m out - how you lie
 // across it (c: your heading's cosine to its way, wide/long: your car's half size across/along it); trafficTick's frames
-let trafficOn = new Map(), youOn = new Map(), trafficN = 0;
+let trafficOn = new Map(), youOn = new Map(), trafficN = 0; const setTrafficOn = v => (trafficOn = v), setYouOn = v => (youOn = v), setTrafficN = v => (trafficN = v);
 const alongOf = (r, s0, s1, d) => { let a = (s1 - s0) * d; if (r.curve.closed) { a = ((a % r.N) + r.N) % r.N; if (a > r.N / 2) a -= r.N; } return a * 3; }; // m from sample s0 on to s1 going d (- behind; round a loop the short way)
 // you in road q's lane o m out, closer than 12 m ahead of sample s (way d), or coming up on it within secs
 const youAt = (q, s, d, o, secs) => {
@@ -6805,12 +6518,12 @@ const NPC_LIT = 600, npcLamps = new THREE.Points(new THREE.BufferGeometry()
 npcLamps.frustumCulled = false;
 scene.add(npcBox, npcLamps);
 function trafficTick(dt) {
-  const on = trafficOn = new Map(); // each road's cars, in order along it
+  const on = setTrafficOn(new Map()); // each road's cars, in order along it
   for (const n of npcs) { if (!on.has(n.r)) on.set(n.r, []); on.get(n.r).push(n); }
   for (const list of on.values()) { list.sort((a, b) => a.s - b.s); list.forEach((n, p) => n.p = p); }
-  trafficN++;
+  setTrafficN(trafficN + 1);
   signalsTick(dt, lampHeads.visible);
-  youOn = new Map();
+  setYouOn(new Map());
   const you = rig ? rigSpan() : { x: state.x, z: state.z, heading: state.heading, half: CAR.length / 2 }; // (a rig: tractor and trailer)
   eachNear(you.x, you.z, 1, (r, i) => {
     if (i >= r.N || !trafficOf.has(r) || Math.abs(r.P[i].y - (state.y || 0)) > 2) return;
@@ -7125,8 +6838,8 @@ function skyTick(dt) {
   for (const [m, k] of nightLit) m.emissiveIntensity = k * lit;
   nearLightsTick(Math.max(lit, ugLit));
   rain.material.opacity = 0.25 + 0.3 * d;
-  wet = sk.grip;
-  roadMu = sk.mu;
+  setWet(sk.grip);
+  setRoadMu(sk.mu);
   groundCover();
   precipitation(dt);
   const shown = `${hhmm(weather.hour)} · ${SEASONS[weather.season].name} · ${sk.name}`;
@@ -7263,7 +6976,7 @@ settingsEl.addEventListener('click', e => {
   if ('vreset' in b.dataset) Object.assign(vol, AUDIO0), keep();
   if ('clear' in b.dataset) {
     padLog.length = 0;
-    padCleared = Date.now();
+    setPadCleared(Date.now());
     try { localStorage.setItem('drive.padLog', '[]'); localStorage.setItem('drive.padLogCleared', padCleared); } catch {}
   }
   if ('copy' in b.dataset) { // (the app is served over plain http, where there's no navigator.clipboard)
@@ -7304,7 +7017,7 @@ kWarm.forEach(kBuild);
 }
 // in the Genting Sempah tunnel: the road's height there (undefined outside); the light inside, eased in and out
 const kTunnelAt = (x, z, y) => { let h; eachNear(x, z, 1, (r, i) => { if (r === KK && KK.tunnel(i) && Math.hypot(r.P[i].x - x, r.P[i].z - z) < 18 && Math.abs(r.P[i].y - y) < 6) h = r.P[i].y; }); return h; };
-let kDim = 0, ugLit = 0;
+let kDim = 0; let ugLit = 0; const setUgLit = v => (ugLit = v);
 const clock = new THREE.Clock(), meter = { n: 0, t: 0, cpu: 0 };
 let frameDue = 0, padShown = 0, lastTs = 0, vsyncMs = 16.7, worldAt = 0;
 renderer.setAnimationLoop(() => {
@@ -7328,10 +7041,10 @@ renderer.setAnimationLoop(() => {
   state.speed = rollers ? 0 : roll;
   rollersEl.hidden = !dyno || panelOpen;
   if (pad.at && performance.now() - pad.at > 500) padSilent(); // the phone went quiet (locked, out of range): let go
-  HD = w.CarHandling?.hd || HD0; // its Handling tab (as delivered while its page loads)
-  steerIn = steerInput(steerIn, (keys.has('KeyA') - keys.has('KeyD')) || pad.s, dt);
-  pull += ((dt > 0 ? (Math.abs(roll) - Math.min(Math.abs(lastRoll), handedBack)) / dt : 0) - pull) * (1 - Math.exp(-dt * 8));
-  lastRoll = roll;
+  setHD(w.CarHandling?.hd || HD0); // its Handling tab (as delivered while its page loads)
+  setSteerIn(steerInput(steerIn, (keys.has('KeyA') - keys.has('KeyD')) || pad.s, dt));
+  setPull(pull + ((dt > 0 ? (Math.abs(roll) - Math.min(Math.abs(lastRoll), handedBack)) / dt : 0) - pull) * (1 - Math.exp(-dt * 8)));
+  setLastRoll(roll);
   const handbrake = (keys.has('Space') || pad.h) && !rollers && !panelOpen;
   const v = state.speed;
   state.hit = 0;
@@ -7342,7 +7055,7 @@ renderer.setAnimationLoop(() => {
   const was = rig && { x: state.x, z: state.z, heading: state.heading, steer: state.steer, v: state.v, r: state.r };
   move(state, steerIn, dt);
   if (rig) rigStep(was);
-  handedBack = state.speed !== v ? Math.abs(state.speed) : Infinity;
+  setHandedBack(state.speed !== v ? Math.abs(state.speed) : Infinity);
   if (state.hit && state.speed !== v) w.crashSpeed = handedBack * 3.6; // a hit: the car page carries on from here (km/h)
   else if (Math.abs(state.speed) < Math.abs(v)) w.speedLoss = (w.speedLoss || 0) + (Math.abs(v) - Math.abs(state.speed)) * 3.6; // what the handbrake took off, km/h (its drive kept)
   if (state.hit > 1) crash(state.hit); // (not the nudges of pushing against a wall or steering along one)
@@ -7364,7 +7077,7 @@ renderer.setAnimationLoop(() => {
   // friction (its dry figures are ~1.4x a real road's)
   frame.contentWindow.surfaceGrip = rollers ? 1 : (driftMode && CAR.drift && roadMu < 1 ? 0.7 * roadMu : wet) * tyreWet() / wet; // (slicks in the rain...)
   if (dt > 0) suspension(dt);
-  wheelSpin += roll * dt / (CAR.tyreR ?? WHEEL_R);
+  setWheelSpin(wheelSpin + roll * dt / (CAR.tyreR ?? WHEEL_R));
   for (const w of wheels) { // spun about its axle, then steered about the upright
     w.quaternion.setFromAxisAngle(w.userData.axle || X_AXIS, wheelSpin);
     if (w.position.z > 0) w.quaternion.premultiply(steerQ.setFromAxisAngle(Y_AXIS, state.steer));
@@ -7386,7 +7099,7 @@ renderer.setAnimationLoop(() => {
   tyres(dt, roll, (handbrake && Math.abs(roll) > 1) || drift.slide > 0.3, rollers); // (sliding marks too)
   const pump = atPump(), bay = !!inUgBay(), home = atHome() === 0 || bay; // (home's own garage or a basement bay: its tank)
   const fuel = carFuel(), here = pump ? fuelPlace() : undefined, stock = here && level(here, fuel); // (that place's tank of the car's own fuel)
-  if (here && fueling) { const l = parseFloat(w.document.getElementById('fuel-pct')?.textContent); if (l > fuelShown) tankUse(here, fuel, Math.min(l - fuelShown, stock)); fuelShown = l; } else fuelShown = undefined; // what went in
+  if (here && fueling) { const l = parseFloat(w.document.getElementById('fuel-pct')?.textContent); if (l > fuelShown) tankUse(here, fuel, Math.min(l - fuelShown, stock)); setFuelShown(l); } else setFuelShown(undefined); // what went in
   for (const t of Object.values(tanks)) tankSend(t); // (anything owed from a failed try)
   const haul = CAR.trailer ? tankerTick(dt) : undefined, drop = haulBay && haulBay.place !== 'depot' ? haulBay.place : undefined; // (a rig in a tanker bay: that place's tank of its load)
   showTank(drop ?? here ?? (homeGarage() ? 'home' : undefined), drop ? carried() : fuel);
@@ -7397,20 +7110,20 @@ renderer.setAnimationLoop(() => {
   frame.contentWindow.throttleLimit = limits.throttle * (1 - 0.8 * drift.cut * drift.dsc); // (DSC's cut)
   frame.contentWindow.brakeLimit = limits.brake * (pad.b || 1); // the phone's brake slider: how far its held S opens
   const parked = inGarage(), pitted = inPit(), atShop = inShop() || !!pitted || home, html = frame.contentWindow.document.documentElement; // (toggle's force must be a boolean: undefined flips the class every frame)
-  if (!parked) garageClosed = false;
+  if (!parked) setGarageClosed(false);
   garageEl.hidden = !parked || garageClosed || panelOpen || Math.abs(state.speed) > 0.6;
-  if (!inShop()) shopClosed = false;
+  if (!inShop()) setShopClosed(false);
   shopEl.hidden = !inShop() || shopClosed || panelOpen || Math.abs(state.speed) > 0.6;
-  if (!pitted) pitClosed = false;
+  if (!pitted) setPitClosed(false);
   pitEl.hidden = !pitted || pitClosed || panelOpen || Math.abs(state.speed) > 0.6;
-  if (!home) homeClosed = false;
+  if (!home) setHomeClosed(false);
   homeEl.hidden = !home || (bay && carPage.ignition) || homeClosed || panelOpen || Math.abs(state.speed) > 0.6;
   homeSwap.hidden = !bay;
   html?.classList.toggle('drive-pump', pump); // (no element while the car page is between documents)
   html?.classList.toggle('drive-shop', atShop);
   if (wasInShop && !atShop) frame.contentWindow.document.querySelector('.cs-tab[data-tab="service"][aria-selected="true"]')
     ?.parentNode.querySelector('.cs-tab:not([hidden]):not([data-tab="service"])')?.click(); // drove off on the servicing tab (to its first: the dyno, or a stock car's diagnostics)
-  wasInShop = atShop;
+  setWasInShop(atShop);
 
   const rush = speedFeel(dt, w), under = inBasement(state.x, state.z, state.y);
   if (inCar) { // from the driver's seat, looking where the car points (so up and down hills too); swipes turn the head
@@ -7423,8 +7136,8 @@ renderer.setAnimationLoop(() => {
   } else {
     // ease the angles, not the position, so swinging round circles the car instead of cutting through it
     const k = 1 - Math.exp(-dt * 4), yawTarget = state.heading + orbitYaw + drift.beta * 0.7; // (in a slide, round towards where it's going)
-    camYaw += Math.atan2(Math.sin(yawTarget - camYaw), Math.cos(yawTarget - camYaw)) * k; // shortest way round
-    camPitch += (orbitPitch - camPitch) * k;
+    setCamYaw(camYaw + Math.atan2(Math.sin(yawTarget - camYaw), Math.cos(yawTarget - camYaw)) * k); // shortest way round
+    setCamPitch(camPitch + (orbitPitch - camPitch) * k);
     const dist = CAM_DIST * (1 + 0.12 * camLag - 0.1 * rush); // hangs back as the car pulls away, closes in on the brakes and at speed
     const flat = Math.cos(camPitch) * dist, cx = state.x - Math.sin(camYaw) * flat, cz = state.z - Math.cos(camYaw) * flat;
     camera.up.set(0, 1, 0);
@@ -7444,7 +7157,7 @@ renderer.setAnimationLoop(() => {
     camera.position.x += jit() * a; camera.position.y += jit() * a; camera.position.z += jit() * a;
     camera.rotateZ(jit() * shake * 0.03);
     camera.rotateX(jit() * shake * 0.02);
-    shake *= Math.exp(-dt * 5);
+    setShake(shake * Math.exp(-dt * 5));
   }
   // the cluster (and its hole) follows the dash from the seat, or the camera as a bottom panel; the car menu sits
   // where the CSS3D camera's perspective is exactly 1:1, so it's as sharp as a flat page
@@ -7465,7 +7178,7 @@ renderer.setAnimationLoop(() => {
 
   skyTick(dt);
   kDim += ((kTunnelAt(state.x, state.z, state.y) !== undefined || under ? 1 : 0) - kDim) * (1 - Math.exp(-dt * 2.5)); // in the tunnel or the basement: the daylight left outside
-  ugLit += ((under ? 1 : 0) - ugLit) * (1 - Math.exp(-dt * 2.5)); // (and down there its tubes light the car by day too)
+  setUgLit(ugLit + ((under ? 1 : 0) - ugLit) * (1 - Math.exp(-dt * 2.5))); // (and down there its tubes light the car by day too)
   if (kDim > 0.001) { sun.intensity *= 1 - 0.9 * kDim; hemi.intensity *= 1 - 0.55 * kDim; scene.environmentIntensity *= 1 - 0.6 * kDim; }
   glintTick();
   trafficTick(dt);
@@ -7487,6 +7200,8 @@ renderer.setAnimationLoop(() => {
     if (meter.t >= 0.5) fpsEl.textContent = `${Math.round(meter.n / meter.t)} fps · ${(meter.t / meter.n * 1000).toFixed(1)} ms · cpu ${(meter.cpu / meter.n).toFixed(1)} ms`, meter.n = meter.t = meter.cpu = 0;
   }
 });
+expose({ 'cars': cars }, k => eval(k)); // (window.__dbg once all has run: the modules' names, and this inline rest's through eval)
+requestAnimationFrame(() => requestAnimationFrame(() => window.__bootDone?.()));
 </script>
 </body>
 </html>
