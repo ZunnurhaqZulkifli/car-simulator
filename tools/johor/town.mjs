@@ -23,8 +23,11 @@ export function town(cfg) {
   const twoWay = highways.map(w => ({ ...w, tags: { ...w.tags, oneway: 'no' } }));
   // --- the streets, each the way along OSM's between its two ends (its own named ways preferred; a dual carriageway
   // halfway between its two ways where both run within 25 m), then smoothed
+  const unspur = pts => { // (a way out and back the route took - into a cul-de-sac on the street's own name - cut out)
+    for (let i = 0; i < pts.length; i++) for (let j = Math.min(pts.length - 1, i + 30); j > i + 2; j--) if (Math.hypot(pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]) < 4) { pts.splice(i + 1, j - i); break; }
+    return pts; };
   const lines = cfg.spec.map(([name, re, from, to, dual, upTo]) => { // (upTo: m, where it stops short of `to`)
-    const cost = w => re.test(w.tags.name || '') ? 1 : 6, line = (ways, a, b) => { const r = route(ways, () => true, a, b, cost, 40).map(at); if (r.length < 2) throw new Error(`${cfg.name}: no way along ${name}`); return every(r, 5); };
+    const cost = w => re.test(w.tags.name || '') ? 1 : 6, line = (ways, a, b) => { const r = route(ways, () => true, a, b, cost, 40).map(at); if (r.length < 2) throw new Error(`${cfg.name}: no way along ${name}`); return unspur(every(r, 5)); };
     let pts = Array.isArray(from) ? every(from.map(at), 5) : line(twoWay, from, to); // (from: a list of points, a street drawn through them)
     if (dual) { const a = line(highways, from, to), b = line(highways, to, from); pts = pts.map(p => { const q = nearestOn(a, p), r = nearestOn(b, p); return q[2] < 25 && r[2] < 25 ? [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2] : p; }); }
     if (upTo) { const s = arc(pts); pts = pts.filter((_, k) => s[k] <= upTo); }
@@ -42,7 +45,7 @@ export function town(cfg) {
       const e = tip(), prev = end ? pts.at(-2) : pts[1], dl = Math.hypot(e[0] - prev[0], e[1] - prev[1]), d = [(e[0] - prev[0]) / dl, (e[1] - prev[1]) / dl];
       let best = null;
       for (const o of others) { const q = hit(o, e, d, 120); if (q && slant(d, q[4]) > 0.3 && (!best || q[2] < best[2])) best = q; }
-      if (!best) for (const o of others) { const q = nearestOn(o, e); if ((q[2] < 30 || (q[2] < 120 && ((q[0] - e[0]) * d[0] + (q[1] - e[1]) * d[1]) / q[2] > 0.3)) && (!best || q[2] < best[2])) best = q; }
+      if (!best) for (const o of others) { const q = nearestOn(o, e), ahead = ((q[0] - e[0]) * d[0] + (q[1] - e[1]) * d[1]) / Math.max(q[2], 1e-6); if (((q[2] < 30 && ahead > -0.2) || (q[2] < 120 && ahead > 0.3)) && (!best || q[2] < best[2])) best = q; } // (not back over itself)
       if (!best) { ends.push(e); continue; }
       if (best[2] > 4) { if (end) pts.push([best[0], best[1]]); else pts.unshift([best[0], best[1]]); }
       else if (end) pts[pts.length - 1] = [best[0], best[1]]; else pts[0] = [best[0], best[1]];

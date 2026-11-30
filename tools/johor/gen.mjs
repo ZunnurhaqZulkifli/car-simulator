@@ -124,7 +124,7 @@ const BATU_PAHAT = { key: 'batuPahat', name: 'Batu Pahat', file: 'batu-pahat.jso
     ['Jalan Mohd Akil', /Mohd Akil/, P(1.85136, 102.92816), P(1.85906, 102.93055), false],
     ['Jalan Omar', /Jalan Omar/, P(1.85569, 102.93331), P(1.84832, 102.93269), false],
     ['Jalan Pegawai', /Pegawai/, P(1.85596, 102.93948), P(1.84803, 102.93544), false],
-    ['Jalan Cengal', /Cengal/, P(1.86063, 102.92519), P(1.85967, 102.93705), false],
+    ['Jalan Cengal', /Cengal/, P(1.86063, 102.92519), P(1.85952, 102.93068), false], // (to where OSM's line hooks back on itself)
     ['Jalan Lim Yew Leong', /Lim Yew Leong/, P(1.85164, 102.94333), P(1.84891, 102.94874), false],
   ],
   marks: ({ at }) => ({ square: { at: at(P(1.84677, 102.93452)), clear: 30 } }) }; // (Dataran Penggaram)
@@ -141,7 +141,6 @@ const JOHOR_BAHRU = { key: 'johorBahru', name: 'Johor Bahru', file: 'jb.json', M
     ['Jalan Abdul Rahman Andak', /Abdul Rahman Andak/, P(1.46436, 103.75911), P(1.47836, 103.74944), false],
     ['Jalan Gertak Merah', /Gertak Merah/, P(1.45558, 103.75149), P(1.46458, 103.75664), false],
     ['Jalan Storey', /Storey/, P(1.46978, 103.76124), P(1.47041, 103.76542), false],
-    ['Jalan Bukit Chagar', /Bukit Chagar/, P(1.47036, 103.76620), P(1.46363, 103.76868), false],
     ['Jalan Ibrahim Sultan', /Ibrahim Sultan/, P(1.46231, 103.77366), P(1.46979, 103.78211), false],
     ['Tambak Johor', null, [P(1.45797, 103.76663), P(1.45690, 103.76770), P(1.45565, 103.76829), P(1.45354, 103.76897), P(1.45250, 103.76929)]], // (the Causeway: off Jalan Ismail Sultan by the CIQ, along OSM's line to the border halfway over)
   ],
