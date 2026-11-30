@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\CarSimController;
-use App\Http\Controllers\HomeTankController;
+use App\Http\Controllers\FuelTankController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [CarSimController::class, 'index'])->name('menu');
@@ -20,5 +20,6 @@ Route::post('/car/{car:slug}/name', [CarSimController::class, 'saveName'])->name
 Route::post('/car/{car:slug}/engine-mix', [CarSimController::class, 'saveEngineMix'])->name('car.enginemix.save');
 Route::get('/car/{car:slug}/activities', [CarSimController::class, 'activities'])->name('car.activities');
 Route::post('/car/{car:slug}/activities/{activity}/restore', [CarSimController::class, 'restore'])->name('car.activities.restore');
-Route::get('/home-tank', [HomeTankController::class, 'show'])->name('home-tank.show');
-Route::post('/home-tank', [HomeTankController::class, 'change'])->name('home-tank.change');
+Route::get('/tanks/{place}', [FuelTankController::class, 'show'])->name('tanks.show');
+Route::post('/tanks/{place}', [FuelTankController::class, 'change'])->name('tanks.change');
+Route::match(['get', 'post'], '/home-tank', [FuelTankController::class, 'homeTank'])->name('home-tank'); // (a drive tab opened before fuel_tanks)
