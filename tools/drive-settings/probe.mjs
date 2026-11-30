@@ -3,17 +3,19 @@
 // Stubbed BEFORE any page script (Page.enable + addScriptToEvaluateOnNewDocument, checked in-page before steps run):
 // non-GET fetch + sendBeacon, and ws://localhost:8765 (the user's live phone pad relay) - a fake socket the steps drive:
 // __padSock.__open() / __msg(obj) / __close(code), what the page sent in __padSent. PAD=1: it opens by itself.
-// DRIVE=<file> serves that file as drive.html (the staged copy; the live file is never touched); otherwise the live one.
-// The served drive.html gains window.__ev(js) (direct eval in its module scope) and __dbg (a proxy: __dbg.state ...).
+// DRIVE=<file> serves that file as drive.html, and its folder's js/drive/ as the modules (the staged copy; the live files are
+// never touched); otherwise the live ones. The page has window.__ev(js) (code run as in its old single script's scope) and
+// __dbg (a proxy: __dbg.state ...) built in (js/drive/debug.js).
 // PERF=1: vsync and the frame-rate limit off (uncapped fps = frame cost). HEADED=1: a visible window.
 // steps.mjs default-exports async ({ key, tap, shot, ev, sleep, orbit, mouse, send }) => result (printed as JSON).
 import os from 'node:os';
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { staging } from '../modular/stage.mjs';
 
 const [car, out, stepsFile, extra = ''] = process.argv.slice(2);
-const DRIVE = process.env.DRIVE, PERF = !!process.env.PERF;
+const DRIVE = process.env.DRIVE, PERF = !!process.env.PERF, stage = staging({ page: DRIVE });
 const port = 9300 + Math.floor(Math.random() * 600), dir = fs.mkdtempSync(os.tmpdir() + '/chrome-ds-');
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
   ...(process.env.HEADED ? [] : ['--headless=new']), `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--use-angle=metal', '--enable-gpu',
@@ -47,14 +49,11 @@ ws.onmessage = async ({ data }) => {
   if (m.method === 'Fetch.requestPaused') {
     const url = m.params.request.url;
     if (m.params.request.method !== 'GET') { console.log('BLOCKED', m.params.request.method, url); return send('Fetch.failRequest', { requestId: m.params.requestId, errorReason: 'BlockedByClient' }); }
-    if (!/\/drive\.html/.test(url) || m.params.responseStatusCode === undefined) return send('Fetch.continueRequest', { requestId: m.params.requestId });
-    let body;
-    if (DRIVE) body = fs.readFileSync(DRIVE, 'utf8');
-    else { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); body = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
-    const anchor = 'const clock = new THREE.Clock()';
-    if (!body.includes(anchor)) console.log('PROBE HOOK ANCHOR MISSING');
-    body = body.replace(anchor, `window.__ev = s => eval(s); window.__dbg = new Proxy({}, { get: (_, k) => eval(String(k)) });\n${anchor}`);
-    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/html' }], body: Buffer.from(body).toString('base64') });
+    if (!stage.owns(url) || m.params.responseStatusCode === undefined) return send('Fetch.continueRequest', { requestId: m.params.requestId });
+    let live;
+    if (!DRIVE) { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); live = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
+    const body = await stage.body(url, live); // (drive.html and js/drive/**: nothing patched - __ev and __dbg are built in)
+    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: stage.type(url) }], body: Buffer.from(body).toString('base64') });
   }
 };
 await new Promise(r => ws.readyState === 1 ? r() : ws.onopen = r);
@@ -89,7 +88,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
     window.__lvl = () => { const { a, f, n } = window.__acc; window.__acc = { a: 0, f: 0, n: 0 }; return n ? [+(10 * Math.log10(a / n + 1e-20)).toFixed(1), +(10 * Math.log10(f / n + 1e-20)).toFixed(1)] : null; };
   }
 })();` });
-await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }, { urlPattern: '*drive.html*', requestStage: 'Response' }] });
+await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }, { urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }] });
 await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=${car}&test_drive=1${extra}` });
 await sleep(+(process.env.WAIT || 14000));
 

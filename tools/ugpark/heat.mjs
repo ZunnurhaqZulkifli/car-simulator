@@ -12,12 +12,12 @@
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { staging } from '../modular/stage.mjs';
 const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('ws');
 const OUT = process.argv[2] || '.';
 fs.mkdirSync(OUT, { recursive: true });
 const SECS = +(process.env.SECS || 5);
-const DBG = 'THREE,state,car,scene,renderer,camera,frame,carPage,keys,pad,teleport,setView,setPanel,HOME,CARS,CAR,UG,UG_BAYS,level,tankUse,carFuel,atHome,inUgBay,inShop,inPit,PITS,TELEPORTS';
-const hook = ['renderer.setAnimationLoop(() => {', `window.__dbg = { ${DBG}, get panelOpen() { return panelOpen; } }; renderer.setAnimationLoop(() => {`];
+const stage = staging({ page: process.env.PAGE }); // (window.__dbg is built in: js/drive/debug.js)
 const port = 9300 + Math.floor(Math.random() * 500), dir = fs.mkdtempSync('/Users/zunnur/Development/projects/sim-app/storage/framework/testing/heat-chrome-');
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
   '--use-angle=metal', '--enable-gpu', '--window-size=1512,982', '--force-device-scale-factor=2', ...(process.env.UNCAPPED ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
@@ -47,13 +47,11 @@ page.on(async m => {
     send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }], body: Buffer.from(fs.readFileSync(process.env.SVC, 'utf8')).toString('base64') });
     return;
   }
-  if (m.method === 'Fetch.requestPaused') {
-    let body;
-    if (process.env.PAGE) body = fs.readFileSync(process.env.PAGE, 'utf8');
-    else { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); body = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
-    if (!body.includes(hook[0])) problems.push('HOOK MISSING');
-    body = body.replace(hook[0], hook[1]);
-    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/html' }], body: Buffer.from(body).toString('base64') });
+  if (m.method === 'Fetch.requestPaused' && stage.owns(m.params.request.url)) { // drive.html and its modules (js/drive/**): staged or live
+    let live;
+    if (!process.env.PAGE) { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); live = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
+    const body = await stage.body(m.params.request.url, live);
+    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: stage.type(m.params.request.url) }], body: Buffer.from(body).toString('base64') });
   }
 });
 await send('Runtime.enable');
@@ -74,7 +72,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     addEventListener('DOMContentLoaded', () => new MutationObserver(l => C.mut += l.length).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }));
   })();
 ` });
-await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, ...(process.env.SVC ? [{ urlPattern: '*car-service.js*', requestStage: 'Request' }] : [])] });
+await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }, ...(process.env.SVC ? [{ urlPattern: '*car-service.js*', requestStage: 'Request' }] : [])] });
 await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=${process.env.CAR || 'x1'}&test_drive=1&hour=12` });
 const ev = async (expr, wait = true) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: wait }); return r.result?.value ?? r.exceptionDetails?.exception?.description ?? r; };
 for (let i = 0; i < 80 && !(await ev('!!window.__dbg')); i++) await sleep(500);

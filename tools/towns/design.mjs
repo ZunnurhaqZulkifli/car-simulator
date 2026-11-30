@@ -5,7 +5,11 @@
 // their nodes (yellow) and pins (red fixed, blue float). ImprovedNoise comes from three's CDN (the page's version)
 import fs from 'node:fs';
 
-const [file, svgOut] = process.argv.slice(2), src = fs.readFileSync(file, 'utf8');
+const [file, svgOut] = process.argv.slice(2);
+// (drive.html's code is in its modules now - js/drive/**, docs/DRIVE-MODULES.md: they're read as one text)
+const all = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(f => f.isDirectory() ? all(`${d}/${f.name}`) : f.name.endsWith('.js') ? [fs.readFileSync(`${d}/${f.name}`, 'utf8')] : []);
+const page = fs.readFileSync(file, 'utf8'), mods = file.replace(/[^/]*$/, '') + 'js/drive';
+const src = page.includes('const townOf') || !fs.existsSync(mods) ? page : page + all(mods).join('\n'); // (the page for three's version)
 const stmt = name => { // the whole `const name ...;` statement
   const at = src.indexOf(`const ${name}`);
   if (at < 0) throw new Error('missing ' + name);
@@ -25,7 +29,7 @@ const noiseSrc = (await (await fetch(`https://cdn.jsdelivr.net/npm/three@${versi
   .replace(/import \{ MathUtils \} from 'three';/, 'const MathUtils = { lerp: (x, y, t) => (1 - t) * x + t * y };');
 const { ImprovedNoise } = await import('data:text/javascript,' + encodeURIComponent(noiseSrc));
 const THREE = { MathUtils: { smoothstep: (x, a, b) => x <= a ? 0 : x >= b ? 1 : ((x - a) / (b - a)) ** 2 * (3 - 2 * (x - a) / (b - a)) } };
-const code = ['townNoise', 'bender', 'densify', 'townPlan', 'townOf', 'STREET_X', 'RING_R', 'CITY_T', 'X2', 'MID', 'SOUTH', 'X4', 'WEST'].map(stmt).join('\n');
+const code = ['townNoise', 'bender', 'densify', 'townPlan', 'townOf', 'STREET_X', 'RING_R', 'ROUND0', 'CITY_T', 'X2', 'MID', 'SOUTH', 'X4', 'WEST'].filter(n => n !== 'ROUND0' || src.includes('const ROUND0')).map(stmt).join('\n'); // (ROUND0: its own statement in roads/city.js)
 const T = new Function('THREE', 'ImprovedNoise', code + '\nreturn { City: CITY_T, Midtown: MID, Southgate: SOUTH, Westhaven: WEST, densify };')(THREE, ImprovedNoise);
 const { densify } = T;
 const pinsOf = name => [...stmt({ City: 'CITY_T', Midtown: 'MID', Southgate: 'SOUTH', Westhaven: 'WEST' }[name]).matchAll(/\[(-?[\d.]+), (-?[\d.]+), ([\d.]+), ([\d.]+)(, 1)?\]/g)].map(m => [+m[1], +m[2], +m[3], +m[4], !!m[5]]);

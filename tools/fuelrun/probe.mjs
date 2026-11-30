@@ -16,13 +16,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { staging } from '../modular/stage.mjs';
 const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('ws');
 
 const [out] = process.argv.slice(2);
 if (!out) { console.error('usage: node tools/fuelrun/probe.mjs <out dir>'); process.exit(1); }
 fs.mkdirSync(out, { recursive: true });
 const BASE = 'http://sim-app.test', PHASES = (process.env.PHASES || 'rig,diesel,empty,dump,testdrive').split(','), SHOTS = process.env.SHOTS !== '0';
-const DBG = 'npcs,state,CAR,carPage,pad,teleport,rig,rigSpan,inTankerBay,TANKER_DEPOT,HOME_BAY,HT,FUEL_SITES,STATIONS,tanks,level,carFuel,k1At,trailer,surfaceAt,loadFuel,haulBay';
 const STATION = 'station:3899,-1251'; // the valley road's station, past home
 
 // the mock: FuelTankController's rules, in memory
@@ -67,8 +67,9 @@ let id = 0;
 const pending = new Map(), send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const problems = [], blocked = [];
 let fuelLevel; // the car page's tank, as a fraction (undefined: as the database has it)
-const hook = ['renderer.setAnimationLoop(() => {', `window.__dbg = { ${DBG.split(',').map(n => `get ${n}() { return ${n}; }`).join(', ')} }; renderer.setAnimationLoop(() => { window.__ap?.();`];
+const hook = ['renderer.setAnimationLoop(() => {', 'renderer.setAnimationLoop(() => { window.__ap?.();']; // (js/drive/loop.js; window.__dbg is built in)
 const CAM = ['renderer.render(scene, camera);\n  cssRenderer.render(', '(window.__cam?.(camera), renderer.render(scene, camera));\n  cssRenderer.render('];
+const stage = staging({ page: process.env.PAGE, patches: [hook, CAM] });
 const fulfil = (requestId, body, type = 'application/json', code = 200) => send('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body).toString('base64') });
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
@@ -89,11 +90,7 @@ ws.on('message', async raw => {
       if (fuelLevel !== undefined) html = html.replace(/"fuelLevel":(?:[\d.]+|null)/, `"fuelLevel":${fuelLevel}`);
       return fulfil(requestId, html, 'text/html; charset=utf-8');
     }
-    if (url.host === 'sim-app.test' && url.pathname === '/drive.html') {
-      let body = process.env.PAGE ? fs.readFileSync(process.env.PAGE, 'utf8') : await (await fetch(url)).text();
-      for (const [a, b] of [hook, CAM]) { if (!body.includes(a)) problems.push('HOOK MISSING ' + a.slice(0, 40)); body = body.replace(a, b); }
-      return fulfil(requestId, body, 'text/html');
-    }
+    if (url.host === 'sim-app.test' && stage.owns(url)) return fulfil(requestId, await stage.body(url), stage.type(url)); // drive.html and its modules (js/drive/**), staged or live, patched
     if (request.method !== 'GET' && request.method !== 'HEAD') { blocked.push(request.method + ' ' + url.pathname); return fulfil(requestId, '{}'); } // (never to the server)
   } catch (e) { problems.push('PROBE ' + e.message); }
   send('Fetch.continueRequest', { requestId });
@@ -113,6 +110,7 @@ const check = (name, ok, got) => { results.push([ok ? 'PASS' : 'FAIL', name, JSO
 const open = async (car, extra = '') => {
   await send('Page.navigate', { url: `${BASE}/drive.html?car=${car}&hour=12${extra}` });
   for (let i = 0; i < 90 && !(await ev('!!window.__dbg && !!document.querySelector("iframe")?.contentWindow?.CarTune?.on')); i++) await sleep(500);
+  for (const a of stage.missing()) problems.push('HOOK MISSING ' + a);
   await sleep(+(process.env.SETTLE || 5000));
 };
 const hud = () => ev(`JSON.stringify({ pump: document.getElementById('pump').hidden ? null : document.getElementById('pump').textContent, tank: document.getElementById('hud-tank').hidden ? null : document.getElementById('hud-tank').innerText.replace(/\\n/g, ' | '), load: document.getElementById('hud-load').hidden ? null : document.getElementById('hud-load').innerText.replace(/\\n/g, ' | '), ignition: __dbg.carPage.ignition })`).then(JSON.parse);
