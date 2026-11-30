@@ -1,12 +1,13 @@
 // node check.mjs - the run's roads against its land, as drive.html draws them: where a land triangle (one it doesn't
 // skip) rises over the asphalt ("green on the road"), and where two roads' asphalt overlaps at heights 0.05-4 m apart
-// (a step or a z-fight at a junction). Reads public/js/karak.js and karak-terrain.bin (or DIR=<gen.mjs's OUT>)
+// (a step or a z-fight at a junction). Reads public/js/karak.js and karak-terrain.bin (or DIR=<gen.mjs's OUT>; RUN=johor:
+// johor.js and johor-terrain.bin, tools/johor's - their asphalt widths from the file)
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import * as THREE from './.cache/three.module.js';
 const DIR = process.env.DIR ? new URL(`file://${process.env.DIR}/`) : new URL('../../public/js/', import.meta.url);
-const K = (await import(new URL('karak.js', DIR))).default;
-const LAND = new Uint16Array(zlib.gunzipSync(fs.readFileSync(new URL('karak-terrain.bin', DIR))).buffer.slice(0));
+const RUN = process.env.RUN || 'karak', K = (await import(new URL(RUN + '.js', DIR))).default;
+const LAND = new Uint16Array(zlib.gunzipSync(fs.readFileSync(new URL(RUN + '-terrain.bin', DIR))).buffer.slice(0));
 const KT = K.terrain, N = KT.tile + 1, W = KT.cell * KT.tile, tIdx = new Map(KT.tiles.map(([i, j], t) => [i + ',' + j, t]));
 // as drive.html's makeRoad: a Catmull-Rom curve sampled every ~3 m, L its left
 function makeRoad(points, closed, half) {
@@ -17,9 +18,9 @@ function makeRoad(points, closed, half) {
   const L = P.map((_, i) => { const t = curve.getTangentAt(i / n); return new THREE.Vector3(t.z, 0, -t.x).normalize(); });
   return { N: n, P, L, half };
 }
-const ASPH = { GB: 7.6, KK: 13.75, LP: 11.5, GH: 8.4, GU: 8.4, GA: 4.2, TL: 4.2, GD: 4.2, EX1: 3.6, EN1: 3.6, EC: 4.5, EX2: 3.6, EN2: 3.6 };
+const ASPH = K.asph ?? { GB: 7.6, KK: 13.75, LP: 11.5, GH: 8.4, GU: 8.4, GA: 4.2, TL: 4.2, GD: 4.2, EX1: 3.6, EN1: 3.6, EC: 4.5, EX2: 3.6, EN2: 3.6 };
 const roads = Object.entries(K.roads).map(([name, pts]) => Object.assign(makeRoad(pts, false, ASPH[name]), { name, ring: false }));
-for (const [name, g] of Object.entries(K.rings)) roads.push(Object.assign(makeRoad(Array.from({ length: 24 }, (_, k) => [g.x + g.r * Math.cos(k * Math.PI / 12), g.y, g.z + g.r * Math.sin(k * Math.PI / 12)]), true, name === 'GR' ? 6.5 : 5), { name: name + 'R', ring: true }));
+for (const [name, g] of Object.entries(K.rings)) roads.push(Object.assign(makeRoad(Array.from({ length: 24 }, (_, k) => [g.x + g.r * Math.cos(k * Math.PI / 12), g.y, g.z + g.r * Math.sin(k * Math.PI / 12)]), true, K.asph?.[name] ?? (name === 'GR' ? 6.5 : 5)), { name: name + 'R', ring: true }));
 const spans = (name, list = []) => i => list.some(([a, b]) => i >= a * roads.find(r => r.name === name).N && i <= b * roads.find(r => r.name === name).N);
 const bridge = Object.fromEntries(roads.map(r => [r.name, spans(r.name, K.bridges[r.name])]));
 // the land under (x, z) as drawn: its triangle's height, or undefined where drive.html leaves that triangle out
@@ -38,7 +39,7 @@ for (const r of roads) for (let i = 0; i <= r.N; i++) {
   const p = r.P[i], L = r.L[i];
   let worst = 0, at = 0;
   for (let o = -r.half; o <= r.half + 1e-6; o += r.half / 4) { const y = landAt(p.x + L.x * o, p.z + L.z * o); if (y !== undefined && y - p.y - 0.01 > worst) { worst = y - p.y - 0.01; at = o; } }
-  if (worst > 0.05 && !(r.name === 'KK' && i >= K.tunnel[1] * r.N && i <= K.tunnel[2] * r.N)) (pokes[r.name] ??= []).push([i, +worst.toFixed(2), Math.round(p.x), Math.round(p.z), at]);
+  if (worst > 0.05 && !(r.name === 'KK' && K.tunnel && i >= K.tunnel[1] * r.N && i <= K.tunnel[2] * r.N)) (pokes[r.name] ??= []).push([i, +worst.toFixed(2), Math.round(p.x), Math.round(p.z), at]);
 }
 const runs = list => { const out = []; for (const e of list) { const last = out.at(-1); if (last && e[0] - last.to <= 3) { last.to = e[0]; last.max = Math.max(last.max, e[1]); last.n++; } else out.push({ from: e[0], to: e[0], max: e[1], n: 1, x: e[2], z: e[3] }); } return out; };
 console.log('land over the asphalt (road: samples from-to, worst m, at x z)');

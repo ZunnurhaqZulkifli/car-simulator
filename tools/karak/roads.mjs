@@ -1,8 +1,8 @@
 // node roads.mjs <dir with karak.js> <ROAD[:from:to],...> - worst numbers per road (drive.html's curve, 3 m samples): steepest grade, worst grade change over ~9 m, tightest radius over ~18 m,
-// count of grade changes > 3% and radii < 60 m; optional from-to metres (FROM/TO)
+// count of grade changes > 3% and radii < 60 m; optional from-to metres (FROM/TO). RUN=johor: johor.js (tools/johor) instead; roads 'all': every one
 import * as THREE from './.cache/three.module.js';
-const K = (await import(`file://${process.argv[2]}/karak.js`)).default;
-for (const name of process.argv[3].split(',')) {
+const K = (await import(`file://${process.argv[2]}/${process.env.RUN || 'karak'}.js`)).default;
+for (const name of process.argv[3] === 'all' ? Object.keys(K.roads) : process.argv[3].split(',')) {
   const [nm, a = 0, b = 1e9] = name.split(':'); const c = new THREE.CatmullRomCurve3(K.roads[nm].map(([x, y, z]) => new THREE.Vector3(x, y, z))); c.arcLengthDivisions = 20000;
   const N = Math.round(c.getLength() / 3), P = c.getSpacedPoints(N), S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
   const hd = P.map((p, i) => i ? Math.atan2(p.x - P[i - 1].x, p.z - P[i - 1].z) : 0);
