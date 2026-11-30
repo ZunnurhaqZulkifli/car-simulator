@@ -25,7 +25,8 @@ They're committed, so none of this is needed to drive; it's how to rebuild them.
      heading.
    - **Towns** (`town.mjs`): each at real size in its own frame about its middle, placed where its road in arrives - real
      streets routed along OSM's ways (`spec`: [name, OSM name, from, to, dual]; a list of points draws one through them, the
-     Causeway), ends carried onto the streets they meet, junctions, rivers and ponds, the sea (the town's own coast - the
+     Causeway; a route's way into a cul-de-sac and back cut out), ends carried onto the streets they meet (never back over
+     themselves), junctions, rivers and ponds, the sea (the town's own coast - the
      nearest long coastline chain - closed far out towards a point in the sea), parks and beaches, OSM's buildings near the
      streets (storeys as tagged, else by kind; `colour` and `tall` by OSM id), up to three fuel stations and a workshop
      where OSM has them by a street with room (no buildings on them or their tanker bays), and the landmarks (`marks`:
@@ -44,7 +45,9 @@ They're committed, so none of this is needed to drive; it's how to rebuild them.
    - **Land**: a 20 m grid in 960 m tiles within 1.55 km of a road, carved round the roads as the Karak run's (level out to
      8 m past the edge, pads, lowered 0.3 m under every drawn triangle over asphalt); flag 3 over the old hills' land.
    It prints each road's length, height range and steepest grade and each town's streets, junctions, buildings, places and
-   water.
+   water. The sea off a town (Melaka's Straits of Malacca, the Straits of Johor past the Causeway's border end) reaches
+   past what fog lets you see; parks out at sea (the far shore's) are left out. Batu Pahat is sparse: OSM has ~400
+   buildings in its centre, most fronting streets narrower than the page's 15 m ones (none may stand within 8.5 m).
 3. Bump `?v=` on `johor.js` and `johor-terrain.bin` wherever drive.html's modules import them (`grep -rn "johor.js?v\|johor-terrain.bin?v" public/js/drive`).
 4. Checks, as the Karak run's (`tools/karak/README.md`): `RUN=johor node ../karak/check.mjs` (or `DIR=<OUT>`) - land over
    asphalt, asphalt on asphalt at a step: both lists empty; `RUN=johor node ../karak/roads.mjs <dir> all` - each road's
