@@ -14,7 +14,8 @@
 // node tools/modular/fingerprint.mjs compare <a.json> <b.json> prints what differs (drive and frame with tolerances).
 // SAFE: drive.html only with ?test_drive=1; the car pages as /raw?test_drive=1; every non-GET answered here (never
 // sent); the pad relay (:8765, :8766) stubbed; /car/*/raw and /tanks/* answered from CACHE (recorded on the first run,
-// so later runs see the same car state and tank levels whatever the user drives meanwhile).
+// so later runs see the same car state and tank levels whatever the user drives meanwhile). A cached /raw is keyed on the
+// served checkout's controller, car page and car-*.js mtimes (SERVED, default the main checkout): a code change refetches it.
 // ROOT=<public dir> serves drive.html, js/drive/** and css/drive.css from there (default: this worktree's public/);
 // everything else comes from http://sim-app.test. CACHE (storage/framework/testing/fingerprint-cache). SETTLE ms (6000).
 // EVAL=<js>: a page expression's value too (r.eval), after the rest; DUMP=1: the menus' markup itself.
@@ -57,6 +58,13 @@ if (!out) { console.error('usage: node tools/modular/fingerprint.mjs <out.json> 
 const ROOT = path.resolve(process.env.ROOT || path.join(REPO, 'public')), CARS = (process.env.CARS || 'x1,actros,nsx').split(',');
 const CACHE = process.env.CACHE || '/Users/zunnur/Development/projects/sim-app/storage/framework/testing/fingerprint-cache';
 fs.mkdirSync(CACHE, { recursive: true });
+// a cached /car/<slug>/raw is replayed only while what built it is unchanged in the checkout sim-app.test serves (SERVED):
+// the controller, the car's page and the shared car-*.js scripts (their mtimes - the ?v= the page carries). Any change
+// refetches it: a /raw recorded before car-tune-data.js existed, replayed after, gave a false "CarTuneData is missing"
+const SERVED = process.env.SERVED || '/Users/zunnur/Development/projects/sim-app';
+const mtime = f => { try { return fs.statSync(path.join(SERVED, f)).mtimeMs; } catch { return 0; } };
+const rawKey = slug => hash(['app/Http/Controllers/CarSimController.php', `storage/app/public/cars/${slug}.html`,
+  ...fs.readdirSync(path.join(SERVED, 'public/js')).filter(f => /^car-[\w-]+\.js$/.test(f)).sort().map(f => 'public/js/' + f)].map(f => f + '@' + mtime(f)).join('|'));
 const BASE = 'http://sim-app.test', SETTLE = +(process.env.SETTLE || 6000);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -106,8 +114,13 @@ ws.on('message', async raw => {
     }
     if (url.host === 'sim-app.test' && (/^\/car\/[\w-]+\/raw$/.test(url.pathname) || url.pathname.startsWith('/tanks/') || url.pathname === '/home-tank')) {
       url.searchParams.set('test_drive', '1'); // (a car page always as a test drive: the user's own tab keeps saving)
-      const f = path.join(CACHE, url.pathname.replace(/\W+/g, '_') + '.cache');
-      if (!fs.existsSync(f)) { const r = await fetch(url); fs.writeFileSync(f, JSON.stringify({ status: r.status, type: r.headers.get('content-type'), body: await r.text() })); }
+      const raw = url.pathname.match(/^\/car\/([\w-]+)\/raw$/), base = url.pathname.replace(/\W+/g, '_');
+      const f = path.join(CACHE, base + (raw ? '_' + rawKey(raw[1]) : '') + '.cache');
+      if (!fs.existsSync(f)) {
+        const r = await fetch(url);
+        for (const old of fs.readdirSync(CACHE)) if (raw && (old === base + '.cache' || old.startsWith(base + '_') && old.endsWith('.cache'))) fs.rmSync(path.join(CACHE, old)); // stale: built by other code
+        fs.writeFileSync(f, JSON.stringify({ status: r.status, type: r.headers.get('content-type'), body: await r.text() }));
+      }
       const c = JSON.parse(fs.readFileSync(f, 'utf8'));
       return fulfil(requestId, c.body, c.type, c.status);
     }
