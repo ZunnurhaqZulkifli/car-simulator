@@ -8,7 +8,7 @@ export const SOURCE = { commit: '0fd0508', file: 'public/drive.html' };
 export const PATCHES = [
   // statements split so their parts can live apart
   [1098, 'const RING_R = 80, ROUND0 =', 'const RING_R = 80; const ROUND0 ='], // (the ring's radius is every town's; the roundabout the city's)
-  [1459, 'const CELL = 40, CAR_R =', 'const CELL = 40; const CAR_R ='], // (the cells: the roads' and the solids')
+  [1459, "const CELL = 40, CAR_R = (CAR.width ?? 1.9) / 2, solids = new Map(); // (CAR_R: half the car's width)", "const CAR_R = (CAR.width ?? 1.9) / 2, solids = new Map(); const CELL = 40; // (CAR_R: half the car's width; CELL: the cells' size - the roads' too, roads/cells.js)"], // (CELL for both)
   [4730, 'let padWs, padHints = {}, padModes = [], padTicks = 0;', 'let padWs, padHints = {}, padModes = []; let padTicks = 0;'],
   [7307, 'let kDim = 0, ugLit = 0;', 'let kDim = 0; let ugLit = 0; const setUgLit = v => (ugLit = v);'],
   // setters: a let is only assigned by its own module; the others call its setter (setX(v) returns v)

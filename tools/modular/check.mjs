@@ -3,6 +3,7 @@
 // reports, exiting 1 on any problem:
 //   - an import of a name its module doesn't export (the page would fail to load: "does not provide an export named")
 //   - a write to an imported binding (imports are read-only: it would throw "Assignment to constant variable" when run)
+//   - a name bound twice at a module's top (an import and a declaration: "Identifier has already been declared")
 //   - an import cycle
 //   - a TDZ hazard: code run while a module evaluates (top level, or a function it calls then) reading a binding of a
 //     module that hasn't evaluated yet ("Cannot access 'x' before initialization")
@@ -110,6 +111,9 @@ export function check(page, opts = {}) {
       for (const [local] of i.reexport ?? []) if (!exportsName(mods, t, local)) problems.push(`${m.rel}: re-exports { ${local} } from ${i.spec}, which doesn't export it`);
     }
     m.imported = imported;
+    // a name bound twice at the top (an import and a declaration, or two imports): a SyntaxError before anything runs
+    const seen = new Set();
+    for (const n of [...m.imports.flatMap(i => i.names.map(x => x.local)), ...m.decl.keys()]) { if (seen.has(n)) problems.push(`${m.rel}: '${n}' is declared twice at the top (SyntaxError: Identifier '${n}' has already been declared)`); seen.add(n); }
     // writes to imported bindings, and eager reads of bindings from modules that evaluate after this one
     const names = new Set(imported.keys()), local = new Set(m.decl.keys());
     const fnRefs = new Map(); // a local function's references to imports and to other local functions (for eager calls)

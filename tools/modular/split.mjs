@@ -185,7 +185,14 @@ const exportAll = (s, text, at) => { // `export ` before each declaration in the
   return text.slice(0, k) + 'export ' + text.slice(k);
 };
 const short = f => f.replace(/\.js$/, '').replace(/\/index$/, '');
-const body = m => m.stmts.map(s => exportAll(s, src.slice(s.from, s.to), s.from)).join('').replace(/^\n+/, '');
+// a statement that shared its line with one now in another module: its own line (a newline after it, no indent before it)
+const chunk = (m, s, k) => {
+  let text = exportAll(s, src.slice(s.from, s.to), s.from);
+  if (S[s.i - 1] && lineAt(S[s.i - 1].node.end) === s.line && m.stmts[k - 1] !== S[s.i - 1]) text = text.replace(/^[ \t]+/, '');
+  if (!text.endsWith('\n') && m.stmts[k + 1] !== S[s.i + 1]) text += '\n';
+  return text;
+};
+const body = m => m.stmts.map((s, k) => chunk(m, s, k)).join('').replace(/^\n+/, '');
 const files = new Map(); // path under public -> text
 const modulePath = m => path.join(DIR, m.file);
 for (const m of mods) {
@@ -216,7 +223,7 @@ if (M.CSS) {
   files.set(M.CSS, `/* css/drive.css - drive.html's styles: the HUD, the menus, the maps, the telemetry */\n${page.slice(a + 7, b - 8).replace(/^\n/, '').replace(/^  /gm, '')}`);
   page = page.slice(0, a) + `<link rel="stylesheet" href="${M.CSS}">` + page.slice(b);
 }
-const top = mods.filter(m => !barrelOf(m.file)), nsName = m => short(m.file).replace(/[^\w]+/g, '_');
+const top = mods.filter(m => !barrelOf(m.file)), nsName = m => (inline.stmts.length ? '__ns_' : '') + short(m.file).replace(/[^\w]+/g, '_'); // (inline: clear of the rest's own names)
 const namespaces = from => [`import { expose } from '${rel(from, path.join(DIR, 'debug.js'))}';`, ...top.map(m => `import * as ${nsName(m)} from '${rel(from, modulePath(m))}';`)];
 const exposeCall = scope => `expose({ ${top.map(m => `'${short(m.file)}': ${nsName(m)}`).join(', ')} }${scope ? ', k => eval(k)' : ''});`;
 if (M.HEAD && !inline.stmts.length) page = page.replace('</head>', () => M.HEAD.replace(/^\n/, '') + '</head>'); // (the modules' import map, ?v=<mtime>)

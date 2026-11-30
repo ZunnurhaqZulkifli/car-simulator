@@ -17,6 +17,7 @@
 // so later runs see the same car state and tank levels whatever the user drives meanwhile).
 // ROOT=<public dir> serves drive.html, js/drive/** and css/drive.css from there (default: this worktree's public/);
 // everything else comes from http://sim-app.test. CACHE (storage/framework/testing/fingerprint-cache). SETTLE ms (6000).
+// EVAL=<js>: a page expression's value too (r.eval), after the rest; DUMP=1: the menus' markup itself.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -186,9 +187,11 @@ for (const car of CARS) {
   await ev(key('KeyW', 'keyup'));
   const dist = Math.hypot(s1.x - s0.x, s1.z - s0.z);
   r.drive = { ignition: s1.ign, moved: dist > 3, speed: +(s1.speed * 3.6).toFixed(1), dist: +dist.toFixed(1) }; // (speed, dist: real time, frame timing - shown, not held)
+  if (process.env.EVAL) r.eval = await ev(process.env.EVAL); // (EVAL=<js>: a page expression's value, after the rest)
   r.problems = [...new Set(problems)];
   r.blocked = [...new Set(blocked)];
   result[car] = r;
+  if (r.eval !== undefined) console.log(car, 'eval', JSON.stringify(r.eval));
   console.log(car, JSON.stringify({ problems: r.problems.length, scene0: r.scene0, scene: r.scene, npcs: r.traffic.npcs, frame: r.frame, drive: r.drive }));
   if (r.problems.length) console.log('  ' + r.problems.slice(0, 10).join('\n  '));
 }
