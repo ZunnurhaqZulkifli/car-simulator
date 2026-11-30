@@ -11,7 +11,8 @@
 //   node tools/carpages/record.mjs <out dir> [slug ...]          record (default: every page) -> <out>/<slug>.json.gz
 //   node tools/carpages/record.mjs compare <dir a> <dir b> [slug ...]   exit 1 on any difference, printing the first one
 // env: PAGES=<dir of car pages> (default resources/cars), JS=<dir of shared scripts> (default public/js),
-//      CONTROLLER=<CarSimController.php> (default app/Http/Controllers/...) - the script list and its order come from it
+//      CONTROLLER=<CarSimController.php> (default app/Http/Controllers/...) - the script list and its order come from it,
+//      EVAL=<js expression> - printed per page after the drive (e.g. counters a patched copy of a shared script keeps)
 //
 // Proving a change (see docs/CAR-PAGES.md):
 //   git worktree / git show the old pages, js and controller into a dir, record them as the baseline, record the new
@@ -22,6 +23,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { scriptList } from './scripts.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -98,14 +100,19 @@ const SCRIPT = [
   [51.5, 'slider', 15],
   [52.0, 'key', 'm'],                // manual at speed: down, down (one may be refused), up; pull, up, down
   [52.5, 'key', 'q'], [53.0, 'key', 'q'], [53.5, 'key', 'e'], [54.0, 'down', 'w'], [56.0, 'key', 'e'], [57.5, 'key', 'q'], [58.0, 'up', 'w'],
-  [58.5, 'key', 'q'], [59.5, 'key', 'k'],
+  [58.5, 'key', 'q'], [59.0, 'key', 'm'], [59.5, 'key', 'k'], // out of manual (M toggles it on most pages), D
   [60.0, 'down', 's'], [66.0, 'up', 's'], // braking to a stop: downshifts on the way down
   [66.5, 'key', 'r'], [67.0, 'down', 'w'], [68.0, 'up', 'w'], [68.5, 'down', 's'], [70.0, 'up', 's'], [70.5, 'key', 'k'], // reverse
   [71.0, 'key', 't'], [71.5, 'down', 'w'], [74.0, 'up', 'w'], // DSC off: wheelspin
   [75.0, 'down', 's'], [79.0, 'up', 's'],
-  [80.0, 'key', 'i'],                // engine off: run-down, shutdown thud
+  // each drive program in turn (G cycles it on most pages; K toggles S in D on some): a pull, then a hard stop - a sporty
+  // program brakes down through the box
+  ...[80, 89.5, 99, 108.5, 118].flatMap((t, i) => [[t, 'key', i < 4 ? 'g' : 'k'], [t + 0.5, 'down', 'w'], [t + 6.5, 'up', 'w'], [t + 6.7, 'down', 's'], [t + 9.2, 'up', 's']]),
+  [128.0, 'down', 'w'], [190.0, 'up', 'w'], // flat out for a minute: top gear, the speed limiter
+  [190.5, 'down', 's'], [197.0, 'up', 's'],
+  [198.0, 'key', 'i'],                // engine off: run-down, shutdown thud
 ];
-const SECONDS = 85, FPS = 60, EVERY = 6;
+const SECONDS = 202, FPS = 60, EVERY = 6;
 const actions = [];
 for (const [t, kind, arg] of SCRIPT) {
   const f = Math.round(t * FPS);
@@ -122,13 +129,7 @@ const JS = path.resolve(process.env.JS || path.join(REPO, 'public/js'));
 const CONTROLLER = path.resolve(process.env.CONTROLLER || path.join(REPO, 'app/Http/Controllers/CarSimController.php'));
 fs.mkdirSync(out, { recursive: true });
 
-// the shared scripts @raw injects, in its order
-export function scriptList(php) {
-  const raw = php.slice(php.indexOf('function raw('));
-  return [...raw.slice(0, raw.indexOf('return response(')).matchAll(/\$js\('([^']+)'\)/g)].map((m) => m[1]);
-}
-const scripts = scriptList(fs.readFileSync(CONTROLLER, 'utf8'));
-if (!scripts.length) throw new Error(`no $js('...') scripts found in ${CONTROLLER}`);
+const scripts = scriptList(CONTROLLER);
 const kit = fs.readFileSync(path.join(REPO, 'tools/carpages/simkit.js'), 'utf8');
 const slugs = only.length ? only : fs.readdirSync(PAGES).filter((f) => f.endsWith('.html')).map((f) => f.replace('.html', '')).sort();
 const tmp = fs.mkdtempSync(path.join(path.resolve(out), '_tmp-'));
@@ -184,6 +185,7 @@ for (const slug of slugs) {
   const posts = await run('__sim.posts'), errors = await run('__sim.errors');
   const rec = { slug, page: sha, scripts, frames, audio: total ? audio : [], posts, errors };
   fs.writeFileSync(path.join(out, slug + '.json.gz'), zlib.gzipSync(JSON.stringify(rec)));
+  if (process.env.EVAL) console.log(`${slug} EVAL:`, JSON.stringify(await run(process.env.EVAL)));
   console.log(`${slug}: ${n} frames, ${total} audio events, ${posts.length} saves, ${errors.length} errors${errors.length ? ' (first: ' + errors[0][1] + ')' : ''} - ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 sock.close();

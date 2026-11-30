@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { scriptList } from '../carpages/scripts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const [out, dumpFile, jsDir = `${root}/public/js`] = process.argv.slice(2);
@@ -24,7 +25,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const saved = dumpFile ? Object.fromEntries(JSON.parse(readFileSync(dumpFile, 'utf8')).map((c) => [c.slug, c])) : {};
 const DRIVE = ['bmw-140i', 'bmw-550d-mk2', 'honda-nsx-r', 'bmw-m5-e60', 'bmw-m3-f80']; // petrol turbo, diesel, NA, the E60, a DCT
 const GEAR = { 'bmw-m3-f80': ['k'], 'bmw-m5-e60': ['k'], 'honda-nsx-r': ['e'] }; // into drive (the automatics go on the throttle)
-const scripts = ['car-api.js', 'car-service.js', 'car-diagnostics.js', 'car-dyno.js', 'car-perf.js', 'car-tune-data.js', 'car-tune.js', 'car-handling.js', 'car-history.js', 'car-mixer.js', 'car-layout.js'];
+const scripts = scriptList(); // CarSimController@raw's list, in its order
 
 function build(slug, fresh) {
   const car = (!fresh && saved[slug]) || {};

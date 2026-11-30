@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { scriptList } from '../carpages/scripts.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const [page, out, stepsFile, jsDir = `${root}/public/js`] = process.argv.slice(2);
@@ -52,7 +53,7 @@ navigator.sendBeacon = (u, body) => { window.__posts.push({ u: String(u), body, 
     return { sr: rec ? rec.context.sampleRate : 48000, b64: btoa(s) }; } };
 })();
 </script>`;
-const scripts = ['car-api.js', 'car-service.js', 'car-diagnostics.js', 'car-dyno.js', 'car-perf.js', 'car-tune-data.js', 'car-tune.js', 'car-handling.js', 'car-history.js', 'car-mixer.js', 'car-layout.js'];
+const scripts = scriptList(); // CarSimController@raw's list, in its order
 const POST = `<script>window.__tap = {}; { const t = CarDyno.tick; CarDyno.tick = a => { window.__tap.tick = a; return t.call(CarDyno, a); }; }
 // window.__warm = true: car-tune's cooling model reads 90 C, so a probe needn't warm the engine up for minutes
 { const t = CarTune.tick; CarTune.tick = i => { const r = t.call(CarTune, i); if (window.__warm) r.coolant = 90; return r; }; }</script>`;
