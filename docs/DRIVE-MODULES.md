@@ -44,7 +44,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `cars/registry.js` | 15 | CARS, every drivable car by its key (?car=), and addCar(key, entry), which each car's file registers itself with. |
 | `cars/<slug>.js (18)` | 353 | a file per drivable car, named by its car page: its CARS entry (`addCar(key, {...})`) |
 | `cars/index.js` | 24 | the drivable cars: one import per car file (cars/<page slug>.js), in the order the garage lists them and the basement parks them; PARKED. |
-| `config.js` | 9 | what the page was opened with (?car=, ?test_drive=1, ?at=) and the car it drives (CAR); starts the Genting land's download. |
+| `config.js` | 11 | what the page was opened with (?car=, ?test_drive=1, ?at=) and the car it drives (CAR); starts the Genting and Johor lands' downloads. |
 | `physics/tyres.js` | 204 | the car's tyres and steering: grip by weather and tune, the bicycle model (step) and drift mode's slide; steering self-checks. |
 | `settings.js` | 24 | Settings kept by this browser: graphics (gfx), camera (camSet), this page's own sound volumes (vol). |
 | `render.js` | 74 | the WebGL renderer, its tone mapping, the scene, camera, sky reflections and the two lights; texture quality. |
@@ -63,6 +63,10 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `roads/midtown.js` | 17 | Midtown and Southgate, the bridge over the autobahn (BR) and the boulevard between them. |
 | `roads/karak.js` | 32 | the run to the Genting Highlands and Kuantan (js/karak.js): its roads, roundabouts, places (KP). |
 | `roads/kuantan.js` | 12 | Kuantan's streets (KQ) and the road into it (KU). |
+| `roads/johor.js` | 29 | the run to Johor Bahru (js/johor.js): the city link (SB), the North-South Expressway (E2), its interchanges, the roads into the towns (ML, BL, JL), places (JP), rest areas (JRNR), toll plazas (JTOLLS). |
+| `roads/melaka.js` | 7 | Melaka's streets (MK_STREETS), at the end of its road in from Ayer Keroh (ML). |
+| `roads/batu-pahat.js` | 6 | Batu Pahat's streets (BP_STREETS), at the end of FT50 in from Ayer Hitam (BL). |
+| `roads/johor-bahru.js` | 7 | Johor Bahru's streets (JB_STREETS), at the end of the E2 and Jalan Tebrau (JL). |
 | `roads/homes.js` | 18 | the homes (HOMES): each a garage, its drive and yard. |
 | `roads/runway.js` | 4 | the airfield's runway (RW). |
 | `roads/westlink.js` | 6 | the west link from the autobahn to Midtown (K3). |
@@ -73,24 +77,24 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `roads/circuit.js` | 37 | the racetrack (T), its road (TR) and pit lane (PL), the team garage (PIT). |
 | `roads/nordschleife.js` | 36 | the Nordschleife (NR), its pits (NPL), the Ring road up to them (NA) and its U-turn (NU). |
 | `roads/bypass.js` | 8 | the Ring bypass (BP1, BP2). |
-| `roads/roadside.js` | 27 | the roadside aprons: fuel stations, workshops, the Genting sights, Kuantan's car parks. |
+| `roads/roadside.js` | 36 | the roadside aprons: fuel stations, workshops (SIDE; the Johor towns' JSIDE), the Genting sights, Kuantan's car parks. |
 | `roads/depot.js` | 14 | the fuel depot's loop (TD) and tank farm, where the tanker loads. |
-| `roads/fuel.js` | 36 | fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). |
-| `roads/lists.js` | 42 | STREETS, JUNCTIONS and ROADS - every road the car can drive on. |
+| `roads/fuel.js` | 38 | fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). |
+| `roads/lists.js` | 50 | STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on. |
 | `roads/cells.js` | 37 | the roads in 40 m cells: eachNear, onRoad (the road under a point, its height). |
-| `roads/index.js` | 33 | the road registry: every road file, in the order they are built (export *). |
+| `roads/index.js` | 37 | the road registry: every road file, in the order they are built (export *). |
 | `state.js` | 38 | the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). |
 | `world/build.js` | 78 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches. |
 | `world/road-meshes.js` | 176 | the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. |
 | `world/lamps.js` | 50 | street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. |
-| `world/towns.js` | 305 | the towns' buildings, landmarks and street lamps; the airfield's. |
+| `world/towns.js` | 307 | the towns' buildings, landmarks and street lamps; the airfield's. |
 | `world/bridge.js` | 28 | the bridge over the autobahn. |
 | `world/runway.js` | 27 | the runway: asphalt, markings, numbers. |
 | `world/carpark.js` | 81 | the multi-storey car park built: slabs, walls, ramps, bays. |
 | `world/ferris.js` | 39 | Midtown's big wheel. |
 | `world/sites.js` | 52 | sites things stand on in their own axes; start lines and pit garages. |
 | `world/tracks.js` | 123 | the racetrack, the Nordschleife, the drift park, the drag strip and the mall built. |
-| `world/terrain.js` | 125 | the land: terrain heights (terrainAt, surfaceAt), its mesh, the trees; the car rests on the roads (self-checks). |
+| `world/terrain.js` | 131 | the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh, the trees; the car rests on the roads (self-checks). |
 | `world/merge.js` | 30 | a site's meshes merged by kind, its boxes made solid on the land. |
 | `world/resort.js` | 46 | the Genting Highlands resort and Gohtong Jaya buildings. |
 | `world/stations.js` | 33 | fuel stations built (STATIONS). |
@@ -101,8 +105,10 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `world/workshops.js` | 41 | workshops built (SHOPS). |
 | `world/crossovers.js` | 64 | the crossovers built. |
 | `world/west-road.js` | 54 | the west road built. |
-| `world/karak.js` | 528 | the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. |
-| `world/karak-tiles.js` | 170 | the run's land and roads drawn tile by tile near the car (kBuild, karakTick). |
+| `world/karak.js` | 544 | the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. |
+| `world/karak-tiles.js` | 175 | a run's land and roads drawn tile by tile near the car (tileRun; the Karak run's kBuild, karakTick). |
+| `world/johor.js` | 99 | the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops. |
+| `world/johor-tiles.js` | 15 | the run to Johor Bahru's land, roads and trees drawn tile by tile near the car (JOHOR_TILES, johorTick). |
 | `world/village.js` | 92 | the village's buildings. |
 | `world/solids.js` | 8 | every box in the world that stands at bumper height made solid. |
 | `physics/collide.js` | 64 | collisions: the car's three circles against the solids and the traffic (collide), a knock with an NPC, a frame's move in short steps. |
@@ -121,7 +127,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `ui/fuel.js` | 144 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
 | `ui/menus.js` | 64 | the garage, mechanic, home and pit menus: their car lists, swapCar, when each opens. |
 | `camera.js` | 82 | the view: in-car or chase (setView), the windows tinted from inside, the sense of speed (FOV, lag), the wind's sound. |
-| `ui/map.js` | 321 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
+| `ui/map.js` | 325 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
 | `ui/timers.js` | 108 | the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. |
 | `car/suspension.js` | 42 | the body on its springs: pitch, roll and bounce (suspension), the steering wheel's and wheels' turn; the camera's yaw and pitch state. |
 | `ui/telemetry.js` | 122 | the telemetry panel: g-meter, pedals, temperatures, worn parts (drawTele, drawWear). |
@@ -132,22 +138,22 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `car/lights.js` | 45 | the headlights (SpotLights at the lamps, dipped or high beam), their level per car, high-beam flashing, pop-up lamps (headlightsTick). |
 | `carpage/switches.js` | 46 | the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. |
 | `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
-| `world/reflectors.js` | 104 | reflector posts, plates and their glints in the headlights. |
-| `world/streetlights.js` | 68 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car). |
-| `traffic/lanes.js` | 162 | TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
+| `world/reflectors.js` | 106 | reflector posts, plates and their glints in the headlights. |
+| `world/streetlights.js` | 89 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car). |
+| `traffic/lanes.js` | 170 | TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
 | `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
 | `traffic/signals.js` | 168 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
 | `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
 | `traffic/models.js` | 33 | the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. |
-| `traffic/tick.js` | 221 | trafficTick: every NPC moved each frame (IDM car-following, lanes, junctions, U-turns), drawn as models near you and boxes further out; npcNear for collisions. |
+| `traffic/tick.js` | 226 | trafficTick: every NPC moved each frame (IDM car-following, lanes, junctions, U-turns), drawn as models near you and boxes further out; npcNear for collisions. |
 | `weather/sky.js` | 179 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
 | `ui/settings.js` | 97 | the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. |
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
 | `input/keyboard.js` | 64 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
-| `loop.js` | 239 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. |
-| `main.js` | 81 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8156 | (124 files) |
+| `loop.js` | 259 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. |
+| `main.js` | 83 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
+| | 8435 | (130 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -204,6 +210,24 @@ That's all: `addRoad` puts it in `ADDED`, and from there it's driven on (`ROADS`
 round it), drawn as a two-lane road (asphalt, dashed centre line, edges, gravel, rails - none within 25 m of its ends,
 and a two-lane road it ends on opens its rails there), on the mini map and the overview (`map: false` to leave it off)
 and, given `traffic`, driven by NPCs that join it from the roads it meets. Pass no `traffic` for a road with none.
+
+### The runs from OpenStreetMap
+
+The Genting / Kuantan run and the run to Johor Bahru are generated data (`public/js/karak.js`, `public/js/johor.js`,
+each with its land in a `-terrain.bin`; `tools/karak/README.md`, `tools/johor/README.md`), not hand-made roads. Each has
+a road file for its expressway and links (`roads/karak.js`, `roads/johor.js`), one per town (`roads/kuantan.js`,
+`roads/melaka.js`, `roads/batu-pahat.js`, `roads/johor-bahru.js`), a world module that draws it (`world/karak.js`,
+`world/johor.js`) and one that builds its land, its roads' stripes and its trees tile by tile near the car
+(`world/karak-tiles.js`, `world/johor-tiles.js`). What the two share lives in the Karak run's modules:
+`world/terrain.js`'s `landGrid` (a run's land: `karakLand`, `johorLand`; `terrainAt` falls back to either off the old
+hills), `world/karak-tiles.js`'s `tileRun` (a run's tiles: the Johor run's is `JOHOR_TILES`, ticked in `loop.js`), and
+`world/karak.js`'s builders - `lpStrips` (an expressway as the LPT), `linkStrips` (a 2+2 link), `laneStrips` (a slip),
+`ringStrips`, `plazaStrips` / `plazaBooths`, `piers`, `restArea`, `kSign`, and `townMeshes` (a town's water, junction
+patches, bridges and buildings, its landmarks merged in). A run's road carries `run` (`'johor'`: the old hills' shape
+leaves it out, `plazaAt` / `atRnr` look it up among the Johor run's plazas and rest areas); a town's street carries `town`.
+The Johor towns' fuel stations and workshops are `JSIDE` (`roads/roadside.js`, as `SIDE`); its stations and rest areas
+join `FUEL_SITES` last (`roads/fuel.js`), each with its tanker bay and its own `station:<x>,<z>` tanks. Bump the data's
+`?v=` in every module that imports it after regenerating.
 
 What `addRoad` doesn't do: a road drawn other than two-lane (a street with kerbs, a highway) or one that joins the
 autobahn, a town street or the run to Genting needs its own drawing in `world/` and an opening in the host's (look for
