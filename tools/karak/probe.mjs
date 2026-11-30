@@ -47,7 +47,7 @@ await send('Page.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const f = window.fetch; window.fetch = (u, o) => (o && o.method && o.method !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, o);
   navigator.sendBeacon = () => true;
-  const W = window.WebSocket; window.WebSocket = function (u, p) { if (String(u).includes(':8765')) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
+  const W = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
 ` });
 await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }, ...(process.env.DATA ? [{ urlPattern: '*karak*', requestStage: 'Request' }] : [])] });
 const t0 = Date.now();
@@ -110,7 +110,7 @@ if (process.env.VIEWS) { // VIEWS=<json> of [name, x, z, span m, pitch deg (90 s
     const png = await ev(`(() => { const THREE = __dbg.THREE, y = __dbg.terrainAt(${x}, ${z}), p = ${pitch} * Math.PI / 180, w = ${yaw} * Math.PI / 180, cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 20000);
       const d = ${span} / 2 / Math.tan(25 * Math.PI / 180); cam.position.set(${x} - Math.sin(w) * Math.cos(p) * d, y + Math.sin(p) * d, ${z} - Math.cos(w) * Math.cos(p) * d);
       if (${pitch} >= 89) cam.up.set(Math.sin(w), 0, Math.cos(w)); cam.lookAt(${x}, y, ${z}); cam.updateMatrixWorld();
-      __dbg.renderer.render(__dbg.scene, cam); return __dbg.renderer.domElement.toDataURL('image/png'); })()`);
+      const fog = __dbg.scene.fog; __dbg.scene.fog = null; __dbg.renderer.render(__dbg.scene, cam); __dbg.scene.fog = fog; return __dbg.renderer.domElement.toDataURL('image/png'); })()`); // (no fog: a wide view from high up is all haze)
     fs.writeFileSync(`${out}/${name}.png`, Buffer.from(png.split(',')[1], 'base64'));
     console.log('view', name);
   }
