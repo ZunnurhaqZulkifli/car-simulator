@@ -55,9 +55,10 @@ const result = NOSIM ? {} : await js(`(() => {
   const g = __dbg, names = new Map();
   for (const k of ['A', 'W', 'ON', 'K1', 'K2', 'K3', 'NR', 'T', 'XK', 'XW', 'KS', 'WS', 'NW', ...(${JSON.stringify(process.env.NAMES || '')}).split(',').filter(Boolean)]) if (g[k]) names.set(g[k], k);
   g.UTURNS.forEach((u, i) => names.set(u, 'U' + i));
-  const nm = r => names.get(r) || ((g.KUANTAN_STREETS || []).includes(r) ? 'kuantan' : g.STREETS.includes(r) ? 'street' : 'road' + g.ROADS.indexOf(r));
+  const nm = r => names.get(r) || (r.town ? r.town.name : (g.KUANTAN_STREETS || []).includes(r) ? 'kuantan' : g.STREETS.includes(r) ? 'street' : r.name || 'road' + g.ROADS.indexOf(r)); // (the runs' roads by name, the Johor run's towns by town)
   g.renderer.setAnimationLoop(null);
   g.state.x = 1e6; g.state.z = 1e6; // (the car out of everyone's way)
+  g.setFarEvery?.(1); // (and every NPC moved every step: the run to Johor Bahru's far ones are otherwise moved every 8th)
   const faults = {}, eg = {}, add = (kind, n, info) => { const k = kind + ' ' + nm(n.r); faults[k] = (faults[k] || 0) + 1; if (!eg[k]) eg[k] = info; };
   const dt = 1 / 60, prev = g.npcs.map(n => [n.at.x, n.at.z, n.heading, n.r]);
   let tickMs = 0, top = 0;

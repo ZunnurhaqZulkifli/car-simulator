@@ -1,5 +1,5 @@
 // traffic/lanes.js - TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). Uses: roads, world.
-import { GB, KK, LP, GH, GU, GA, TL, GD, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KU, KUANTAN_STREETS, A, W, NR, NA, NU, T, TR, K1, K2, K3, BP1, BP2, M, CR, SL, ON, UTURNS, XK, XW, KS, WS, NW, STREETS, RB, eachNear, cells, ADDED } from '../roads/index.js';
+import { GB, KK, LP, GH, GU, GA, TL, GD, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KU, KUANTAN_STREETS, A, W, NR, NA, NU, T, TR, K1, K2, K3, BP1, BP2, M, CR, SL, ON, UTURNS, XK, XW, KS, WS, NW, STREETS, RB, eachNear, cells, ADDED, TOWN_STREETS, JOHOR_STREETS, SB, E2, ML, BL, JL, JSLIPS, JOVER, JRINGS } from '../roads/index.js';
 import { plazaAt } from '../world/karak.js';
 // Traffic on every road: cars in lane - keeping left - at each road's pace, slowing for bends and for what's ahead in
 // their lane (the next car, or yours: an IDM car-follower), moving out to pass on the multi-lane roads and back in,
@@ -26,9 +26,17 @@ export const TRAFFIC = [ // [roads, lanes fast to slow (m left of the centre lin
   [[K1, K2, K3, TR, BP1, BP2], [2.25], true, 85, 6, 3, 150],
   [[M, NA, CR, SL], [2.25], true, 65, 3, 3, 110],
   [[ON, ...UTURNS, XK, XW, KS, WS, NW, NU], [0], false, 70, 2.5, 3, 110],
-  [STREETS.filter(r => r !== RB && !KUANTAN_STREETS.includes(r)), [2.25], true, 45, 9, 3, 70],
+  [STREETS.filter(r => r !== RB && !TOWN_STREETS.includes(r)), [2.25], true, 45, 9, 3, 70],
   [[RB], [0], false, 30, 7, 3, 40], // (its way: the island on the right)
   ...ADDED.filter(r => r.added.traffic).map(r => [[r], ...r.added.traffic]), // (the roads added since: roads/core.js)
+  // the run to Johor Bahru, last (the rest spawn as before): light, as the LPT's
+  [[E2], i => plazaAt(E2, i) ? [4.5, 8.5] : [3.9, 7.6], true, 120, 0.45, 2.5, 250],
+  [[SB, JL], [1.95, 5.45], true, 90, 1, 2.5, 160],
+  ...[ML, BL].map(r => [[r], i => plazaAt(r, i) ? [2.6, 6.6] : [1.95, 5.45], true, 90, 0.6, 2.5, 160]),
+  [JSLIPS, [0], false, 65, 0.5, 3, 100],
+  [JOVER, [1.9], true, 50, 0.75, 3, 80],
+  [JRINGS, [0], false, 30, 1, 3, 45],
+  [JOHOR_STREETS, [2.25], true, 45, 1, 3, 70],
 ];
 export const NPC_MODELS = [['audi-rs4-b7', 4.589], ['audi-rs4-avant', 4.719], ['audi-rs3', 4.335], ['vw-polo-gti', 4.074], ['vw-polo-sedan', 4.39], ['mercedes-v8', 4.8]];
 export const NPC_PAINT = [0xf2f2f0, 0xf2f2f0, 0xe8e8e6, 0x111214, 0x1a1b1e, 0xb6bac0, 0x8c9096, 0x5c6066, 0x8e1b1b, 0x1d3b6e, 0x24467a, 0x2f4a33, 0xcfc4ae];

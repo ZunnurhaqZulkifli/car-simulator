@@ -1,10 +1,11 @@
-// world/terrain.js - the land: terrain heights (terrainAt, surfaceAt), its mesh, the trees; the car rests on the roads (self-checks). Uses: config, roads, render, world/road-meshes, world/build, three.
+// world/terrain.js - the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh, the trees; the car rests on the roads (self-checks). Uses: config, roads, render, world/road-meshes, world/build, three.
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import KARAK from '../../karak.js?v=6';
-import { karakLandIn } from '../config.js';
+import JOHOR from '../../johor.js?v=1';
+import { karakLandIn, johorLandIn } from '../config.js';
 import { scene, renderer } from '../render.js';
-import { ROADS, STREETS, T, TR, W, X4, GB, KARAK_ROADS, KU, D3, Y3, D4, Y4, HOME, D, XK, XW, KS, WS, NW, UTURNS, CP_ROADS, eachNear, onRoad, BR, CITY, inCity, AV, VIL, CR, SL, VL, UG_RAMPS, UG, UG_ROADS, NR, NPL, NA, NU, M, K1, K2, A, K3, BP1, BP2, V, S, TD, TDA, HT, FUEL_SITES, RW, SIDE, SIGHTS, ON } from '../roads/index.js';
+import { ROADS, STREETS, T, TR, W, X4, GB, SB, KARAK_ROADS, JOHOR_ROADS, KU, D3, Y3, D4, Y4, HOME, D, XK, XW, KS, WS, NW, UTURNS, CP_ROADS, eachNear, onRoad, BR, CITY, inCity, AV, VIL, CR, SL, VL, UG_RAMPS, UG, UG_ROADS, NR, NPL, NA, NU, M, K1, K2, A, K3, BP1, BP2, V, S, TD, TDA, HT, FUEL_SITES, RW, SIDE, JSIDE, SIGHTS, ON } from '../roads/index.js';
 import { nearStation, solid } from './build.js';
 import { ground } from './road-meshes.js';
 // The land round the mountains and the Nordschleife: a terrain mesh over the box below, flat at its edges where it
@@ -12,34 +13,39 @@ import { ground } from './road-meshes.js';
 // Near a road it follows the road (a ditch alongside, so the coarse grid never pokes through the asphalt); away from
 // it, the roads' general height plus peaks and valleys that grow with distance; valley floors stop at the plain
 export const LAND = { x0: 2100, x1: 9705, z0: -2000, z1: 7405 };
-// the run's land (js/karak-terrain.bin): 20 m grid points in 960 m tiles, each height and flag (1 under a road, 2 over
-// the tunnel, 3 the hills' own land); bilinear between them. Undefined off its tiles
-export const KT = KARAK.terrain, KT_N = KT.tile + 1, KT_W = KT.cell * KT.tile, ktIndex = new Map(KT.tiles.map(([i, j], t) => [i + ',' + j, t]));
-export const KARAK_LAND = new Uint16Array(await karakLandIn);
-export function ktAt(gi, gj) { // the grid point's [height, flag], or undefined (on a tile's edge, either tile's)
-  const ti = Math.floor(gi / KT.tile), tj = Math.floor(gj / KT.tile);
-  for (const [a, b] of [[ti, tj], [ti - 1, tj], [ti, tj - 1], [ti - 1, tj - 1]]) {
-    const t = ktIndex.get(a + ',' + b), u = gi - KT.tile * a, v = gj - KT.tile * b;
-    if (t === undefined || u < 0 || v < 0 || u > KT.tile || v > KT.tile) continue;
-    const h = KARAK_LAND[t * KT_N * KT_N + v * KT_N + u];
-    return [(h >> 2) / 5 - 100, h & 3];
-  }
+// a run's land (js/karak-terrain.bin, js/johor-terrain.bin): 20 m grid points in 960 m tiles, each height and flag (1
+// under a road, 2 over the tunnel, 3 the hills' own land); bilinear between them. at and height undefined off its tiles
+export function landGrid(T, data) {
+  const N = T.tile + 1, index = new Map(T.tiles.map(([i, j], t) => [i + ',' + j, t]));
+  const at = (gi, gj) => { // the grid point's [height, flag], or undefined (on a tile's edge, either tile's)
+    const ti = Math.floor(gi / T.tile), tj = Math.floor(gj / T.tile);
+    for (const [a, b] of [[ti, tj], [ti - 1, tj], [ti, tj - 1], [ti - 1, tj - 1]]) {
+      const t = index.get(a + ',' + b), u = gi - T.tile * a, v = gj - T.tile * b;
+      if (t === undefined || u < 0 || v < 0 || u > T.tile || v > T.tile) continue;
+      const h = data[t * N * N + v * N + u];
+      return [(h >> 2) / 5 - 100, h & 3];
+    }
+  };
+  const height = (x, z) => {
+    const fi = (x - T.x0) / T.cell, fj = (z - T.z0) / T.cell, i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+    const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+    if (!a || !b || !c || !d) return;
+    return a[0] * (1 - u) * (1 - v) + b[0] * u * (1 - v) + c[0] * (1 - u) * v + d[0] * u * v;
+  };
+  return { T, N, W: T.cell * T.tile, index, data, at, height };
 }
-export function karakLand(x, z) {
-  const fi = (x - KT.x0) / KT.cell, fj = (z - KT.z0) / KT.cell, i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
-  const a = ktAt(i, j), b = ktAt(i + 1, j), c = ktAt(i, j + 1), d = ktAt(i + 1, j + 1);
-  if (!a || !b || !c || !d) return;
-  return a[0] * (1 - u) * (1 - v) + b[0] * u * (1 - v) + c[0] * (1 - u) * v + d[0] * u * v;
-}
-export const coarse = ROADS.filter(r => r !== T && r !== W && (!r.name || r === GB) && !r.plaza && ![KU, D3, Y3, D4, Y4].includes(r) && ![XK, XW, KS, WS, NW].includes(r) && !UTURNS.includes(r) && !STREETS.includes(r) && !CP_ROADS.includes(r) && !r.under).flatMap(r => r.P.filter((_, i) => i % 50 === 0)), noise = new ImprovedNoise(); // (the flat city and track, and the flyover, don't shape the hills; every 150 m keeps the bigger land quick to build)
+export const KARAK_GRID = landGrid(KARAK.terrain, new Uint16Array(await karakLandIn)), JOHOR_GRID = landGrid(JOHOR.terrain, new Uint16Array(await johorLandIn));
+export const KT = KARAK_GRID.T, KT_N = KARAK_GRID.N, KT_W = KARAK_GRID.W, ktIndex = KARAK_GRID.index, KARAK_LAND = KARAK_GRID.data, ktAt = KARAK_GRID.at, karakLand = KARAK_GRID.height;
+export const johorLand = (x, z) => { const h = JOHOR_GRID.height(x, z); return h === undefined ? h : Math.max(-0.1, h); }; // (the plain's -0.1 is stored as -0.2: the plain where it's faded down to it, by the city)
+export const coarse = ROADS.filter(r => r !== T && r !== W && (!r.name || r === GB) && !r.plaza && r.run !== 'johor' && ![KU, D3, Y3, D4, Y4].includes(r) && ![XK, XW, KS, WS, NW].includes(r) && !UTURNS.includes(r) && !STREETS.includes(r) && !CP_ROADS.includes(r) && !r.under).flatMap(r => r.P.filter((_, i) => i % 50 === 0)), noise = new ImprovedNoise(); // (the flat city and track, and the flyover, don't shape the hills, nor the far-off run to Johor; every 150 m keeps the bigger land quick to build)
 export function terrainAt(x, z) {
   const edge = Math.min(x - LAND.x0, LAND.x1 - x, z - LAND.z0, LAND.z1 - z);
-  if (edge <= 0) return karakLand(x, z) ?? -0.1; // the plain, or the run's land
+  if (edge <= 0) return karakLand(x, z) ?? johorLand(x, z) ?? -0.1; // the plain, or a run's land
   let near = Infinity, sw = 0, sy = 0; // the road's height near here, weighted 1/d^4 (so: the road's own height on it)
   eachNear(x, z, 2, (r, i) => {
     if (r === BR || r === XK || r.under || (r === GB && GB.bridge(i))) return; // (on piers, or under the land)
     const d2 = (r.P[i].x - x) ** 2 + (r.P[i].z - z) ** 2, w = 1 / (d2 * d2 + 1e-6);
-    near = Math.min(near, d2); sw += w; sy += w * (r.P[i].y - r.dip);
+    near = Math.min(near, d2); sw += w; sy += w * (r === SB && SB.bridge(i) ? 0 : r.P[i].y - r.dip); // (the city link's viaduct: the flat under it, level with the roads it crosses)
   });
   let fw = 0, fy = 0, fd = Infinity, n = 0; // the general height (1/d^2 over coarse samples) and the noise on it
   for (const p of coarse) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; fd = Math.min(fd, q); fw += 1 / (q + 1); fy += p.y / (q + 1); }
@@ -116,9 +122,9 @@ scene.add(trees);
 // self-checks: the car rests exactly on the mountain and link roads, the drive and the lay-by, the village's roads, the
 // Nordschleife and its roads, the aprons, the runway, the flyovers and the bridge and the autobahn and on-ramp under
 // them, the car park's and the basement's decks and ramps, and no climb is steeper than 12%
-for (const r of [M, K1, K2, K3, BP1, BP2, D, V, S, ...STREETS.filter(r => r !== BR), T, TR, CR, SL, VL, NR, NPL, NA, NU, TD, TDA, HT, ...FUEL_SITES.map(f => f.lane), RW, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron)]) for (let i = 0; i < r.N; i += 37) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z) - r.P[i].y) < 0.05, 'the car should rest on the road', i);
+for (const r of [M, K1, K2, K3, BP1, BP2, D, V, S, ...STREETS.filter(r => r !== BR), T, TR, CR, SL, VL, NR, NPL, NA, NU, TD, TDA, HT, ...FUEL_SITES.map(f => f.lane), RW, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron), ...JSIDE.map(p => p.apron)]) for (let i = 0; i < r.N; i += 37) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z) - r.P[i].y) < 0.05, 'the car should rest on the road', i);
 for (const r of [...UTURNS, A, BR, ON, ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW]) for (let i = 0; i < r.N; i++) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z, r.P[i].y) - r.P[i].y) < 0.05, 'the car should rest on the road, not the one over or under it', i);
 export let steepest = 0;
 for (const r of [M, K2, AV, BR, CR, SL, NA, BP1, BP2]) for (let i = 0; i < r.N; i++) steepest = Math.max(steepest, Math.abs(r.P[i + 1].y - r.P[i].y) / Math.hypot(r.P[i + 1].x - r.P[i].x, r.P[i + 1].z - r.P[i].z));
 console.assert(steepest < 0.12, 'mountain grades should stay under 12%', steepest);
-for (const r of [...KARAK_ROADS, KU, D3, D4]) for (let i = 0; i < r.N; i += 37) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z, r.P[i].y) - r.P[i].y) < 0.05, 'the car should rest on the run', r.name, i);
+for (const r of [...KARAK_ROADS, KU, D3, D4, ...JOHOR_ROADS]) for (let i = 0; i < r.N; i += 37) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z, r.P[i].y) - r.P[i].y) < 0.05, 'the car should rest on the run', r.name, i);

@@ -14,6 +14,7 @@ import { setTrafficOn, npcs, setTrafficN, trafficN, setYouOn, youOn, alongOf, yo
 import { signalsTick } from './signals.js';
 import { plan, nearStop, clearFor, nextX, roadEnd } from './drive.js';
 import { npcM, npcE, npcParts, NPC_DETAIL, npcLamps, npcBox, NPC_LIT } from './models.js';
+export let farLag = 0, farEvery = 8; export const setFarEvery = v => (farEvery = v); // (staggers the far NPCs' frames; 1: every NPC every frame - tools/traffic/npc-probe.mjs)
 export function trafficTick(dt) {
   const on = setTrafficOn(new Map()); // each road's cars, in order along it
   for (const n of npcs) { if (!on.has(n.r)) on.set(n.r, []); on.get(n.r).push(n); }
@@ -39,6 +40,10 @@ export function trafficTick(dt) {
     return on.get(n.r).every(m => m === n || m.d !== n.d || Math.abs(m.o - o) > 1.7 || along(n, m) < -Math.max(back, (m.v - n.v) * 3) || along(n, m) > ahead);
   };
   for (const n of npcs) {
+    const far = farEvery > 1 && n.r.run === 'johor' && (n.at.x - state.x) ** 2 + (n.at.z - state.z) ** 2 > 64e6; // (the run to Johor Bahru's, 8 km off and out of sight: moved every 8th frame, 8 frames' worth)
+    if (far && (trafficN + (n.lag ??= farLag++ % farEvery)) % farEvery) continue;
+    const step = far ? dt * farEvery : dt;
+    n.farStep = far;
     const r = n.r, N = r.N, i = Math.min(Math.floor(n.s), N - 1), lanes = laneSet(n.row, r, i);
     let gap = Infinity, lv = 0; // the next car in its lane, or yours: how far to its back (m), how fast it goes
     const list = on.get(r), Lc = list.length, see = Math.max(150, n.v * 6); // (from just behind it, the way it goes, until 150 m on - 6 s when fast)
@@ -61,12 +66,12 @@ export function trafficTick(dt) {
     // where roads meet ahead: its move (onto a side road, or on from its road's end), picked on the way - slowing to turn,
     // waiting short of the other road till it's clear (a roundabout's exit it goes round again for instead); a crossing's
     // box, which it waits short of while the other road's taking it or you're there
-    if (!n.next && (n.pt -= dt) < 0) n.pt = 0.25, n.next = plan(n, 15 + n.v * n.v / 4); // (looked for every 1/4 s)
+    if (!n.next && (n.pt -= step) < 0) n.pt = 0.25, n.next = plan(n, 15 + n.v * n.v / 4); // (looked for every 1/4 s)
     const m = n.next;
     let cap = Infinity, line = Infinity; // (how fast it may go now, for the turn; m to its stop line, if it has to stop)
     if (m) {
       const dist = alongOf(r, n.s, m.k, n.d);
-      if ((n.chk -= dt) < 0 && nearStop(dist - m.back, n.v) && (dist > m.back - 0.5 || n.v < 0.5)) n.chk = 0.2, n.clear = clearFor(n, m); // (rolling past its line: it's going)
+      if ((n.chk -= step) < 0 && nearStop(dist - m.back, n.v) && (dist > m.back - 0.5 || n.v < 0.5)) n.chk = 0.2, n.clear = clearFor(n, m); // (rolling past its line: it's going)
       if (m.vt < Infinity) cap = Math.sqrt(m.vt ** 2 + 5 * Math.max(0, dist));
       if (!n.clear && m.wait && nearStop(dist - m.back, n.v)) line = dist - m.back;
       if (m.end && !n.clear && n.v < 0.5 && n.hold > 8 && !m.q.outs) (m.q.wants ||= new Map()).set(m.j, [trafficN, n, n.hold]);
@@ -106,34 +111,34 @@ export function trafficTick(dt) {
     if (line < Infinity) {
       const g = line - n.len / 2 + 3; // (the line as a standing car's back: it stops with its nose there)
       if (g < gap) gap = g, lv = 0;
-      if (n.v < 0.5) n.hold += dt;
+      if (n.v < 0.5) n.hold += step;
     }
     if (sgf < Infinity) { if (sgf + 3 < gap) gap = sgf + 3, lv = 0; n.hold = 0; } // (its nose at the line)
     if (n.v > 3) n.hold = 0; // (on its way again: no longer kept waiting)
     const v0 = Math.max(0.1, Math.min(n.v0, vmaxOf(r, n.d)[i], cap)), want = 3 + n.v * 1.4 + n.v * (n.v - lv) / 4.4;
-    n.v = Math.max(0, n.v + Math.max(-9, Math.max(1.6, n.v0 / 25) * (1 - (n.v / v0) ** 4 - (gap < Infinity ? (Math.max(want, 0) / Math.max(gap, 0.5)) ** 2 : 0))) * dt);
-    if (n.v > cap) n.v = Math.max(cap, n.v - 3.5 * dt); // (braking for the turn)
+    n.v = Math.max(0, n.v + Math.max(-9, Math.max(1.6, n.v0 / 25) * (1 - (n.v / v0) ** 4 - (gap < Infinity ? (Math.max(want, 0) / Math.max(gap, 0.5)) ** 2 : 0))) * step);
+    if (n.v > cap) n.v = Math.max(cap, n.v - 3.5 * step); // (braking for the turn)
     // flashed by a faster car close behind in its lane, on a road of lanes: it moves over - left if it can, never into
     // your lane - and stays there a while
-    if ((n.yieldT -= dt) < 0 && flashing && lanes.length > 1 && f < -4 && f > -160 && Math.abs(rx * fz - rz * fx) < 1.9 && Math.abs((state.y || 0) - n.at.y) < 2
+    if ((n.yieldT -= step) < 0 && flashing && lanes.length > 1 && f < -4 && f > -160 && Math.abs(rx * fz - rz * fx) < 1.9 && Math.abs((state.y || 0) - n.at.y) < 2
       && Math.cos(state.heading - n.heading) > 0.9 && state.speed > Math.max(n.v + 2, 60 / 3.6)) {
       const po = (state.x - r.P[i].x) * r.L[i].x + (state.z - r.P[i].z) * r.L[i].z, k = [n.k + 1, n.k - 1].find(k => k >= 0 && k < lanes.length && Math.abs(n.d * lanes[k] - po) > 2.2 && free(n, n.d * lanes[k], 15, 30));
       if (k !== undefined) n.k = k, n.look = n.yieldT = 8;
     }
     // out into the faster lane past a slower car, back in once clear - each move once it's in its lane (not swerving
     // back halfway), back in only where the lane's clear past where it would pull out again; none with a move ahead
-    if (lanes.length > 1 && !n.next && (n.look -= dt) < 0 && Math.abs(n.o - n.d * lanes[Math.min(n.k, lanes.length - 1)]) < 0.2) {
+    if (lanes.length > 1 && !n.next && (n.look -= step) < 0 && Math.abs(n.o - n.d * lanes[Math.min(n.k, lanes.length - 1)]) < 0.2) {
       n.look = 1;
       const pass = Math.max(45, n.v * 3);
       if (gap < pass && lv < n.v0 - 3 && n.k > 0 && free(n, n.d * lanes[n.k - 1], 15, 35)) n.k--;
       else if (n.k < Math.min(n.k0, lanes.length - 1) && gap > 60 && free(n, n.d * lanes[n.k + 1], 25, pass + 20)) n.k++;
     }
-    const o0 = n.o, side = Math.min(1.5, 0.1 + n.v * 0.12) * dt; // (sideways no faster than it steers at its speed)
+    const o0 = n.o, side = Math.min(1.5, 0.1 + n.v * 0.12) * step; // (sideways no faster than it steers at its speed)
     n.o += THREE.MathUtils.clamp(n.d * lanes[Math.min(n.k, lanes.length - 1)] - n.o, -side, side);
     const s0 = n.s;
-    n.s += n.d * n.v * dt / 3;
+    n.s += n.d * n.v * step / 3;
     if (r.curve.closed) n.s = (n.s + N) % N;
-    else if (n.s > N - 0.5 || n.s < 0.5) roadEnd(n, dt);
+    else if (n.s > N - 0.5 || n.s < 0.5) roadEnd(n, step);
     const tn = n.r === r && n.next && !n.next.end ? n.next : null;
     if (tn && alongOf(r, s0, tn.k, n.d) > 0 && alongOf(r, n.s, tn.k, n.d) <= 0) { // at its side road: onto it once clear (a slip, the last way off before a dead end: anyway)
       const legal = turnsAt(r, tn.k, n.d, ...lanePos(r, tn.k, n.o)).some(([q]) => q === tn.q);
@@ -147,23 +152,23 @@ export function trafficTick(dt) {
     const tan = k => { const p0 = q.P[Math.max(k - 1, 0)], p1 = q.P[Math.min(k + 1, q.N)]; return Math.atan2(p1.x - p0.x, p1.z - p0.z); };
     let h0 = tan(j), dh = tan(j + 1) - h0;
     if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI;
-    n.yaw += ((n.jump ? 0 : n.d * Math.atan2((n.o - o0) / Math.max(dt, 1e-3), Math.max(n.v, 1))) - n.yaw) * Math.min(1, 6 * dt); // (turned into a lane change)
+    n.yaw += ((n.jump ? 0 : n.d * Math.atan2((n.o - o0) / Math.max(step, 1e-3), Math.max(n.v, 1))) - n.yaw) * Math.min(1, 6 * step); // (turned into a lane change)
     const x = a.x + (b.x - a.x) * t + L.x * n.o, z = a.z + (b.z - a.z) * t + L.z * n.o, h = h0 + dh * t + (n.d < 0 ? Math.PI : 0) + n.yaw;
     if (n.jump && n.cd) { // (held where it was, running on - once it's been anywhere: cd is set from its first tick on)
-      n.bx = n.at.x + Math.sin(n.heading) * n.v * dt - x; n.bz = n.at.z + Math.cos(n.heading) * n.v * dt - z;
+      n.bx = n.at.x + Math.sin(n.heading) * n.v * step - x; n.bz = n.at.z + Math.cos(n.heading) * n.v * step - z;
       n.bh = Math.atan2(Math.sin(n.heading - h), Math.cos(n.heading - h));
       n.ease = 3;
     }
     n.jump = false;
     if (n.kvx || n.kvz || n.kw) {
-      n.bx += n.kvx * dt; n.bz += n.kvz * dt; n.bh += n.kw * dt;
-      const sp = Math.hypot(n.kvx, n.kvz), slow = sp > 7 * dt ? 1 - 7 * dt / sp : 0;
-      n.kvx *= slow; n.kvz *= slow; n.kw = Math.abs(n.kw) < 0.1 ? 0 : n.kw * Math.exp(-3 * dt);
+      n.bx += n.kvx * step; n.bz += n.kvz * step; n.bh += n.kw * step;
+      const sp = Math.hypot(n.kvx, n.kvz), slow = sp > 7 * step ? 1 - 7 * step / sp : 0;
+      n.kvx *= slow; n.kvz *= slow; n.kw = Math.abs(n.kw) < 0.1 ? 0 : n.kw * Math.exp(-3 * step);
     } else if (n.bx || n.bz || n.bh) {
-      const e = Math.abs(n.bx) + Math.abs(n.bz) + Math.abs(n.bh) < 0.02 ? 0 : Math.exp(-n.ease * dt);
+      const e = Math.abs(n.bx) + Math.abs(n.bz) + Math.abs(n.bh) < 0.02 ? 0 : Math.exp(-n.ease * step);
       n.bx *= e; n.bz *= e; n.bh *= e;
     }
-    if (Math.abs(n.bh) > 0.15) n.v = Math.max(0, n.v - 6 * Math.min(1, Math.abs(n.bh)) * dt); // (turned off its way: scrubbing speed)
+    if (Math.abs(n.bh) > 0.15) n.v = Math.max(0, n.v - 6 * Math.min(1, Math.abs(n.bh)) * step); // (turned off its way: scrubbing speed)
     n.at.set(x + n.bx, a.y + (b.y - a.y) * t, z + n.bz);
     n.heading = h + n.bh;
     n.pitch = -Math.atan2((b.y - a.y) * n.d, 3);

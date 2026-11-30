@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, camera } from '../render.js';
-import { STREETS, AV, RB, BR, BV, AR, KUANTAN_STREETS, eachNear } from '../roads/index.js';
+import { STREETS, AV, RB, BR, BV, AR, TOWN_STREETS, eachNear } from '../roads/index.js';
 import { squares } from '../world/build.js';
 import { gapOf } from '../world/road-meshes.js';
 import { blob } from '../car/body.js';
@@ -21,7 +21,7 @@ export const SIG_AMBER = 3, SIG_RED = 2, SIGNALS = [];
 export let sigDirty = true;
 {
   const NORTH = STREETS.find(r => r.P[r.N].z > 1000), town = r => STREETS.includes(r), big = r => !town(r);
-  const between = r => big(r) || [AV, BR, BV, AR, NORTH].includes(r) || (KUANTAN_STREETS.includes(r) && r.N * 3 > 1700);
+  const between = r => big(r) || [AV, BR, BV, AR, NORTH].includes(r) || (TOWN_STREETS.includes(r) && r.N * 3 > 1700);
   const ends = (r, s) => !r.curve.closed && (s < 4 || s > r.N - 4), long = r => town(r) && !r.curve.closed && r.N * 3 >= 500;
   // every junction's roads, [road, sample]: crossings', each side road's end with the road it ends on; the same
   // junction found from several of its roads made one

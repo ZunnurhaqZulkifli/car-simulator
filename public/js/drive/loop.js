@@ -4,13 +4,14 @@ import { CAR } from './config.js';
 import { setHD, HD0, steerInput, drift, driftMode, roadGrip, HD, CH, roadMu, wet, tyreWet } from './physics/tyres.js';
 import { gfx, camSet } from './settings.js';
 import { scene, renderer, camera, sun, hemi } from './render.js';
-import { KK, KP, LP, eachNear, onRoad, inBasement, inCarPark, CP } from './roads/index.js';
+import { KK, KP, LP, E2, JP, eachNear, onRoad, inBasement, inCarPark, CP } from './roads/index.js';
 import { state, inUgBay, atHome, homeGarage, inPit, inGarage } from './state.js';
 import { turnFerris } from './world/ferris.js';
 import { surfaceAt, terrainAt } from './world/terrain.js';
 import { ugShell } from './world/basement.js';
 import { turnSkyway } from './world/karak.js';
 import { kTileKey, kBuild, kDrop, karakTick } from './world/karak-tiles.js';
+import { JOHOR_TILES, johorTick } from './world/johor-tiles.js';
 import { move } from './physics/collide.js';
 import { car, WHEEL_R, wheels, steeringWheel, tailMat, hmbl, EYE, body, dashAnchor } from './car/body.js';
 import { modelTail, modelTailGlow, modelReverse } from './car/model.js';
@@ -40,8 +41,9 @@ import { settingsEl, setTab, drawPadStatus, fpsEl } from './ui/settings.js';
 import { padSilent } from './input/pad.js';
 // one frame drawn while loading with nothing culled or hidden, so every shader and every object's GPU pipeline is built
 // (two of the run's tiles built for it - rainforest and the tunnel's lights, the estate's palms - and let go after)
-export const kWarm = [KK.P[KP.sempahRR.i], LP.P[KP.temerlohRR.i]].map(p => kTileKey(p.x, p.z));
+export const kWarm = [KK.P[KP.sempahRR.i], LP.P[KP.temerlohRR.i]].map(p => kTileKey(p.x, p.z)), jWarm = JOHOR_TILES.key(E2.P[JP.pagohRR.i].x, E2.P[JP.pagohRR.i].z); // (and one of the Johor run's)
 kWarm.forEach(kBuild);
+JOHOR_TILES.build(jWarm);
 // now: on the Mac (ANGLE on Metal) that happens at an object's first draw, and a town first coming into view stalled
 // that frame 100-130 ms (compileAsync alone doesn't help: it only links). The lights never change, so they hold
 {
@@ -50,6 +52,22 @@ kWarm.forEach(kBuild);
   renderer.render(scene, camera);
   for (const [o, culled, visible] of off) Object.assign(o, { frustumCulled: culled, visible });
   kWarm.forEach(kDrop);
+  JOHOR_TILES.drop(jWarm);
+}
+// the run to Johor Bahru's static objects (all of each south of z -5200), in 12 km squares, each drawn only within 4 km
+// of the camera (not even looked at otherwise), their matrices made once: every object costs each frame, out of sight too
+export const FAR_SQUARES = [];
+{
+  const sq = new Map();
+  for (const o of [...scene.children]) {
+    const b = new THREE.Box3().setFromObject(o);
+    if (b.isEmpty() || b.max.z >= -5200) continue;
+    o.traverse(c => { c.updateMatrix(); c.matrixAutoUpdate = false; });
+    const c = b.getCenter(new THREE.Vector3()), k = Math.floor(c.x / 12000) + ',' + Math.floor(c.z / 12000);
+    if (!sq.has(k)) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.userData.box = new THREE.Box3(); scene.add(g); sq.set(k, g); FAR_SQUARES.push(g); }
+    sq.get(k).add(o);
+    sq.get(k).userData.box.union(b);
+  }
 }
 // in the Genting Sempah tunnel: the road's height there (undefined outside); the light inside, eased in and out
 export const kTunnelAt = (x, z, y) => { let h; eachNear(x, z, 1, (r, i) => { if (r === KK && KK.tunnel(i) && Math.hypot(r.P[i].x - x, r.P[i].z - z) < 18 && Math.abs(r.P[i].y - y) < 6) h = r.P[i].y; }); return h; };
@@ -222,6 +240,8 @@ renderer.setAnimationLoop(() => {
   lapTimer(dt);
   dragTimer(dt);
   karakTick();
+  johorTick();
+  for (const g of FAR_SQUARES) g.visible = g.userData.box.distanceToPoint(camera.position) < 4000 * gfx.view;
   drawMap(dt);
   if (!ovEl.hidden) drawOverview();
   drawTele(frame.contentWindow, dt);

@@ -74,6 +74,7 @@ for (const name of want) {
     return { x: Math.round(s.x), y: +s.y.toFixed(1), z: Math.round(s.z), on: r.on, land: +(__dbg.terrainAt(s.x, s.z)).toFixed(1), fps: f, calls: i.calls, tris: i.triangles, tiles: __dbg.kBuilt.size,
       open: ['garage', 'shop', 'pit'].filter(id => document.getElementById(id) && !document.getElementById(id).hidden) }; })()`);
   console.log(name.padEnd(24), JSON.stringify(info));
+  if (process.env.PEVAL) console.log('   peval', JSON.stringify(await ev(process.env.PEVAL))); // (PEVAL=<js>: a page expression's value at each place)
   if (process.env.PERFSPLIT) { // the frame rate with the run's tiles hidden, then each kind of thing in them on its own
     const r = await ev(`(async () => { const out = {}, f = () => ${fps}, set = v => { for (const g of __dbg.kBuilt.values()) g.visible = v; };
       const parts = kind => { const list = []; for (const g of __dbg.kBuilt.values()) for (const c of g.children) if (kind(c)) list.push(c); return list; };

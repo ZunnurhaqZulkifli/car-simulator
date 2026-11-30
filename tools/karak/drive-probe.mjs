@@ -1,6 +1,6 @@
 // node drive-probe.mjs <out dir> <runs json> - drive.html (live, ?test_drive=1, saves and the pad relay stubbed) in
 // headless Chrome, a lane-keeping autopilot driving each run: [name, road, from m, to m, km/h, lane m left of the centre
-// line]. road: one of the run's roads, or several driven one after the other, 'GU>GA' (a ~ after one: driven against its
+// line]. road: one of the run's roads (or one in a list or table, 'jBy.AK1', 'MK_STREETS.0'), or several driven one after the other, 'GU>GA' (a ~ after one: driven against its
 // line, 'GU~'), from and to along them all, lane one for all or [one each]. It steers (pad.s, pure pursuit) and holds
 // the speed (W, S), and logs every 0.25 s how far it's off its lane, off the asphalt or hit; then the worst of each run -
 // lane error, peak sideways g, peak vertical g (the car's height under its wheels, over 0.15 s: crests, sags, steps)
@@ -67,7 +67,7 @@ await ev(`(async () => { const k = (code, type) => dispatchEvent(new KeyboardEve
   await tap('KeyI'); await sleep(600); k('KeyS', 'keydown'); await sleep(100); await tap('KeyI'); await sleep(300); k('KeyS', 'keyup'); await sleep(2500); await tap('KeyK'); await sleep(400); return 0; })()`);
 for (const [name, road, from, to, kmh, lane] of runs) {
   await ev(`(() => { const [parts, lanes] = ${JSON.stringify([road.split('>'), [].concat(lane)])}, P = [], L = []; // (the roads' lines one after the other, out in their lanes)
-    parts.forEach((t, n) => { const q = __dbg[t.replace('~', '')], back = t.endsWith('~'), o = lanes[Math.min(n, lanes.length - 1)];
+    parts.forEach((t, n) => { const q = t.replace('~', '').split('.').reduce((o, k) => o[k], __dbg), back = t.endsWith('~'), o = lanes[Math.min(n, lanes.length - 1)];
       for (let m = 0; m <= q.N; m++) { const i = back ? q.N - m : m, l = back ? q.L[i].clone().negate() : q.L[i]; P.push(q.P[i].clone().addScaledVector(l, o)); L.push(l); } });
     const r = { P, L, N: P.length - 1 }, s = [0]; for (let i = 1; i <= r.N; i++) s.push(s[i - 1] + Math.hypot(r.P[i].x - r.P[i - 1].x, r.P[i].z - r.P[i - 1].z));
     const i0 = s.findIndex(v => v >= ${from}), i1 = Math.min(r.N - 2, s.findIndex(v => v >= ${to}) >>> 0);

@@ -10,7 +10,7 @@
 // Nothing reaches the database: every /tanks request is answered here by a mock with FuelTankController's rules (places,
 // capacities, clamping, one fuel in the tanker, unloading from it), every other non-GET request is answered here too, the
 // car pages are fetched with ?test_drive=1 (no take-over of a real car's page, its saves held) and the pad relay sockets
-// (:8765, :8766) are stubbed. PAGE=<staged drive.html> (else the live one); PHASES=rig,diesel,... (default all); SHOTS=0
+// (:8765, :8766) are stubbed. PAGE=<staged drive.html> (else the live one); STATION=<its place> another station; PHASES=rig,diesel,... (default all); SHOTS=0
 // skips screenshots. Prints each phase's checks (PASS / FAIL), the mock's log, and any console errors or failed asserts.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ const [out] = process.argv.slice(2);
 if (!out) { console.error('usage: node tools/fuelrun/probe.mjs <out dir>'); process.exit(1); }
 fs.mkdirSync(out, { recursive: true });
 const BASE = 'http://sim-app.test', PHASES = (process.env.PHASES || 'rig,diesel,empty,dump,testdrive').split(','), SHOTS = process.env.SHOTS !== '0';
-const STATION = 'station:3899,-1251'; // the valley road's station, past home
+const STATION = process.env.STATION || 'station:3899,-1251'; // the valley road's station, past home (STATION=<place>: another's)
 
 // the mock: FuelTankController's rules, in memory
 const FUELS = ['95', '98', '102', 'e85', 'diesel'], capOf = p => p === 'home' ? 1500 : p === 'tanker' ? 44000 : /^(station:-?\d{1,6},-?\d{1,6}|pit:[a-z]{1,12})$/.test(p) ? 44000 : null;

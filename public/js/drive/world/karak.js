@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
-import { KP, GH, KK, LP, GB, GU, GA, GD, TL, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KARAK_ROADS, ease, nearestSample, RNR, eachNear, onRoad, D4, SIGHTS, KQ_PARKS, KQ, KUANTAN_STREETS, KU } from '../roads/index.js';
+import { KP, GH, KK, LP, GB, GU, GA, GD, TL, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KARAK_ROADS, ease, nearestSample, RNR, eachNear, onRoad, D4, SIGHTS, KQ_PARKS, KQ, KUANTAN_STREETS, KU, JTOLLS, JRNR } from '../roads/index.js';
 import { solid, opens, awayFrom, dashed, spot, strip, setBatch, batch, endBatch, paint } from './build.js';
 import { sideSpots } from './road-meshes.js';
 import { floodlit, glowAt, litWalls } from './lamps.js';
@@ -27,12 +27,11 @@ export function kStrip(r, o1, y1, o2, y2, color, on = () => true, lit = false) {
 export const kPaint = (r, o, w, on) => { const O = kOff(o); kStrip(r, i => O(i) - w / 2, 0.022, i => O(i) + w / 2, 0.022, 0xeeeeee, on); };
 export const ASPH = 0x3a3a3c, GRAVEL = 0x77706a, SKIRT = 0x5f574d, RAIL = 0x9aa0a6, CONC = 0xb8b5ad, BARRIER = 0xc9c6bf;
 // the toll plazas: the road widening to the booths (w, m out each side, against sample i)
-export const PLAZAS = ['gombakToll', 'gentingToll', 'karakToll', 'kuantanToll'].map(n => {
-  const { r, i } = KP[n], w = r === GH ? 18.6 : 34.5;
-  return { n, r, i, w, wide: j => r.half + (w - r.half) * ease((60 - Math.abs(j - i)) / 40), near: j => Math.abs(j - i) < 62 };
-});
-export const plazaAt = (r, i) => PLAZAS.some(p => p.r === r && p.near(i));
-export const atRnr = (r, i) => RNR.some(p => p.r === r && Math.abs(i - p.i - 18) <= 44);
+export const plazaOf = (n, r, i, w) => ({ n, r, i, w, wide: j => r.half + (w - r.half) * ease((60 - Math.abs(j - i)) / 40), near: j => Math.abs(j - i) < 62 });
+export const PLAZAS = ['gombakToll', 'gentingToll', 'karakToll', 'kuantanToll'].map(n => { const { r, i } = KP[n]; return plazaOf(n, r, i, r === GH ? 18.6 : 34.5); });
+export const JPLAZAS = JTOLLS.map(({ n, r, i, w }) => plazaOf(n, r, i, w)); // (the Johor run's: drawn by world/johor.js)
+export const plazaAt = (r, i) => PLAZAS.some(p => p.r === r && p.near(i)) || (r.run === 'johor' && JPLAZAS.some(p => p.r === r && p.near(i)));
+export const atRnr = (r, i) => RNR.some(p => p.r === r && Math.abs(i - p.i - 18) <= 44) || (r.run === 'johor' && JRNR.some(p => p.r === r && Math.abs(i - p.i - 18) <= 44));
 // where something joins - a roadside apron, or another of the run's roads running onto this one's edge at its level (a
 // slip's taper, a leg into a roundabout; not one over or under it, nor one beside it): no edge line or rail on that side
 // there, and only there. out: how far out that side's rail stands
@@ -47,6 +46,66 @@ export const kJoins = (r, i, o) => {
 };
 export const kOpen = (r, spots, out) => { const side = opens(r, [...spots, ...sideSpots(r)]); return (i, s) => side(i, s) || kJoins(r, i, s * out); };
 export const kEnds = (r, m) => i => awayFrom(r, r.P[0], m)(i) && awayFrom(r, r.P[r.N], m)(i);
+// the run's kinds of road as stripes, for this run's roads and the Johor run's (world/johor.js). An expressway as the
+// LPT: 2+2 either side of a grass median and its guardrail, hard shoulders, guardrails; a forecourt at a rest area
+export function lpStrips(r) {
+  const lpOpen = kOpen(r, [], 12.3), lpRoad = i => !plazaAt(r, i) && !atRnr(r, i);
+  for (const s of [1, -1]) {
+    kStrip(r, s * 1.6, 0.01, s * 11.5, 0.01, ASPH, i => !plazaAt(r, i));
+    kPaint(r, s * 2.0, 0.2, i => !plazaAt(r, i));
+    kPaint(r, s * 5.75, 0.15, i => dashed(i) && !plazaAt(r, i));
+    kPaint(r, s * 9.5, 0.2, i => lpRoad(i) && !lpOpen(i, s));
+    kStrip(r, s * 12.3, 0, s * 12.3, 0.75, RAIL, i => lpRoad(i) && !lpOpen(i, s) && i > 6 && i < r.N - 6);
+    kStrip(r, s * 11.5, 0.008, s * 13.2, 0.008, GRAVEL, i => lpRoad(i) && !r.bridge(i));
+    kStrip(r, s * 13.2, -12, s * 13.2, 0.008, SKIRT, i => lpRoad(i) && !r.bridge(i));
+    kStrip(r, s * 12.3, -1.5, s * 12.3, 0.9, CONC, r.bridge);
+    kStrip(r, s * 13, 0.012, s * 42, 0.012, 0x4a4a4c, i => atRnr(r, i));
+    kStrip(r, s * 0.75, 0, s * 0.75, 0.75, RAIL, i => !plazaAt(r, i));
+  }
+  kStrip(r, -1.6, 0.006, 1.6, 0.006, 0x587a3c, i => !plazaAt(r, i)); // (the median's grass)
+  kStrip(r, -13, -1.5, 13, -1.5, CONC, r.bridge);
+}
+// a link as the west road's highway (2+2 either side of a double line), bridges with parapets; its plaza's asphalt widened
+export function linkStrips(r) {
+  const gbOpen = kOpen(r, [], 10), gbRail = i => kEnds(r, 30)(i) && !gbOpen(i, 1) && !r.bridge(i) && !plazaAt(r, i);
+  kStrip(r, -7.6, 0.013, 7.6, 0.013, ASPH, i => !plazaAt(r, i));
+  for (const s of [1, -1]) {
+    kPaint(r, s * 0.2, 0.15, i => !plazaAt(r, i));
+    kPaint(r, s * 3.7, 0.15, i => !plazaAt(r, i) && dashed(i));
+    kPaint(r, s * 7.3, 0.2, i => kEnds(r, 12)(i) && !plazaAt(r, i));
+    kStrip(r, s * 7.6, 0.009, s * 9.6, 0.009, GRAVEL, i => !r.bridge(i) && !plazaAt(r, i));
+    kStrip(r, s * 9.6, -12, s * 9.6, 0.009, SKIRT, i => !r.bridge(i) && kEnds(r, 12)(i) && !plazaAt(r, i));
+    kStrip(r, s * 10, 0, s * 10, 0.75, RAIL, gbRail);
+    kStrip(r, s * 7.8, -1.5, s * 7.8, 0.9, CONC, r.bridge);
+  }
+  kStrip(r, -7.8, -1.5, 7.8, -1.5, CONC, r.bridge);
+}
+// a slip (one lane) or a two-lane road, half its asphalt's half-width, open at spots
+export function laneStrips(r, half, lanes, spots = []) {
+  const open = kOpen(r, spots, half + 0.6), slip = half < 4, far = kEnds(r, slip ? 8 : 25);
+  kStrip(r, -half, 0.014, half, 0.014, ASPH);
+  if (lanes === 2) kPaint(r, 0, r === EC ? 0.2 : 0.15, r === EC ? undefined : dashed);
+  for (const s of [1, -1]) {
+    const edge = i => far(i) && !(slip && open(i, s)); // (a slip's edges but where it's on the road it leaves or joins)
+    kPaint(r, s * (half - 0.35), 0.15, i => edge(i) && !open(i, s));
+    kStrip(r, s * half, 0.008, s * (half + 1), 0.008, GRAVEL, i => !r.bridge(i) && edge(i));
+    kStrip(r, s * (half + 1), -12, s * (half + 1), 0.008, SKIRT, i => !r.bridge(i) && edge(i));
+    kStrip(r, s * (half + 0.6), 0, s * (half + 0.6), 0.75, RAIL, i => !r.bridge(i) && edge(i) && !open(i, s));
+    kStrip(r, s * (half + 0.3), -1.5, s * (half + 0.3), 0.9, CONC, r.bridge);
+  }
+  kStrip(r, -half - 0.3, -1.5, half + 0.3, -1.5, CONC, r.bridge);
+}
+export function ringStrips(r) { // a roundabout
+  const h = r.half - 1;
+  kStrip(r, -h, 0.016, h, 0.016, ASPH);
+  kPaint(r, h - 0.4, 0.15); // (its outer edge, + being out from its middle; the island's kerb inside)
+  kStrip(r, -h, 0.016, -h, 0.25, 0xd4d2cc);
+  kStrip(r, -h, 0.25, -r.c.r, 0.25, 0x5f8f4a); // the island
+}
+export function plazaStrips(p) { // a toll plaza: the asphalt out to the booths, edge rails round it
+  kStrip(p.r, j => -p.wide(j), 0.016, j => p.wide(j), 0.016, ASPH, p.near);
+  for (const s of [1, -1]) { const edge = j => s * (p.wide(j) + 0.8); kStrip(p.r, edge, 0, edge, 0.75, RAIL, j => p.near(j) && Math.abs(j - p.i) > 8); }
+}
 {
   // KK, the KL-Karak: the 3+3 like the autobahn, the 2+2 its two inner lanes, the third a hard shoulder; a concrete
   // median barrier, guardrails, gravel and a skirt down into the ditch (12 m: a wall where the land beside is a road's
@@ -78,35 +137,8 @@ export const kEnds = (r, m) => i => awayFrom(r, r.P[0], m)(i) && awayFrom(r, r.P
   kStrip(KK, 0, 0.9, 0, 7.5, 0xd9d6cc, KK.tunnel); // the bores' divide
   kStrip(KK, -17.6, 7.5, 17.6, 7.5, 0x8d8a83, KK.tunnel); // the roof
   kStrip(KK, -17.5, -1.5, 17.5, -1.5, CONC, KK.bridge); // under a bridge
-  // LP, the LPT: 2+2 either side of a grass median and its guardrail, hard shoulders, guardrails
-  const lpOpen = kOpen(LP, [], 12.3), lpRoad = i => !plazaAt(LP, i) && !atRnr(LP, i);
-  for (const s of [1, -1]) {
-    kStrip(LP, s * 1.6, 0.01, s * 11.5, 0.01, ASPH, i => !plazaAt(LP, i));
-    kPaint(LP, s * 2.0, 0.2, i => !plazaAt(LP, i));
-    kPaint(LP, s * 5.75, 0.15, i => dashed(i) && !plazaAt(LP, i));
-    kPaint(LP, s * 9.5, 0.2, i => lpRoad(i) && !lpOpen(i, s));
-    kStrip(LP, s * 12.3, 0, s * 12.3, 0.75, RAIL, i => lpRoad(i) && !lpOpen(i, s) && i > 6 && i < LP.N - 6);
-    kStrip(LP, s * 11.5, 0.008, s * 13.2, 0.008, GRAVEL, i => lpRoad(i) && !LP.bridge(i));
-    kStrip(LP, s * 13.2, -12, s * 13.2, 0.008, SKIRT, i => lpRoad(i) && !LP.bridge(i));
-    kStrip(LP, s * 12.3, -1.5, s * 12.3, 0.9, CONC, LP.bridge);
-    kStrip(LP, s * 13, 0.012, s * 42, 0.012, 0x4a4a4c, i => atRnr(LP, i));
-    kStrip(LP, s * 0.75, 0, s * 0.75, 0.75, RAIL, i => !plazaAt(LP, i));
-  }
-  kStrip(LP, -1.6, 0.006, 1.6, 0.006, 0x587a3c, i => !plazaAt(LP, i)); // (the median's grass)
-  kStrip(LP, -13, -1.5, 13, -1.5, CONC, LP.bridge);
-  // GB, the Gombak link: as the west road's highway (2+2 either side of a double line), over the direct road on a bridge
-  const gbOpen = kOpen(GB, [], 10), gbRail = i => kEnds(GB, 30)(i) && !gbOpen(i, 1) && !GB.bridge(i);
-  kStrip(GB, -7.6, 0.013, 7.6, 0.013, ASPH);
-  for (const s of [1, -1]) {
-    kPaint(GB, s * 0.2, 0.15);
-    kPaint(GB, s * 3.7, 0.15, dashed);
-    kPaint(GB, s * 7.3, 0.2, kEnds(GB, 12));
-    kStrip(GB, s * 7.6, 0.009, s * 9.6, 0.009, GRAVEL, i => !GB.bridge(i));
-    kStrip(GB, s * 9.6, -12, s * 9.6, 0.009, SKIRT, i => !GB.bridge(i) && kEnds(GB, 12)(i));
-    kStrip(GB, s * 10, 0, s * 10, 0.75, RAIL, gbRail);
-    kStrip(GB, s * 7.8, -1.5, s * 7.8, 0.9, CONC, GB.bridge);
-  }
-  kStrip(GB, -7.8, -1.5, 7.8, -1.5, CONC, GB.bridge);
+  lpStrips(LP);
+  linkStrips(GB);
   // the Genting Highlands road (GH, GU): two lanes each way either side of a concrete barrier; open at Gohtong Jaya's
   // fuel, its plaza; the ways up and down and round the top (GA, GD, TL) two lanes one way; the slips one lane (up to J
   // and down from it, its legs as GH and EC are), the road to R one each way; the roundabouts
@@ -125,37 +157,14 @@ export const kEnds = (r, m) => i => awayFrom(r, r.P[0], m)(i) && awayFrom(r, r.P
     }
     kStrip(r, -8.8, -1.5, 8.8, -1.5, CONC, r.bridge);
   }
-  for (const [r, half, lanes] of [[GA, 4.2, 2], [GD, 4.2, 2], [TL, 4.2, 2], [EX1, 3.6, 1], [EN1, 3.6, 1], [EX2, 3.6, 1], [EN2, 3.6, 1], [EC, 4.5, 2]]) {
-    const open = kOpen(r, r === TL ? [spot(D4, 0, 12)] : [], half + 0.6), slip = half < 4, far = kEnds(r, slip ? 8 : 25); // (TL: open at the safe house's drive)
-    kStrip(r, -half, 0.014, half, 0.014, ASPH);
-    if (lanes === 2) kPaint(r, 0, r === EC ? 0.2 : 0.15, r === EC ? undefined : dashed);
-    for (const s of [1, -1]) {
-      const edge = i => far(i) && !(slip && open(i, s)); // (a slip's edges but where it's on the road it leaves or joins)
-      kPaint(r, s * (half - 0.35), 0.15, i => edge(i) && !open(i, s));
-      kStrip(r, s * half, 0.008, s * (half + 1), 0.008, GRAVEL, i => !r.bridge(i) && edge(i));
-      kStrip(r, s * (half + 1), -12, s * (half + 1), 0.008, SKIRT, i => !r.bridge(i) && edge(i));
-      kStrip(r, s * (half + 0.6), 0, s * (half + 0.6), 0.75, RAIL, i => !r.bridge(i) && edge(i) && !open(i, s));
-      kStrip(r, s * (half + 0.3), -1.5, s * (half + 0.3), 0.9, CONC, r.bridge);
-    }
-    kStrip(r, -half - 0.3, -1.5, half + 0.3, -1.5, CONC, r.bridge);
-  }
-  for (const r of [JR, RR, GRR]) {
-    const h = r.half - 1;
-    kStrip(r, -h, 0.016, h, 0.016, ASPH);
-    kPaint(r, h - 0.4, 0.15); // (its outer edge, + being out from its middle; the island's kerb inside)
-    kStrip(r, -h, 0.016, -h, 0.25, 0xd4d2cc);
-    kStrip(r, -h, 0.25, -r.c.r, 0.25, 0x5f8f4a); // the island
-  }
-  // the plazas: the asphalt out to the booths, edge rails round it
-  for (const p of PLAZAS) {
-    kStrip(p.r, j => -p.wide(j), 0.016, j => p.wide(j), 0.016, ASPH, p.near);
-    for (const s of [1, -1]) { const edge = j => s * (p.wide(j) + 0.8); kStrip(p.r, edge, 0, edge, 0.75, RAIL, j => p.near(j) && Math.abs(j - p.i) > 8); }
-  }
+  for (const [r, half, lanes] of [[GA, 4.2, 2], [GD, 4.2, 2], [TL, 4.2, 2], [EX1, 3.6, 1], [EN1, 3.6, 1], [EX2, 3.6, 1], [EN2, 3.6, 1], [EC, 4.5, 2]]) laneStrips(r, half, lanes, r === TL ? [spot(D4, 0, 12)] : []); // (TL: open at the safe house's drive)
+  for (const r of [JR, RR, GRR]) ringStrips(r);
+  for (const p of PLAZAS) plazaStrips(p);
 }
 // the bridges' piers: every ~24 m under each, one under a narrow deck, two under a wide one, down to the land
-{
+export function piers(roads) {
   const piers = [];
-  for (const r of KARAK_ROADS) for (let i = 4; i < r.N; i += 8) {
+  for (const r of roads) for (let i = 4; i < r.N; i += 8) {
     if (!r.bridge(i) || !r.bridge(i - 4) || !r.bridge(i + 4)) continue;
     for (const o of r.half > 10 ? [-r.half * 0.55, r.half * 0.55] : [0]) {
       const x = r.P[i].x + r.L[i].x * o, z = r.P[i].z + r.L[i].z * o, top = r.P[i].y - 1.5, bottom = (karakLand(x, z) ?? terrainAt(x, z)) - 1;
@@ -168,6 +177,7 @@ export const kEnds = (r, m) => i => awayFrom(r, r.P[0], m)(i) && awayFrom(r, r.P
   }
   if (piers.length) scene.add(new THREE.Mesh(mergeGeometries(piers), new THREE.MeshLambertMaterial({ color: CONC })));
 }
+piers(KARAK_ROADS);
 // a sign: white words on a board (expressway green; or blue, the plazas'), on its posts or under the canopy, facing
 // the way along road r at i it's read from (way: 1 along it, -1 back)
 export function kBoard(lines, w, h, bg = '#0b6b3a') {
@@ -192,11 +202,12 @@ export function kSign(r, i, way, side, lines, w = 7, h = 3) { // side: m left of
   mergeSite(g);
   solid(x, z, x, z, 0.5);
 }
-{ // the plazas' booths and canopies, their names, lit
-  for (const p of PLAZAS) {
+// the plazas' booths and canopies, their names, lit
+export function plazaBooths(p, name) {
+  {
     const { r, i, w } = p, t = r.curve.getTangentAt(i / r.N), g = site(r.P[i].x, r.P[i].y, r.P[i].z, Math.atan2(t.x, t.z)); // local +z along the road, +x its left
     const islands = [];
-    for (let o = (r === GH ? 4.6 : 6.5); o < w - 1; o += 4) islands.push(o, -o);
+    for (let o = (w < 20 ? 4.6 : 6.5); o < w - 1; o += 4) islands.push(o, -o);
     for (const o of islands) {
       siteBox(g, 1.2, 0.3, 14, 0xd4d2cc, o, 0.15, 0);
       siteBox(g, 1.6, 2.6, 3, 0xe9e6dd, o, 1.6, 0);                // the booth
@@ -208,7 +219,6 @@ export function kSign(r, i, way, side, lines, w = 7, h = 3) { // side: m left of
     }
     siteBox(g, 2 * w + 2, 0.8, 20, 0xeeeeea, 0, 6.6, 0, THREE.MeshBasicMaterial); // the canopy (lit by its own lights)
     siteBox(g, 2 * w + 2.4, 0.3, 20.4, 0x1c4f8a, 0, 6.15, 0);
-    const name = { gombakToll: 'PLAZA TOL GOMBAK', gentingToll: 'GENTING HIGHLANDS', karakToll: 'PLAZA TOL KARAK', kuantanToll: 'PLAZA TOL KUANTAN' }[p.n];
     for (const way of [1, -1]) {
       const sign = kBoard([[name, 0.9, 'center'], ["Touch 'n Go  ·  SmartTAG  ·  RFID", 0.45, 'center']], 16, 2.6, '#1c4f8a');
       sign.position.set(0, 8.4, -way * 10.25);
@@ -220,6 +230,7 @@ export function kSign(r, i, way, side, lines, w = 7, h = 3) { // side: m left of
     mergeSite(g);
   }
 }
+for (const p of PLAZAS) plazaBooths(p, { gombakToll: 'PLAZA TOL GOMBAK', gentingToll: 'GENTING HIGHLANDS', karakToll: 'PLAZA TOL KARAK', kuantanToll: 'PLAZA TOL KUANTAN' }[p.n]);
 { // the tunnel's portals: a concrete face round both bores, named; dimming the light inside (karakTick)
   const ends = [0, 1].map(e => { let i = e ? KK.N : 0; if (e) { while (i > 0 && !KK.tunnel(i)) i--; } else { while (i < KK.N && !KK.tunnel(i)) i++; } return i; });
   for (const [k, i] of ends.entries()) {
@@ -235,8 +246,8 @@ export function kSign(r, i, way, side, lines, w = 7, h = 3) { // side: m left of
   }
   KK.tunnelEnds = ends;
 }
-// the rest-and-service areas, and the signs on the way
-for (const p of RNR) for (const s of [1, -1]) {
+// the rest-and-service areas (each side: fuel, a workshop, a food court), and the signs on the way
+export function restArea(p, s) {
   fuelStation(p.r, p.i, s, p.r === KK ? 31 : 27);
   const j = p.i + 40, o = p.r === KK ? 32 : 28;
   workshop(p.r.P[j].x + p.r.L[j].x * s * o, p.r.P[j].y, p.r.P[j].z + p.r.L[j].z * s * o, away(p.r, j, s));
@@ -253,6 +264,7 @@ for (const p of RNR) for (const s of [1, -1]) {
   floodlit(f, [[-14, -10, -10, -16], [14, -10, 10, -16]], [[0, -11, 34, 9]], 1, 1.1, false);
   mergeSite(f);
 }
+for (const p of RNR) for (const s of [1, -1]) restArea(p, s);
 {
   const km = (r, a, b) => Math.round(Math.abs(b - a) * 3 / 1000), rr = { sempahRR: 'Genting Sempah', bentongRR: 'Bentong', temerlohRR: 'Temerloh', gambangRR: 'Gambang', kuantanRR: 'Kuantan' };
   for (const p of RNR) for (const way of [1, -1]) {
@@ -396,8 +408,8 @@ turnSkyway(0);
 // underside, piers; the buildings - walls in window bays as the towns', flat roofs, tiled on the low ones; the state
 // mosque, turned as its footprint, its prayer hall under a great blue dome on a drum and four minarets; Menara Kuantan
 // 188, its shaft, glass deck and spire
-{
-  const [ox, oz] = KQ.o, at = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(ox, 0, oz); scene.add(m); };
+export function townMeshes(T, streets, landmarks = () => {}) { // (a town from OpenStreetMap in its frame about T.o - Kuantan, the Johor run's towns; landmarks: its own pieces, merged in)
+  const [ox, oz] = T.o, at = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(ox, 0, oz); scene.add(m); };
   const ground = (v, y, mat) => { // flat triangles [x, z, ...], facing up
     const p = new Float32Array(v.length * 1.5);
     for (let k = 0; k < v.length / 2; k++) p.set([v[2 * k], y, v[2 * k + 1]], 3 * k);
@@ -405,14 +417,14 @@ turnSkyway(0);
     g.computeVertexNormals();
     at(g, mat);
   };
-  ground(KQ.water, -0.06, new THREE.MeshStandardMaterial({ color: 0x2b6f8c, roughness: 0.12, metalness: 0.1 }));
-  ground(KQ.sand, -0.04, new THREE.MeshLambertMaterial({ color: 0xe3d3a6 }));
-  ground(KQ.green, -0.05, new THREE.MeshLambertMaterial({ color: 0x6f9a52 }));
+  ground(T.water, -0.06, new THREE.MeshStandardMaterial({ color: 0x2b6f8c, roughness: 0.12, metalness: 0.1 }));
+  ground(T.sand, -0.04, new THREE.MeshLambertMaterial({ color: 0xe3d3a6 }));
+  ground(T.green, -0.05, new THREE.MeshLambertMaterial({ color: 0x6f9a52 }));
   setBatch(new Map());
   const disc = (x, z, r, y, color) => { const g = new THREE.CircleGeometry(r, 24).rotateX(-Math.PI / 2).translate(ox + x, y, oz + z).toNonIndexed(); g.deleteAttribute('uv'); (batch.get(color) ?? batch.set(color, []).get(color)).push(g); };
-  for (const [x, z, r] of KQ.junctions) { disc(x, z, Math.min(12 + r, 22), 0.01, 0x9a9890); disc(x, z, Math.min(7.5 + r * 0.6, 14), 0.0135, 0x3a3a3c); }
+  for (const [x, z, r] of T.junctions) { disc(x, z, Math.min(12 + r, 22), 0.01, 0x9a9890); disc(x, z, Math.min(7.5 + r * 0.6, 14), 0.0135, 0x3a3a3c); }
   const piers = [];
-  for (const r of KUANTAN_STREETS.filter(r => r.P.some(p => p.y > 0.5))) {
+  for (const r of streets.filter(r => r.P.some(p => p.y > 0.5))) {
     const up = i => r.P[i].y > 0.4;
     for (const s of [1, -1]) {
       strip(r, s * 7.5, 0, s * 7.5, 1.1, 0xd6d4ce, up);
@@ -437,9 +449,9 @@ turnSkyway(0);
   g.fillStyle = '#56616c'; g.fillRect(9, 14, 46, 34); // one window, tinted with its building
   const windows = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
   const pos = [], uv = [], col = [], tint = new THREE.Color(), PLAIN = [0.05, 0.05];
-  const WALLS = [0xe8dcc0, 0xf0ece4, 0xe6d59c, 0xb9cfd6, 0xbfd4b9, 0xdfb79c, 0xc9c4ba, 0xd8c7a8], GLASS = [0x9fb6c8, 0x8ea3b5, 0xbfc9d1, 0x7f95a8];
+  const WALLS = [0xe8dcc0, 0xf0ece4, 0xe6d59c, 0xb9cfd6, 0xbfd4b9, 0xdfb79c, 0xc9c4ba, 0xd8c7a8, 0x9c3b2a, 0xcdb894], GLASS = [0x9fb6c8, 0x8ea3b5, 0xbfc9d1, 0x7f95a8];
   const tri = (a, b, d, ua, ub, ud, hex) => { pos.push(...a, ...b, ...d); uv.push(...ua, ...ub, ...ud); tint.setHex(hex); for (let k = 0; k < 3; k++) col.push(tint.r, tint.g, tint.b); };
-  for (const [foot, storeys, k] of KQ.buildings) { // (each footprint clockwise: its walls face out)
+  for (const [foot, storeys, k] of T.buildings) { // (each footprint clockwise: its walls face out)
     const top = storeys * 3.5 + 0.5, v = top / 3.5, hex = storeys >= 8 ? GLASS[k % GLASS.length] : WALLS[k], roof = storeys > 2 ? 0x8d8a85 : 0x9c5a3f;
     let u = 0;
     foot.forEach(([ax, az], n) => {
@@ -464,6 +476,13 @@ turnSkyway(0);
     piece(new THREE.CylinderGeometry(r1, r0, y1 - y0, sides, 1, true).translate(x, (y0 + y1) / 2, z), hex, m, Math.PI * (r0 + r1), y1 - y0);
     piece(new THREE.CircleGeometry(r1, sides).rotateX(-Math.PI / 2).translate(x, y1, z), hex, m);
   };
+  landmarks({ piece, drum });
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  at(geo, litWalls(windows));
+}
+townMeshes(KQ, KUANTAN_STREETS, ({ piece, drum }) => {
+  const [ox, oz] = KQ.o;
   const [mx, mz, rot] = KQ.mosque, mm = new THREE.Matrix4().makeRotationY(rot).setPosition(mx, 0, mz), wall = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(mm);
   drum(38 * Math.SQRT2, 38 * Math.SQRT2, 0, 14, 0xf3f0e8, mm.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4)), 4); // (the hall: 76 m square)
   drum(26, 26, 14, 24, 0xf3f0e8, mm, 32);
@@ -484,10 +503,7 @@ turnSkyway(0);
   piece(new THREE.CylinderGeometry(6, 11, 4, 24).translate(0, 162, 0), 0xd9d6cf, tm);
   piece(new THREE.CylinderGeometry(0.4, 1.5, 24, 8).translate(0, 176, 0), 0xc9cdd2, tm);
   solid(ox + KQ.tower[0], oz + KQ.tower[1], ox + KQ.tower[0], oz + KQ.tower[1], 16);
-  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.computeVertexNormals();
-  at(geo, litWalls(windows));
-}
+});
 // Kuantan's car parks off its streets (KQ_PARKS, from karak.js's kuantan.places): the beach car park at Teluk
 // Cempedak - three rows of bays, food stalls along its back facing the last, lamps, its board - and the lookout by the
 // sea off Jalan Padang Golf, at Tanjung Tembeling - a kerb and a rail round its edge, coin binoculars, its board. Each

@@ -1,5 +1,5 @@
 // ui/map.js - the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). Uses: roads, world, state, ui/panel, carpage.
-import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS, ADDED } from '../roads/index.js';
+import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS, ADDED, JOHOR_ROADS, E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JP, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet } from '../roads/index.js';
 import { state, pitSpot, HOME_SPOT, HOME2_SPOT, HOME4_SPOT, HOME3_SPOT } from '../state.js';
 import { STATIONS } from '../world/stations.js';
 import { SHOPS } from '../world/workshops.js';
@@ -13,10 +13,10 @@ import { panelOpen } from './panel.js';
 export const mapEl = document.getElementById('map'), map = mapEl.getContext('2d'), MW = mapEl.clientWidth, MH = mapEl.clientHeight;
 mapEl.width = MW * devicePixelRatio;
 mapEl.height = MH * devicePixelRatio;
-export const MAP_ROADS = [A, M, K1, K2, K3, RW, ...STREETS, T, TR, PL, CR, SL, VL, ON, NR, NPL, NA, NU, TD, HT, BP1, BP2, DS, W, XK, XW, KS, WS, NW, ...KARAK_ROADS, KU, ...ADDED.filter(r => r.added.map)];
+export const MAP_ROADS = [A, M, K1, K2, K3, RW, ...STREETS, T, TR, PL, CR, SL, VL, ON, NR, NPL, NA, NU, TD, HT, BP1, BP2, DS, W, XK, XW, KS, WS, NW, ...KARAK_ROADS, KU, ...JOHOR_ROADS, ...ADDED.filter(r => r.added.map)];
 // its marked spots, by kind (the names are the phone pad map's legend)
 export const MARKER_KINDS = [['Fuel', '#2ecc71', STATIONS], ['Home & car park', '#4fa8ff', [...HOMES, { x: CP.x1, z: (CP.z0 + CP.z1) / 2 }]],
-  ['Mechanic & pits', '#ff8c1a', [...SHOPS, ...PITS]], ['Sights & views', '#ffd23f', [V.P[Math.round(V.N / 2)], ...Object.values(SIGHTS).map(p => p.apron.P[p.apron.N]), ...KQ_PARKS.map(p => p.apron.P[p.apron.N])]], ['Start lines', '#ffffff', [T.P[ISF], NR.P[RIG]]], ['Village', '#c08a5a', [VIL]],
+  ['Mechanic & pits', '#ff8c1a', [...SHOPS, ...PITS]], ['Sights & views', '#ffd23f', [V.P[Math.round(V.N / 2)], ...Object.values(SIGHTS).map(p => p.apron.P[p.apron.N]), ...KQ_PARKS.map(p => p.apron.P[p.apron.N]), ...[[MELAKA, 'hill'], [MELAKA, 'tower'], [BATU_PAHAT, 'square'], [JOHOR_BAHRU, 'sultanIbrahim']].map(([T, n]) => ({ x: T.o[0] + T.marks[n].at[0], z: T.o[1] + T.marks[n].at[1] })), (r => r.P[r.N])(townStreet(JB_STREETS, 'Tambak Johor'))]], ['Start lines', '#ffffff', [T.P[ISF], NR.P[RIG]]], ['Village', '#c08a5a', [VIL]],
   ['Drift, drag & mall', '#c27bff', [{ x: 800, z: 600 }, { x: DRAG.x, z: DRAG.z0 }, { x: 1000, z: 1505 }]]];
 export const MARKERS = MARKER_KINDS.flatMap(([, color, spots]) => spots.map(p => [p, color]));
 { // the mini map's legend, and the lap timer moved down below it
@@ -50,6 +50,7 @@ export const PLACES = [['City', corners(CITY.x0, CITY.x1, CITY.z0, CITY.z1)], ['
   ['Village', corners(VIL.x - VIL.r, VIL.x + VIL.r, VIL.z - VIL.r, VIL.z + VIL.r)],
   ['Drift park', corners(600, 992, 540, 660)], ['Drag strip', corners(1007, 1260, 140, 1260)], ['North Mall', corners(890, 1110, 1300, 1545)], ['Westhaven', WEST.ring.P], ['Kuantan', corners(KQ.o[0] + KQ.core[0], KQ.o[0] + KQ.core[1], KQ.o[1] + KQ.core[2], KQ.o[1] + KQ.core[3])],
   ['Teluk Cempedak', corners(KQ.o[0] + KQ.beach[2], KQ.o[0] + KQ.beach[3], KQ.o[1] + KQ.beach[4], KQ.o[1] + KQ.beach[5])],
+  ...[MELAKA, BATU_PAHAT, JOHOR_BAHRU].map(T => [T.name, corners(T.o[0] + T.core[0], T.o[0] + T.core[1], T.o[1] + T.core[2], T.o[1] + T.core[3])]),
   ['Genting Highlands', [...TL.P, ...GA.P.slice(-120), ...GD.P.slice(0, 120)]], ['Gohtong Jaya', corners(GRR.c.x - 450, GRR.c.x + 450, GRR.c.z - 450, GRR.c.z + 450)],
   ['Circuit', [...T.P, ...PL.P], [T, PL]], ['Nordschleife', [...NR.P, ...NPL.P], [NR, NPL]], ['Mountain', M.P, [M]]].map(([name, P, loop]) => {
   const xs = P.map(p => p.x), zs = P.map(p => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
@@ -116,6 +117,9 @@ export const TELEPORTS = [ // name, where, the spot
   ...SIDE.filter(p => p.name).map(p => [`${p.fuel ? 'Fuel' : 'Mechanic'} on ${p.name.split(' - ')[0]}`, p.fuel ? 'Kuantan, at the pumps' : 'Kuantan, outside the workshop', kTo(p.apron, p.fuel ? 4 : 8)]),
   ...(kqStreet('Jalan Padang Golf') ? [['Jalan Padang Golf', 'by the sea, to Tanjung Tembeling', kTo(kqStreet('Jalan Padang Golf'), 10, 2.25)]] : []),
   ...KQ_PARKS.map(p => p.kind === 'park' ? ['Teluk Cempedak car park', 'by the beach and its food stalls', kTo(p.apron, 3)] : ['Tanjung Tembeling', 'the lookout over the sea', kTo(p.apron, 4)]),
+  ['Sungai Besi toll', 'the North-South Expressway, short of the plaza', kTo(E2, JP.sungaiBesiToll.i - 70, 7.6)],
+  ...[[MELAKA, MK_STREETS, 'Jalan Laksamana', 'Jalan Laksamana, by Christ Church and the Stadthuys'], [BATU_PAHAT, BP_STREETS, 'Jalan Rahmat', 'Jalan Rahmat, in the town centre'],
+    [JOHOR_BAHRU, JB_STREETS, 'Jalan Tebrau', 'Jalan Wong Ah Fook, by JB Sentral']].map(([T, streets, name, where]) => { const r = townStreet(streets, name); return [T.name, where, kTo(r, Math.min(r.N - 2, Math.max(2, nearestSample(r, T.o[0], T.o[1]))), 2.25)]; }),
 ];
 export const teleportEl = document.getElementById('teleport');
 document.getElementById('teleport-places').innerHTML = TELEPORTS.map(([name, where], n) => `<button data-to="${n}">${name}<small>${where}</small></button>`).join('');
@@ -159,8 +163,8 @@ export const ovPath = parts => { // whole roads, or [road, which samples] - each
 };
 export const OV_KINDS = [ // [legend, colour, roads, width (m), at least (px)], drawn in this order
   ['Runway', '#5d636b', [RW], 60, 4], ['Streets', '#878d94', STREETS, 9, 1.2], ['Links & mountain roads', '#d4d4d4', [K1, K2, K3, TR, BP1, BP2, NA, TD, HT, M, CR, SL, VL, DS, GH, GU, GA, TL, GD, EC, ...ADDED.filter(r => r.added.map)], 11, 1.6],
-  ['Highway', '#2ec4b6', [[W, W.hw], GB, KU], 16, 2.2], ['Autobahn & expressways', '#3d8bfd', [A, [W, i => !W.hw(i)], KK, LP], 34, 3], ['Racetracks', '#ff4f4f', [T, PL, NR, NPL], 14, 2.2],
-  ['Ramps & flyovers', '#ffb020', [ON, ...UTURNS, NU, XK, XW, KS, WS, NW, EX1, EN1, EX2, EN2, JR, RR, GRR], 9, 1.6]].map(([name, color, roads, m, px]) => ({ name, color, m, px, path: ovPath(roads) }));
+  ['Highway', '#2ec4b6', [[W, W.hw], GB, KU, SB, ML, BL, JL], 16, 2.2], ['Autobahn & expressways', '#3d8bfd', [A, [W, i => !W.hw(i)], KK, LP, E2], 34, 3], ['Racetracks', '#ff4f4f', [T, PL, NR, NPL], 14, 2.2],
+  ['Ramps & flyovers', '#ffb020', [ON, ...UTURNS, NU, XK, XW, KS, WS, NW, EX1, EN1, EX2, EN2, JR, RR, GRR, ...JSLIPS, ...JOVER, ...JRINGS], 9, 1.6]].map(([name, color, roads, m, px]) => ({ name, color, m, px, path: ovPath(roads) }));
 export const ovEl = document.getElementById('overview'), ovCv = document.getElementById('ov-map'), ovG = ovCv.getContext('2d');
 export const ov = { x: 0, z: 0, s: 0, drag: null }; // its middle, px per metre (0: fit it all on opening)
 export const OV_BOX = MAP_ROADS.reduce((b, r) => { for (const p of r.P) b.x0 = Math.min(b.x0, p.x), b.x1 = Math.max(b.x1, p.x), b.z0 = Math.min(b.z0, p.z), b.z1 = Math.max(b.z1, p.z); return b; },

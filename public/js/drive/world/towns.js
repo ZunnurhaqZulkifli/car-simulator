@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
-import { STREETS, KUANTAN_STREETS, CP, CITY_T, RB, MID, SOUTH, WEST } from '../roads/index.js';
+import { STREETS, KUANTAN_STREETS, CP, CITY_T, RB, MID, SOUTH, WEST, eachNear } from '../roads/index.js';
 import { solid, setSolidBend, bentSolids } from './build.js';
 import { gapOf } from './road-meshes.js';
 import { floodlit, litWalls, lampPost, roadPool } from './lamps.js';
@@ -56,7 +56,7 @@ import { floodlit, litWalls, lampPost, roadPool } from './lamps.js';
   };
   // the town streets' centre lines in 20 m cells: whether (x, z) is within d of one
   const near = new Map(), NC = 20;
-  for (const r of STREETS) if (!KUANTAN_STREETS.includes(r)) for (const p of r.P) { const k = Math.floor(p.x / NC) + ',' + Math.floor(p.z / NC); near.has(k) ? near.get(k).push(p) : near.set(k, [p]); }
+  for (const r of STREETS) if (!KUANTAN_STREETS.includes(r) && !r.town) for (const p of r.P) { const k = Math.floor(p.x / NC) + ',' + Math.floor(p.z / NC); near.has(k) ? near.get(k).push(p) : near.set(k, [p]); }
   const nearStreet = (x, z, d) => {
     for (let a = Math.floor((x - d) / NC); a <= Math.floor((x + d) / NC); a++) for (let b = Math.floor((z - d) / NC); b <= Math.floor((z + d) / NC); b++)
       for (const p of near.get(a + ',' + b) || []) if ((p.x - x) ** 2 + (p.z - z) ** 2 < d * d) return true;
@@ -293,10 +293,12 @@ import { floodlit, litWalls, lampPost, roadPool } from './lamps.js';
   const pt = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 9, 6).translate(0, 4.5, 0), new THREE.MeshLambertMaterial({ color: 0x2f5a2a }), parkTrees.length);
   parkTrees.forEach(([x, z], k) => { pt.setMatrixAt(k, new THREE.Matrix4().makeTranslation(x, 0, z)); solid(x, z, x, z, 2); });
   scene.add(pt);
+  const clearOf = (r, i, x, z) => { let ok = true; eachNear(x, z, 1, (q, j) => { if ((q !== r || Math.abs(j - i) > 8) && Math.hypot(q.P[j].x - x, q.P[j].z - z) < q.half + 1.5) ok = false; }); return ok; }; // (the Johor run's towns: none on another road - a fuel bay's, an apron, a street it nears, its own street round a hairpin)
   for (const r of STREETS) { // on the pavements every 36 m, clear of the junctions, their heads out over the road
     const gap = gapOf(r);
     for (let i = 6; i < r.N; i += 12) if (gap(i) > 14.5) for (const s of r === RB ? [1] : [1, -1]) {
       const p = r.P[i];
+      if (r.town && !clearOf(r, i, p.x + r.L[i].x * s * 6.8, p.z + r.L[i].z * s * 6.8)) continue;
       lampPost(p.x + r.L[i].x * s * 6.8, p.y, p.z + r.L[i].z * s * 6.8, p.x, p.z);
       roadPool(r, i, s * 4.3, 16, 16);
     }

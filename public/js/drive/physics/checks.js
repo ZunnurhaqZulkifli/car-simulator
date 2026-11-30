@@ -2,7 +2,7 @@
 import { CARS, PARKED } from '../cars/index.js';
 import { CAR } from '../config.js';
 import { MAX_STEER } from './tyres.js';
-import { HOME2, A, K1, K2, k1At, UTURNS, CR, SL, VL, ON, K3, BR, NR, NPL, NA, NU, NU_TURN, naAt, TD, HT, FUEL_SITES, XK, XW, KS, WS, NW, CLOSED, KUANTAN_STREETS, onRoad, CELL, UG, UG_BAYS, ugSpot, UG_DECKS, UG_RAMPS } from '../roads/index.js';
+import { HOME2, A, K1, K2, k1At, UTURNS, CR, SL, VL, ON, K3, BR, NR, NPL, NA, NU, NU_TURN, naAt, TD, HT, FUEL_SITES, XK, XW, KS, WS, NW, CLOSED, KUANTAN_STREETS, JOHOR_STREETS, onRoad, CELL, UG, UG_BAYS, ugSpot, UG_DECKS, UG_RAMPS } from '../roads/index.js';
 import { CAR_R, solids } from '../world/build.js';
 import { surfaceAt } from '../world/terrain.js';
 import { move, collide } from './collide.js';
@@ -26,7 +26,7 @@ import { move, collide } from './collide.js';
 // flyovers too), the links, the flyovers (at their height) or the village's roads touches nothing
 for (const [r, lanes, name] of [[A, [-11.9, -8.1, -4.4, 4.4, 8.1, 11.9], 'autobahn'], [K1, [-2.25, 2.25], 'valley road'], [K2, [-2.25, 2.25], 'direct road'],
   ...UTURNS.map(u => [u, [0], 'U-turn']), [CR, [-1.6, 1.6], 'country road'], [SL, [-1.6, 1.6], 'south lane'], [VL, [0], 'village loop'],
-  [ON, [0], 'on-ramp'], [K3, [-2.25, 2.25], 'west link'], [BR, [-2.25, 2.25], 'bridge'], [NR, [-2.4, 2.4], 'Nordschleife'], [NPL, [0], 'Ring pit lane'], [NA, [-2.25, 2.25], 'Ring road'], [NU, [0], 'Ring road U-turn'], [TD, [-3.5, 3.5], 'fuel depot'], [HT, [0], 'house fuel road'], ...FUEL_SITES.map(f => [f.lane, [0], 'tanker bay ' + f.key]), [XK, [0], 'valley crossover'], [XW, [0], 'west crossover'], [KS, [0], 'west link slip'], [WS, [0], 'west slip'], [NW, [0], 'west flyover'], ...KUANTAN_STREETS.map(r => [r, [-2.25, 2.25], 'Kuantan'])]) for (const o of lanes) {
+  [ON, [0], 'on-ramp'], [K3, [-2.25, 2.25], 'west link'], [BR, [-2.25, 2.25], 'bridge'], [NR, [-2.4, 2.4], 'Nordschleife'], [NPL, [0], 'Ring pit lane'], [NA, [-2.25, 2.25], 'Ring road'], [NU, [0], 'Ring road U-turn'], [TD, [-3.5, 3.5], 'fuel depot'], [HT, [0], 'house fuel road'], ...FUEL_SITES.map(f => [f.lane, [0], 'tanker bay ' + f.key]), [XK, [0], 'valley crossover'], [XW, [0], 'west crossover'], [KS, [0], 'west link slip'], [WS, [0], 'west slip'], [NW, [0], 'west flyover'], ...KUANTAN_STREETS.map(r => [r, [-2.25, 2.25], 'Kuantan']), ...JOHOR_STREETS.map(r => [r, [-2.25, 2.25], r.town.name + ': ' + r.street])]) for (const o of lanes) {
   for (let i = 0; i < r.N; i++) {
     if (o < 0 && CLOSED.some(([q, b]) => q === r && i < b + 2)) continue; // (a closed lane, its barrier)
     const t = r.curve.getTangentAt(i / r.N), x = r.P[i].x + r.L[i].x * o, z = r.P[i].z + r.L[i].z * o, c = { x, z, y: r.P[i].y, heading: Math.atan2(t.x, t.z) };
