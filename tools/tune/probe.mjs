@@ -1,6 +1,6 @@
 // Headless probe of the real car pages with car-tune.js - nothing saved anywhere. Each page is built as a file:// copy the
 // way CarSimController@raw serves it (window.__CAR_STATE__ + the shared public/js scripts), with fetch / sendBeacon
-// stubbed (every POST lands in window.__posts) and the phone-pad relay (ws://localhost:8765) stubbed before any page
+// stubbed (every POST lands in window.__posts) and the phone-pad relay (ws :8765, wss :8766) stubbed before any page
 // script runs. Chrome runs headless, muted, on a random debugging port, and is killed on exit.
 //
 //   node tools/tune/probe.mjs <out dir> [tunes.json from dump-tunes.php] [js dir (default public/js)]
@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const saved = dumpFile ? Object.fromEntries(JSON.parse(readFileSync(dumpFile, 'utf8')).map((c) => [c.slug, c])) : {};
 const DRIVE = ['bmw-140i', 'bmw-550d-mk2', 'honda-nsx-r', 'bmw-m5-e60', 'bmw-m3-f80']; // petrol turbo, diesel, NA, the E60, a DCT
 const GEAR = { 'bmw-m3-f80': ['k'], 'bmw-m5-e60': ['k'], 'honda-nsx-r': ['e'] }; // into drive (the automatics go on the throttle)
-const scripts = ['car-api.js', 'car-service.js', 'car-diagnostics.js', 'car-dyno.js', 'car-perf.js', 'car-tune.js', 'car-handling.js', 'car-history.js', 'car-mixer.js', 'car-layout.js'];
+const scripts = ['car-api.js', 'car-service.js', 'car-diagnostics.js', 'car-dyno.js', 'car-perf.js', 'car-tune-data.js', 'car-tune.js', 'car-handling.js', 'car-history.js', 'car-mixer.js', 'car-layout.js'];
 
 function build(slug, fresh) {
   const car = (!fresh && saved[slug]) || {};
@@ -37,7 +37,7 @@ document.addEventListener('engineblow', (e) => window.__blows.push(e.detail));
   window.fetch = (u, o = {}) => { if ((o.method || 'GET') !== 'GET') { window.__posts.push({ u: String(u), body: o.body }); return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })); }
     return real(u, o).catch(() => new Response('[]', { status: 200 })); }; }
 navigator.sendBeacon = (u, body) => { window.__posts.push({ u: String(u), body, beacon: true }); return true; };
-{ const WS = window.WebSocket; window.WebSocket = function (u, p) { if (/:8765/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new WS(u, p); }; }
+{ const WS = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new WS(u, p); }; }
 </script>`;
   const POST = `<script>window.__tap = {}; { const t = CarDyno.tick; CarDyno.tick = (a) => { window.__tap.tick = a; return t.call(CarDyno, a); }; }</script>`;
   let html = readFileSync(`${root}/storage/app/public/cars/${slug}.html`, 'utf8');

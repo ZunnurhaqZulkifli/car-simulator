@@ -37,7 +37,7 @@ const car = process.env.CAR || 'actros';
 // a car page as /car/{slug}/raw serves it: a fresh car's state and the shared scripts in its head, held (a test drive)
 const rawOf = (file, slug) => fs.readFileSync(file, 'utf8').replace('</head>', `<script>window.__CAR_STATE__ = ${JSON.stringify({ slug, name: slug, nickname: null, odometer: null, fuelLevel: null, wearPct: null,
   engineMap: null, engineMix: null, service: {}, serviceWear: {}, faultCodes: [], layout: {}, tune: null, handling: null, csrfToken: 'probe', page: 'probe' })};</script>
-<script src="/js/car-api.js"></script><script>CarAPI.hold();</script>${['car-service', 'car-diagnostics', 'car-dyno', 'car-perf', 'car-tune', 'car-handling', 'car-history', 'car-mixer', 'car-layout'].map(f => `<script src="/js/${f}.js"></script>`).join('')}</head>`);
+<script src="/js/car-api.js"></script><script>CarAPI.hold();</script>${['car-service', 'car-diagnostics', 'car-dyno', 'car-perf', 'car-tune-data', 'car-tune', 'car-handling', 'car-history', 'car-mixer', 'car-layout'].map(f => `<script src="/js/${f}.js"></script>`).join('')}</head>`);
 const fulfil = (requestId, body, type) => send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body).toString('base64') });
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
