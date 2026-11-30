@@ -94,7 +94,9 @@ foreach ($cars as $slug => $name) {
 
 Rename, nickname, reorder or add a photo to any car at `/manage`. drive.html's garage menus show small copies of the photos; after adding or changing one, remake them
 with `for f in storage/app/public/car-photos/*.jpg; do sips -Z 320 -s formatOptions 75 "$f" --out public/img/car-thumbs/; done`. To add your own car, upload its `.html` at
-`/upload`; the README's *Add your own car* section has the details.
+`/upload`; the README's *Add your own car* section has the details. The car pages share their sound building blocks and
+the automatic's shift schedule (`public/js/car-sound.js`, `car-gearbox.js`): [CAR-PAGES.md](CAR-PAGES.md) says which car
+uses what, where to fix what, and how to prove a change.
 
 ---
 
@@ -296,6 +298,7 @@ phone, the relay and the drive page. Useful commands:
 | Pad: *Tilt steering is off* | Open the https link (not http), and allow Motion & Orientation for Safari in Settings |
 | *Couldn't save this car* after updating | Run `php artisan migrate` (new columns, such as `handling`) and reload the car |
 | Self-check failures | The drive page and the shared scripts check themselves on load; failures show in the browser's console |
+| A car page doesn't come alive (no dial markings, no sound) and the console says *car-sound.js didn't load* (or *car-gearbox.js*) | The page is newer than the shared scripts the server has: update `public/js` (and `CarSimController.php`, which injects them) before the pages ([CAR-PAGES.md](CAR-PAGES.md#going-live)) |
 | The drive page shows a red *The drive failed to start* box | A module failed to load, parse or run: the box names the file and line ([DRIVE-MODULES.md](DRIVE-MODULES.md#debugging)). `node tools/modular/check.mjs` checks the modules' imports without a browser |
 | Console: *a street should end on another, not in an L* or *nothing built on a street* | A town's plan or bend in `public/js/drive/roads/` (`townOf`: its `jog` / `drop` tables, pins) was changed so a street ends at a corner, or the bend squeezed a landmark onto a street. `node tools/towns/design.mjs public/drive.html` shows each town's strain and bends; `tools/towns/README.md` has the rules |
 | Traffic queuing at a junction, or running a light | `node tools/traffic/behave-probe.mjs public/drive.html 600` (headless, ~10 min; run one probe at a time) lists the queues still over 30 s and what the first car of each waits for. `SCEN=signals` (on its own, ~5 min) counts NPCs crossing a stop line on amber or red that could have stopped, each junction's greens and green crossings, and any NPC touching your car parked in a signalled junction. `SCEN=shots OUT=<dir>` (add `HOUR=23` for night) saves chase, in-car and top-down views of signalled junctions. The lights are built from the road data (`SIGNALS` in `public/drive.html`) |

@@ -143,6 +143,11 @@ debugging it (`__dbg`, the boot-error overlay, `tools/modular`) are in [docs/DRI
 | `car-layout.js` | **Layout.** Classic, Drive, Pitwall and Free presets; drag and resize areas with snapping; 3 saved layouts per car |
 | `car-mixer.js` | **Sound mixer.** A slider per sound layer with solo buttons, saved per car |
 | `car-api.js` | **Saving.** Every 10 s and on leaving the page. Only the latest-opened page may save, so an old tab can't overwrite newer progress |
+| `car-gearbox.js` | **Shift schedule.** The automatic's D / S schedule 13 cars share (tip-in, upshift line, lift-off, coast and brake downshifts); each car passes its own program and rules |
+| `car-sound.js` | **Sound building blocks.** The noise, distortion, filter and oscillator helpers and the noise burst the engine-sound synths are made of; each car's voice stays its own |
+
+Which car uses which shared engine code, where to fix a shift, a pop or a rev limiter, how to add a car page and how to
+prove a change didn't alter any car's drive or sound: [docs/CAR-PAGES.md](docs/CAR-PAGES.md).
 
 ### 📱 Your phone as the wheel (`public/pad.html`)
 
@@ -302,7 +307,8 @@ A car is one HTML file. To hook into the shared systems, its script:
 2. Saves with `window.CarAPI.save({ odometer, fuel_level, engine_wear_pct, engine_map })`.
 3. Registers its audio layers with `window.EngineMixer.register({ title, layers: [{ id, label, value, set }] })`.
 4. Optionally calls `CarDyno.init` / `CarDyno.tick`, `CarService.tick` and `CarTune.init` for the dyno, servicing
-   and tuning. Each script's header comment documents its contract.
+   and tuning, and `CarSound.kit` / `CarGearbox.auto` for the synth's building blocks and the automatic's shift
+   schedule ([docs/CAR-PAGES.md](docs/CAR-PAGES.md#adding-a-car-page)). Each script's header comment documents its contract.
 
 Upload it at `/upload`. To drive it in 3D as well, add a `.glb` to `public/models/`, its file to `public/js/drive/cars/`
 (`<slug>.js`, its `CARS` entry) and one line to `public/js/drive/cars/index.js` ([docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md#adding-a-car));
@@ -343,7 +349,9 @@ composer test
 Feature tests cover the garage menu, layouts, names, the tune / history / restore flow, the handling save and the
 largest tune any car can save against the server's rules (`tests/Feature/`). Headless probes for the tuning, lamps,
 pops, drive settings, the pad relay, traffic and the towns' layout live in `tools/` (each folder has a README);
-`tools/modular` checks drive.html's modules and fingerprints the page ([docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md#debugging)). The
+`tools/modular` checks drive.html's modules and fingerprints the page ([docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md#debugging));
+`tools/carpages` records a car page's drive and sound deterministically and proves a change left them as they were
+([docs/CAR-PAGES.md](docs/CAR-PAGES.md#proving-a-change)). The
 drive page and the shared scripts run their own self-checks on load (steering, the tyre physics and drift mode,
 collisions, road heights, the phone pad's tilt) and report failures in the browser console.
 
