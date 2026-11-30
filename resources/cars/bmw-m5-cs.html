@@ -707,6 +707,8 @@
 
 <script>
 (function(){
+  // the shared scripts this page is built on (CarSimController@raw injects them; docs/CAR-PAGES.md): without one, stop and name it
+  for(const [g, f] of [['CarSound', 'car-sound.js']]) if(!window[g]) throw new Error(`${f} didn't load: this car page needs public/js/${f} (window.${g})`);
   const NS = "http://www.w3.org/2000/svg";
   function el(tag, attrs){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function polar(cx,cy,r,deg){ const rad=(deg-90)*Math.PI/180; return [cx+r*Math.cos(rad), cy+r*Math.sin(rad)]; }
@@ -954,16 +956,7 @@
   }
   const layerVol = { chime:0.8, fan:0.7, master:1, exhaust:1, body:1, roar:1, intake:1, turbo:1, recirc:1, zf:1, limiter:0.8, shiftPop:0.8, liftCrackle:0.9 };
 
-  function makeDistortionCurve(amount){
-    const n = 2048, curve = new Float32Array(n), norm = Math.tanh(amount) || 1;
-    for(let i=0;i<n;i++){ const x = (i/(n-1))*2-1; curve[i] = Math.tanh(amount*x)/norm; }
-    return curve;
-  }
-  function noiseBuffer(sec){
-    const b = actx.createBuffer(1, Math.floor(actx.sampleRate*sec), actx.sampleRate), d = b.getChannelData(0);
-    for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
-    return b;
-  }
+  const { makeDistortionCurve, noiseBuffer } = CarSound.kit(() => actx); // the synth's building blocks (public/js/car-sound.js)
 
   // one loop of the V8 firing sequence, rendered once (see the header comment)
   function renderV8Loop(){

@@ -462,6 +462,8 @@
    road's grade. Sound: an 8-cylinder loop in the OM 502's firing order (1-5-7-2-6-3-4-8, cylinders 1-4 the right bank),
    twin turbos, the Telligent's pneumatic shifts, air brakes and dryer, the engine brake */
 (function(){
+  // the shared scripts this page is built on (CarSimController@raw injects them; docs/CAR-PAGES.md): without one, stop and name it
+  for(const [g, f] of [['CarSound', 'car-sound.js']]) if(!window[g]) throw new Error(`${f} didn't load: this car page needs public/js/${f} (window.${g})`);
   const clamp01 = v => Math.max(0, Math.min(1, v)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const savedState = window.__CAR_STATE__ || {};
 
@@ -475,12 +477,11 @@
   let sndRpm = 0, turboSpin = 0, turboIdle = 0;
   const trims = {};
   const layerVol = { master:1, tick:0.8, exhaust:1, body:1, roar:1, mech:0.8, intake:1, turbo:1, ebrake:1, air:1, box:1, fan:0.7 };
-  const gainNode = v => { const g = actx.createGain(); g.gain.value = v; return g; };
+  const { noiseBuffer, gainNode } = CarSound.kit(() => actx); // the synth's building blocks (public/js/car-sound.js)
   const biquad = (type, f, q, db) => { const b = actx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if(db !== undefined) b.gain.value = db; return b; };
   const curve = a => { const n = 2048, c = new Float32Array(n), k = Math.tanh(a) || 1; for(let i=0;i<n;i++){ const x = i/(n-1)*2-1; c[i] = Math.tanh(a*x)/k; } return c; };
   const shaper = a => { const s = actx.createWaveShaper(); s.curve = curve(a); s.oversample = '2x'; return s; };
   const osc = (type, f) => { const o = actx.createOscillator(); o.type = type; o.frequency.value = f; return o; };
-  function noiseBuffer(sec){ const b = actx.createBuffer(1, Math.floor(actx.sampleRate*sec), actx.sampleRate), d = b.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1; return b; }
   // the four-stroke cycle of the V8, rendered once: ch0 the exhaust blow-down pulses (each bank through its own manifold
   // into its own turbo, the left bank's 0.3 ms further and a touch weaker - the burble a cross-plane V8's uneven bank
   // firing makes), ch1 the unit injectors' ticks, ch2 the valvetrain. Fired every 90 deg in 1-5-7-2-6-3-4-8
