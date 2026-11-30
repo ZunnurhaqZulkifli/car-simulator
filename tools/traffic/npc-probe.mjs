@@ -46,7 +46,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   navigator.sendBeacon = () => true;
   const W = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
 ` });
-await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }, ...(process.env.DATA ? [{ urlPattern: '*karak*', requestStage: 'Request' }] : [])] });
+await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }, { urlPattern: '*/js/johor*', requestStage: 'Response' }, ...(process.env.DATA ? [{ urlPattern: '*karak*', requestStage: 'Request' }] : [])] });
 await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=m5&test_drive=1&hour=13&sky=clear` });
 for (let k = 0; k < 300; k++) { await sleep(100); const r = await send('Runtime.evaluate', { expression: '!!window.__dbg', returnByValue: true }); if (r.result?.value) break; }
 await sleep(4000);

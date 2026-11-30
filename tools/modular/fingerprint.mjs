@@ -90,7 +90,7 @@ const blocked = [];
 const fulfil = (requestId, body, type, code = 200) => send('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: type }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(body).toString('base64') });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 // the page's own files, staged (ROOT); a probe that patches the page names the file and the text: none here
-const staged = p => p === '/drive.html' || p.startsWith('/js/drive/') || p === '/css/drive.css' || p === '/drive/modules.js';
+const staged = p => p === '/drive.html' || p.startsWith('/js/drive/') || p === '/css/drive.css' || p === '/drive/modules.js' || /^\/js\/johor(\.js|-terrain\.bin)$/.test(p); // (the Johor run's data: not on the live server till it's switched over)
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }

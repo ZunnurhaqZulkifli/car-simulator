@@ -21,7 +21,7 @@ export const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/
 
 export function staging({ page, patches = [] } = {}) {
   const root = page ? path.dirname(path.resolve(page)) : null, used = new Set();
-  const owns = url => { const p = new URL(url).pathname; return p === '/drive.html' || p.startsWith('/js/drive/') || (!!root && p === '/drive/modules.js'); };
+  const owns = url => { const p = new URL(url).pathname; return p === '/drive.html' || p.startsWith('/js/drive/') || (!!root && (p === '/drive/modules.js' || /^\/js\/johor(\.js|-terrain\.bin)$/.test(p))); }; // (staged: the Johor run's data too - not on the live server till it's switched over)
   return {
     owns,
     type: url => TYPES[path.extname(new URL(url).pathname)] ?? 'application/octet-stream', // (.js for /drive/modules.js too)
@@ -29,6 +29,7 @@ export function staging({ page, patches = [] } = {}) {
     async body(url, liveBody) {
       const p = new URL(url).pathname;
       if (p === '/drive/modules.js') return modulesJs(root); // (staged: the map for the staged files)
+      if (root && p.endsWith('.bin')) return fs.readFileSync(path.join(root, p)); // (binary: as it is)
       let body = root ? fs.readFileSync(path.join(root, p === '/drive.html' ? path.basename(page) : p)).toString() : liveBody ?? await (await fetch(url)).text();
       for (const [a, b] of patches) if (body.includes(a)) { body = body.replace(a, () => b); used.add(a); }
       return body;

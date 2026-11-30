@@ -49,7 +49,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   navigator.sendBeacon = () => true;
   const W = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
 ` });
-await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }, ...(process.env.DATA ? [{ urlPattern: '*karak*', requestStage: 'Request' }] : [])] });
+await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }, { urlPattern: '*/js/johor*', requestStage: 'Response' }, ...(process.env.DATA ? [{ urlPattern: '*karak*', requestStage: 'Request' }] : [])] });
 const t0 = Date.now();
 await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=${process.env.CAR || 'x1'}&test_drive=1${process.env.HOUR ? '&hour=' + process.env.HOUR : ''}${process.env.SKY ? '&sky=' + process.env.SKY : ''}` });
 const ev = async (expr, wait = true) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: wait }); return r.result?.value ?? r.exceptionDetails?.exception?.description ?? r; };
@@ -104,7 +104,7 @@ if (process.env.VIEWS) { // VIEWS=<json> of [name, x, z, span m, pitch deg (90 s
   // from above, the land round each built first (a teleport to the run's nearest sample, the car parked out of sight)
   for (const [name, x, z, span, pitch = 90, yaw = 0] of JSON.parse(fs.readFileSync(process.env.VIEWS, 'utf8'))) {
     await ev(`(() => { const { KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, JR, RR, GRR, KU, kTo } = __dbg; let best = [Infinity];
-      for (const r of [KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, KU]) for (let i = 0; i < r.N; i += 5) { const d = Math.hypot(r.P[i].x - ${x}, r.P[i].z - ${z}); if (d < best[0]) best = [d, r, i]; }
+      for (const r of [KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, KU, ...(__dbg.JOHOR_ROADS ?? []), ...(__dbg.JOHOR_STREETS ?? [])]) for (let i = 0; i < r.N; i += 5) { const d = Math.hypot(r.P[i].x - ${x}, r.P[i].z - ${z}); if (d < best[0]) best = [d, r, i]; }
       __dbg.teleport(kTo(best[1], Math.max(best[2], 2), 0)); return 0; })()`);
     await sleep(+(process.env.WAIT || 2500));
     const png = await ev(`(() => { const THREE = __dbg.THREE, y = __dbg.terrainAt(${x}, ${z}), p = ${pitch} * Math.PI / 180, w = ${yaw} * Math.PI / 180, cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 20000);
