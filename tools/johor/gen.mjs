@@ -153,13 +153,14 @@ townLink('BL', AH, P(1.9305, 103.1863), P(1.86119, 102.95150), BATU_PAHAT);
 townLink('JL', { from: E.at(-1) }, P(1.5230, 103.7625), P(1.48758, 103.76633), JOHOR_BAHRU);
 
 // --- the link from the city (SB): off the ring road's south side at x 3330, over the valley road (K1, z -1233) and,
-// curving away from the city, the track road (TR, x 3550) on one viaduct, down past the track's far end, then straight
-// to the E2's start - a 2+2 highway, as the Gombak link
+// curving away from the city, the track road (TR, x 3550) on one viaduct, down between the track road and the old
+// hills' highest (up to 96 m round x 4500, z -1800: tools/johor/README.md) to run along their foot outside them (z
+// -2050), round past the track's far end, then straight to the E2's start - a 2+2 highway, as the Gombak link
 {
-  const d0 = unit2(E[0], E[3]);
-  ROADS.SB = every([[3330, -994.5], [3330, -1100], [3330, -1240], ...Array.from({ length: 45 }, (_, j) => { const a = (j + 1) * Math.PI / 90; return [3530 - 200 * Math.cos(a), -1240 - 200 * Math.sin(a)]; }),
-    [3700, -1440], ...bez2([3700, -1440], [1, 0], [4450, -1700], [0.94, -0.34], 300, 12), ...bez2([4450, -1700], [0.94, -0.34], [5150, -2500], [0, -1], 450, 14),
-    [5150, -3200], [5150, -4200], ...bez2([5150, -4200], [0, -1], E[0], d0, 400, 12)], 10);
+  const d0 = unit2(E[0], E[3]), arc = (cx, cz, r, a0, a1, n = 30) => Array.from({ length: n }, (_, j) => { const a = a0 + (a1 - a0) * (j + 1) / n; return [cx + r * Math.cos(a), cz + r * Math.sin(a)]; });
+  ROADS.SB = every([[3330, -994.5], [3330, -1100], [3330, -1240], ...arc(3530, -1240, 200, Math.PI, Math.PI * 1.5, 45), // (over K1, round over TR heading +x)
+    [3700, -1440], ...arc(3700, -1590, 150, Math.PI / 2, 0), [3850, -1850], ...arc(4050, -1850, 200, Math.PI, Math.PI * 1.5), // (down the east side of TR, round onto z -2050)
+    [4900, -2050], ...arc(4900, -2300, 250, Math.PI / 2, 0), [5150, -3200], [5150, -4200], ...bez2([5150, -4200], [0, -1], E[0], d0, 400, 12)], 10);
 }
 
 // --- the places along the way, [road, where]: toll plazas, rest-and-service areas (fuel both sides, a workshop), the

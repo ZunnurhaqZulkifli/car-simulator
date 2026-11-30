@@ -32,7 +32,9 @@ They're committed, so none of this is needed to drive; it's how to rebuild them.
      Melaka's St Paul's Hill, the church's ruins, the Porta de Santiago, Menara Taming Sari; Batu Pahat's Dataran Penggaram;
      Bangunan Sultan Ibrahim in Johor Bahru).
    - **The city link** (`SB`): drawn by hand, off the ring road's south side at x 3330 over the valley road and the track
-     road on one 8 m viaduct, past the racetrack's far end, down to the E2's start.
+     road on one 8 m viaduct, down the track road's east side and along the foot of the old hills (outside their land box,
+     z -2050: the page's own terrain rises to 96 m round x 4500, z -1800, and the link would have cut through it), round
+     past the racetrack's far end, down to the E2's start.
    - **Places**: the Sungai Besi and Skudai plazas, the R&Rs (Seremban, Ayer Keroh, Pagoh, Machap - where OSM has them,
      one place for both ways), the exits' plazas on the roads in, the exits (for their signs).
    - **Heights**: the land (0.3 of the real elevation, trees and buildings opened off, blurred; faded to the plain north of
