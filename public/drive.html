@@ -41,13 +41,20 @@
   .t-temps span { color: #8b939d; letter-spacing: .14em; text-transform: uppercase; }
   .t-temps b { color: var(--c, #e9edf2); font-size: 17px; }
   .t-temps i { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--c, #e9edf2) var(--p, 0%), rgba(255, 255, 255, .1) 0); }
-  /* home's fuel tank (in the HUD in home's garage, and in its menu): litres left, a bar the way the temperatures' go */
+  /* a place's fuel tank (in the HUD at a pump, in home's garage and its menu) and the tanker's load: the fuel's litres, a bar
+     the way the temperatures' go, every fuel's under it */
   .tank { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; max-width: 260px; margin-top: 6px; color: #8b939d;
           font: 600 10px/1.2 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
   .tank[hidden] { display: none; }
-  .tank b { justify-self: end; color: var(--c, #e9edf2); font-size: 15px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .tank b { justify-self: end; color: var(--c, #e9edf2); font-size: 15px; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tank i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--c, #e9edf2) var(--p, 0%), rgba(255, 255, 255, .12) 0); }
   .menu .tank { max-width: none; margin: 8px 0 4px; }
+  #hud .tank { max-width: 330px; }
+  .tank small { grid-column: 1 / -1; font-size: 10px; font-weight: 500; letter-spacing: .02em; text-transform: none; }
+  .tank small:empty { display: none; }
+  #depot-fuels svg { color: var(--fc); background: color-mix(in srgb, var(--fc) 16%, transparent); fill: currentColor; stroke: none; }
+  #depot .svc button.on { box-shadow: 0 0 0 2px var(--fc, #8cc6ff); }
+  #depot .svc button:disabled { opacity: .45; cursor: default; }
   .menu { position: fixed; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 300px; padding: 18px 20px;
           border-radius: 12px; background: rgba(15, 16, 18, .92); color: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
   .menu h2 { margin: 0 0 6px; font-size: 18px; }
@@ -171,7 +178,8 @@
   <div><kbd>F</kbd> cruise control, <kbd>,</kbd><kbd>.</kbd> set speed -5 / +5 km/h · <kbd>↑</kbd><kbd>↓</kbd> throttle limit <b id="lim-throttle">100%</b> · <kbd>O</kbd><kbd>P</kbd> brake limit <b id="lim-brake">100%</b></div>
   <div><kbd>Tab</kbd> car menu: every control, live data, setup, tuning, dyno · <kbd>`</kbd> or click the map: teleport · <kbd>'</kbd> overview map · <kbd>/</kbd> Nordschleife lap timer <b id="lap-on">on</b> · <kbd>;</kbd> drift mode <b id="drift-on">off</b> · <kbd>\</kbd> time &amp; weather <b id="wx-now"></b> · <kbd>]</kbd> settings · <a href="/" style="color:inherit">main menu</a></div>
   <div id="pump" hidden></div>
-  <div id="hud-tank" class="tank" hidden><span>Home tank</span><b></b><i></i></div>
+  <div id="hud-tank" class="tank" hidden><span>House tank</span><b></b><i></i><small></small></div>
+  <div id="hud-load" class="tank" hidden><span>Tanker</span><b></b><i></i></div>
   <div id="rollers" hidden>On the dyno rollers - Dyno mode is on (<kbd>Tab</kbd> car menu, Dyno) - switch it off to drive</div>
   <div id="padlink" hidden></div>
 <div id="garage" class="menu bay" hidden>
@@ -206,7 +214,7 @@
 <div id="home" class="menu bay" hidden>
   <h2>Home garage</h2>
   <p>Switch the engine off (I) to refuel here, from the house's own tank. Cars change in the basement: park in a bay and switch off.</p>
-  <div id="home-tank" class="tank"><span>House tank</span><b></b><i></i></div>
+  <div id="home-tank" class="tank"><span>House tank</span><b></b><i></i><small></small></div>
   <div class="svc">
     <button data-tab="service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Servicing<small>Oil, brakes, tyres, repairs</small></button>
     <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tuning<small>Maps and engine parts</small></button>
@@ -214,6 +222,14 @@
     <button data-tab="dyno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16c3-6 6-9 9-9s3 2 4 3"/></svg>Dyno<small>Power, torque, live data</small></button>
   </div>
   <div id="home-swap" hidden><h3>Change car</h3><div id="home-cars" class="cars"></div></div>
+  <button class="menu-leave" data-leave>Leave</button>
+</div>
+<div id="depot" class="menu bay" hidden>
+  <h2>Fuel depot</h2>
+  <p>Pick the fuel to load, then switch the engine off (I). The tanker carries one fuel at a time: unload all of it before you change, at a tanker bay or back here.</p>
+  <div id="depot-load" class="tank"><span>Tanker</span><b></b><i></i></div>
+  <div id="depot-fuels" class="svc"></div>
+  <div class="svc"><button id="depot-dump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Unload all<small></small></button></div>
   <button class="menu-leave" data-leave>Leave</button>
 </div>
 <div id="teleport" class="menu" hidden>
@@ -1387,12 +1403,13 @@ const KQ_PARKS = (KQ.places ?? []).filter(([kind]) => kind === 'park' || kind ==
 // and home - in off the eastbound lane, down, along under the loading gantry and back up onto it, both turns to the left
 // so a tanker crosses no one. 14 m wide on 22 m bends: a 16.5 m articulated tanker's swept path (12.5 m outer turning
 // radius, 5.3 m inner) fits with room either side (the self-check below). TDA is the bunded tank farm beside it
-const TD = (() => {
-  const R = 22, zb = -1310, [sx, , sz] = k1At(2270, 2.25), [ex, , ez] = k1At(2462, 2.25), xe = sx + R, xx = ex - R;
+const k1Loop = (x0, x1, zb) => { // (off the eastbound lane at x0, back on at x1, its far side along zb)
+  const R = 22, [sx, , sz] = k1At(x0, 2.25), [ex, , ez] = k1At(x1, 2.25), xe = sx + R, xx = ex - R;
   const arc = (cx, cz, a0, a1) => Array.from({ length: 7 }, (_, k) => [cx + R * Math.sin(a0 + (a1 - a0) * k / 6), 0, cz + R * Math.cos(a0 + (a1 - a0) * k / 6)]);
   return makeRoad([...arc(sx, sz - R, 0, Math.PI / 2), [xe, 0, (sz - R + zb + R) / 2], ...arc(xe + R, zb + R, -Math.PI / 2, -Math.PI),
     ...[0.25, 0.5, 0.75].map(f => [xe + R + (xx - xe - 2 * R) * f, 0, zb]), ...arc(xx - R, zb + R, Math.PI, Math.PI / 2), [xx, 0, (zb + R + ez - R) / 2], ...arc(ex, ez - R, -Math.PI / 2, 0)], false, 7, 0.05);
-})();
+};
+const TD = k1Loop(2270, 2462, -1310);
 const TDA = makeRoad([[2316, 0, -1346], [2416, 0, -1346]], false, 27, 0.05);
 // the hook for the fuel tanker to come (no truck or transfer yet): road, its loop (in off the valley road's eastbound
 // lane at sample 0, out onto it at road.N); bays, where a tanker stands to load under the gantry (heading along the
@@ -1402,14 +1419,39 @@ const TANKER_DEPOT = (() => {
   return { road: TD, bays: [3.5, -3.5].map(o => ({ x: TD.P[s].x + TD.L[s].x * o, y: TD.P[s].y, z: TD.P[s].z + TD.L[s].z * o, heading: Math.atan2(t.x, t.z), s, o })),
     tanks: [2335, 2366, 2397].map(x => ({ x, z: -1348, r: 7, h: 11 })) };
 })();
-const ROADS = [A, M, K1, K2, K3, RW, D, Y, V, S, ...STREETS, T, TR, PL, PG, ...UTURNS, CR, SL, VL, ON, NR, NPL, NPG, NA, NU, TD, TDA, BP1, BP2, DP, DS, MP, W, ...KARAK_ROADS, KU, D3, Y3, D4, Y4, ...['gombakToll', 'gentingToll', 'karakToll', 'kuantanToll'].map(n => {
-  const { r, i } = KP[n], w = r === GH ? 22 : 36; // (over its widest: the booths)
-  return Object.assign(makeRoad(Array.from({ length: 31 }, (_, k) => i - 60 + 4 * k).map(j => [r.P[j].x, r.P[j].y, r.P[j].z]), false, w, 0.05), { plaza: true });
-}), D2, Y2, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron), ...KQ_PARKS.map(p => p.apron), ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW];
-
 // the autobahn's fuel stations, [sample, side]: northbound 650 m past the start on its keep-left side, and southbound
 // 650 m further north
 const A_STATIONS = [[nearestSample(A, 2000, -2650), 1], [nearestSample(A, 2000, -2000), -1]];
+// the rest-and-service areas: fuel either side, a workshop 120 m on each side (as the west road's)
+const RNR = ['sempahRR', 'bentongRR', 'temerlohRR', 'gambangRR', 'kuantanRR'].filter(n => KP[n]).map(n => ({ n, ...KP[n] }));
+// a fuel station's place in the fuel tanks (/tanks/station:<x>,<z>): where its canopy stands, o m out from road r's sample i on side s
+const stationKey = (r, i, s, o) => `station:${Math.round(r.P[i].x + r.L[i].x * s * o)},${Math.round(r.P[i].z + r.L[i].z * s * o)}`;
+// where the fuel tanker unloads. At home: a loop off the valley road east of the drive, as the depot's (in off the
+// eastbound lane, both turns to the left, 14 m wide on 22 m bends), down the house's east side, where the rig stands in
+// its bay (HOME_BAY, its middle there) to unload into the house's tank. At every fuel station: a lay-by on its side of the
+// road - in from the outer lane, along a bay at ob out from the road's middle, back out, the way its traffic goes - and the
+// station's tanks, one for each fuel, behind the bay (drawn below). On a forecourt the bay's before the canopy, between
+// it and the floodlights by the way in (past it the station's sign stands in the way); by a roadside apron, past it just
+// off the asphalt (in Kuantan before it: past two of them a lamp or a building stands in the way)
+const HT = k1Loop(2716, 2824, -1320);
+const bayAt = (r, i) => { const t = r.curve.getTangentAt(i / r.N); return { x: r.P[i].x, y: r.P[i].y, z: r.P[i].z, heading: Math.atan2(t.x, t.z), i }; };
+const HOME_BAY = bayAt(HT, nearestSample(HT, 2738, HOME.z));
+const FUEL_SITES = [...A_STATIONS.map(([i, s]) => [A, i, s, 31]), ...SIDE.filter(p => p.fuel).map(p => [p.r, p.i, p.s, 24]),
+  ...[1, -1].map(s => [W, W.iS, s, 31]), ...RNR.flatMap(p => [1, -1].map(s => [p.r, p.i, s, p.r === KK ? 31 : 27]))].map(([r, i, s, o]) => {
+  const e = r.asph ? r.asph(i) : r === A || (r === W && W.auto(i)) ? 16.75 : r === W ? 7.6 : r.half, court = o > 24; // (its asphalt's edge; a forecourt, or an apron)
+  const oIn = Math.max(2.25, e - 3.5), ob = court ? Math.max(e + 5, o - 8.5) : e + 3.5, before = court || KUANTAN_STREETS.includes(r);
+  const [a0, a1, a2, a3, ab] = court ? [-66, -42, -6, 18, -20] : before ? [-78, -42, -12, 18, -32] : [-18, 12, 42, 78, 32]; // (m along: in, the bay's straight, out; ab: the rig's middle in the bay)
+  const at = (a, off) => { // a m along the way its traffic goes, off m out
+    const j = THREE.MathUtils.clamp(i + s * Math.round(a / 3), 0, r.N), o2 = off ?? oIn + (ob - oIn) * (a < a1 ? THREE.MathUtils.smoothstep(a, a0, a1) : 1 - THREE.MathUtils.smoothstep(a, a2, a3));
+    return [r.P[j].x + r.L[j].x * s * o2, r.P[j].y + (r.bank ? r.bank[j] * s * o2 : 0), r.P[j].z + r.L[j].z * s * o2];
+  };
+  const lane = Object.assign(makeRoad(Array.from({ length: (a3 - a0) / 6 + 1 }, (_, k) => at(a0 + 6 * k)), false, 3.5, 0.05), { asph: () => 3.5 }); // (asph: the run's rails open beside it)
+  return { r, i, s, o, ob, oIn, at, lane, ends: [a0, a3], tanks: court ? -32 : ab, key: stationKey(r, i, s, o), bay: bayAt(lane, nearestSample(lane, at(ab)[0], at(ab)[2])) }; // (the bay: where the rig's middle stands; tanks: m along to the tanks' middle)
+});
+const ROADS = [A, M, K1, K2, K3, RW, D, Y, V, S, ...STREETS, T, TR, PL, PG, ...UTURNS, CR, SL, VL, ON, NR, NPL, NPG, NA, NU, TD, TDA, HT, ...FUEL_SITES.map(f => f.lane), BP1, BP2, DP, DS, MP, W, ...KARAK_ROADS, KU, D3, Y3, D4, Y4, ...['gombakToll', 'gentingToll', 'karakToll', 'kuantanToll'].map(n => {
+  const { r, i } = KP[n], w = r === GH ? 22 : 36; // (over its widest: the booths)
+  return Object.assign(makeRoad(Array.from({ length: 31 }, (_, k) => i - 60 + 4 * k).map(j => [r.P[j].x, r.P[j].y, r.P[j].z]), false, w, 0.05), { plaza: true });
+}), D2, Y2, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron), ...KQ_PARKS.map(p => p.apron), ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW];
 
 // Collisions: what stands in the car's way - walls, guardrails, buildings, posts, trees - kept as capsules (a segment
 // a-b and r round it; a = b for a post or a tree) standing from y0 to y1, in 40 m cells, each in every cell that a car
@@ -1555,15 +1597,16 @@ function twoLane(r, open = () => false, rails = () => true) {
   }
 }
 const sideSpots = r => [...SIDE, ...Object.values(SIGHTS)].filter(p => p.r === r).map(p => spot(p.apron, 1, p.half + 4)); // its roadside aprons
+const bayJoins = r => FUEL_SITES.filter(f => f.r === r).flatMap(f => f.lane.P.filter((_, k) => k % 4 === 0).map(p => ({ x: p.x, z: p.z, m: 14 }))); // its stations' lay-bys, all along
 twoLane(M, opens(M, [spot(K1, K1.N - 6, 24), spot(K2, 6, 24), spot(V, 5, 75), spot(CR, 6, 24), spot(CR, CR.N - 6, 24), spot(SL, SL.N - 6, 24), spot(NA, 6, 24)]));
 // the links have no rails where they run over the autobahn or into the loop
-twoLane(K1, opens(K1, [spot(BP1, 0, 14), spot(D, 3, 12), spot(S, 0, 14), spot(AV, 3, 12), spot(TR, 3, 12), spot(ON, 8, 60), spot(XK, 14, 60), ...sideSpots(K1), spot(TD, 4, 26), spot(TD, TD.N - 4, 26)]), i => K1.P[i].x > 2170 && awayFrom(K1, K1.P[K1.N], 25)(i));
+twoLane(K1, opens(K1, [spot(BP1, 0, 14), spot(D, 3, 12), spot(S, 0, 14), spot(AV, 3, 12), spot(TR, 3, 12), spot(ON, 8, 60), spot(XK, 14, 60), ...sideSpots(K1), spot(TD, 4, 26), spot(TD, TD.N - 4, 26), spot(HT, 4, 26), spot(HT, HT.N - 4, 26), ...bayJoins(K1)]), i => K1.P[i].x > 2170 && awayFrom(K1, K1.P[K1.N], 25)(i));
 twoLane(K2, opens(K2, [spot(AV, AV.N - 3, 12),spot(BP1, BP1.N, 14), spot(BP2, 0, 14)]), i => K2.P[i].x > 2170 && awayFrom(K2, K2.P[0], 25)(i));
 twoLane(K3, opens(K3, [spot(KS, 12, 50)]), i => K3.P[i].x < 1830 && awayFrom(K3, K3.P[K3.N], 25)(i));
 twoLane(TR, undefined, i => awayFrom(TR, TR.P[0], 15)(i) && awayFrom(TR, TR.P[TR.N], 50)(i));
 for (const d of [D, D2, D3, D4]) strip(d, -3, 0.011, 3, 0.011, 0x77746e); // concrete drives
 strip(S, -9, 0.011, 9, 0.011, 0x77746e); // the mechanic's apron
-twoLane(NA, opens(NA, [...sideSpots(NA), spot(BP2, BP2.N, 14), ...[[26, 5], [26, -7]].map(([a, o]) => spot(NU, nearestSample(NU, naAt(a, o)[0], naAt(a, o)[2]), 20))]),
+twoLane(NA, opens(NA, [...sideSpots(NA), ...bayJoins(NA), spot(BP2, BP2.N, 14), ...[[26, 5], [26, -7]].map(([a, o]) => spot(NU, nearestSample(NU, naAt(a, o)[0], naAt(a, o)[2]), 20))]),
   i => awayFrom(NA, NA.P[0], 25)(i) && awayFrom(NA, NA.P[NA.N], 70)(i)); // (the U-turn's bulbs open its edges, and no rails by them)
 for (const r of [BP1, BP2]) twoLane(r, undefined, i => awayFrom(r, r.P[0], 20)(i) && awayFrom(r, r.P[r.N], 20)(i)); // (no rails across the junctions' mouths)
 for (const p of SIDE) strip(p.apron, -p.half, 0.012, p.half, 0.012, p.fuel ? 0x4a4a4c : 0x77746e, i => i >= (p.r === W ? 3 : 2)); // (past the west road's shoulder) // the roadside aprons, from the road's edge
@@ -2497,7 +2540,7 @@ scene.add(trees);
 // self-checks: the car rests exactly on the mountain and link roads, the drive and the lay-by, the village's roads, the
 // Nordschleife and its roads, the aprons, the runway, the flyovers and the bridge and the autobahn and on-ramp under
 // them, the car park's and the basement's decks and ramps, and no climb is steeper than 12%
-for (const r of [M, K1, K2, K3, BP1, BP2, D, V, S, ...STREETS.filter(r => r !== BR), T, TR, CR, SL, VL, NR, NPL, NA, NU, TD, TDA, RW, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron)]) for (let i = 0; i < r.N; i += 37) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z) - r.P[i].y) < 0.05, 'the car should rest on the road', i);
+for (const r of [M, K1, K2, K3, BP1, BP2, D, V, S, ...STREETS.filter(r => r !== BR), T, TR, CR, SL, VL, NR, NPL, NA, NU, TD, TDA, HT, ...FUEL_SITES.map(f => f.lane), RW, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron)]) for (let i = 0; i < r.N; i += 37) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z) - r.P[i].y) < 0.05, 'the car should rest on the road', i);
 for (const r of [...UTURNS, A, BR, ON, ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW]) for (let i = 0; i < r.N; i++) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z, r.P[i].y) - r.P[i].y) < 0.05, 'the car should rest on the road, not the one over or under it', i);
 let steepest = 0;
 for (const r of [M, K2, AV, BR, CR, SL, NA, BP1, BP2]) for (let i = 0; i < r.N; i++) steepest = Math.max(steepest, Math.abs(r.P[i + 1].y - r.P[i].y) / Math.hypot(r.P[i + 1].x - r.P[i].x, r.P[i + 1].z - r.P[i].z));
@@ -2526,7 +2569,7 @@ function fuelStation(r, i, s, o) {
     [[0, 0, 22, 32], [2, -14, 16, 12], [2, 14, 16, 12], ...(o > 30 ? [[-6, -42, 18, 26], [-6, 42, 18, 26]] : [])]);
   glowAt(station, [[-4, 4.7, -7, 120, 18], [4, 4.7, -7, 120, 18], [-4, 4.7, 7, 120, 18], [4, 4.7, 7, 120, 18]]); // under the canopy
   mergeSite(station);
-  STATIONS.push(station.position);
+  STATIONS.push({ x: station.position.x, y: station.position.y, z: station.position.z, key: stationKey(r, i, s, o) });
 }
 for (const [i, s] of A_STATIONS) fuelStation(A, i, s, 31);
 for (const p of SIDE) if (p.fuel) fuelStation(p.r, p.i, p.s, 24);
@@ -2613,6 +2656,52 @@ for (const p of SIDE) if (p.fuel) fuelStation(p.r, p.i, p.s, 24);
   board.add(face);
   mergeSite(board);
 }
+
+// the fuel tanker's bays. Tanks, one for each fuel (FUELS' colours, a band near the top), standing in a row on a
+// concrete plinth (down to the land, wherever it falls away) along a bay, with a fill point by it: five from x0 to x1
+// (local +x along the bay, +z towards it), radius rad, h tall
+const FUEL_BANDS = [0xffcc33, 0x34c759, 0xff5fa2, 0x5ac8fa, 0x3a3d42]; // (RON 95, 98, 102, E85, diesel: as FUELS)
+function tankRow(g, x0, x1, z, rad, h) {
+  const steel = 0xe4e4df;
+  siteBox(g, x1 - x0 + 2 * rad + 1.5, 2.3, 2 * rad + 1.5, 0xb8b5ad, (x0 + x1) / 2, -1, z);
+  FUEL_BANDS.forEach((band, k) => {
+    const x = x0 + (x1 - x0) * k / 4, tank = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, h, 24), new THREE.MeshLambertMaterial({ color: steel }));
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.03, rad + 0.03, Math.min(0.8, h / 5), 24), new THREE.MeshLambertMaterial({ color: band }));
+    tank.position.set(x, 0.15 + h / 2, z); ring.position.set(x, 0.15 + h * 0.8, z);
+    g.add(tank, ring);
+    const p = g.localToWorld(new THREE.Vector3(x, 0, z));
+    solid(p.x, p.z, p.x, p.z, rad, p.y - 1, p.y + h);
+  });
+  siteBox(g, 1.6, 1.3, 0.7, 0x8a8f96, (x0 + x1) / 2, 0.8, z + rad + 1.1); // the fill point, facing the bay
+  FUEL_BANDS.forEach((band, k) => siteBox(g, 0.18, 0.18, 0.1, band, (x0 + x1) / 2 - 0.5 + 0.25 * k, 1.15, z + rad + 1.46)); // its five couplings
+}
+{
+  const b = HOME_BAY, under = i => Math.abs(i - b.i) <= 3;
+  batch = new Map();
+  strip(HT, -7, 0.012, 7, 0.012, 0x3a3a3c);
+  for (const s of [1, -1]) paint(HT, s * 6.6, 0.15, i => i > 9 && i < HT.N - 9);
+  strip(HT, -2.2, 0.014, 2.2, 0.014, 0x9a968e, under);
+  for (const o of [2, -2]) strip(HT, o - 0.06, 0.022, o + 0.06, 0.022, 0xf2c200, under);
+  const g = site(b.x - 11, 0, b.z, Math.PI / 2); // (beside the bay, between it and the house: local +x along it (south), +z east, towards it)
+  g.updateMatrixWorld();
+  for (const [w, d, x, z] of [[17, 0.3, 0, 2.4], [17, 0.3, 0, -2.4], [0.3, 5.1, 8.5, 0], [0.3, 5.1, -8.5, 0]]) siteBox(g, w, 0.6, d, 0xc4c1b9, x, 0.3, z); // a little bund round the house's tanks
+  tankRow(g, -6, 6, -0.4, 0.65, 1.3); // (1,500 L each)
+  floodlit(g, [[-8, -3, -2, 3]], [[0, 0, 18, 10]]);
+  mergeSite(g);
+}
+for (const f of FUEL_SITES) {
+  const { lane, bay, ob } = f, under = i => Math.abs(i - bay.i) <= 4, drawn = (o1, y1, o2, y2, c, on) => strip(lane, o1, y1, o2, y2, c, on);
+  drawn(-3.5, 0.016, 3.5, 0.016, 0x3a3a3c);
+  drawn(3.5, -6, 3.5, 0.016, 0x5f574d); // (a skirt down its outer edge to the land)
+  paint(lane, 3.2, 0.15, i => i > 2 && i < lane.N - 2);
+  drawn(-2.2, 0.018, 2.2, 0.018, 0x9a968e, under);
+  for (const o of [2, -2]) drawn(o - 0.06, 0.026, o + 0.06, 0.026, 0xf2c200, under);
+  const [x, y, z] = f.at(f.tanks, ob + 6.5), [ax, , az] = f.at(f.tanks + 4, ob + 6.5), g = site(x, y, z, Math.atan2(ax - x, az - z) - Math.PI / 2); // (local +x along, the way its traffic goes; +z away from the road)
+  g.updateMatrixWorld();
+  tankRow(g, -8, 8, 0, 1.4, 7.2); // (each ~44,000 L)
+  mergeSite(g);
+}
+endBatch();
 
 // home: the garage, open to the drive (north), with the house beside it. Local +Z is north, +X east
 for (const H of HOMES) {
@@ -2791,7 +2880,7 @@ for (const p of SIDE) if (!p.fuel) workshop(p.r.P[p.i].x + p.r.L[p.i].x * 58 * p
 // rails open along the service area (fuel, then a workshop 120 m on, each side); and between, the asphalt widening and
 // narrowing (lines and rails stop for the 180 m). Before W.iC only the westbound half, the slip out of the autobahn
 {
-  const { iA, iB, iS, auto } = W, open = opens(W, [...sideSpots(W), spot(XW, 14, 60), spot(WS, 14, 60), spot(NW, NW.N - 12, 90)]), hw = i => W.hw(i) && W.P[i].x < -424; // (drawn from the oval's edge on)
+  const { iA, iB, iS, auto } = W, open = opens(W, [...sideSpots(W), ...bayJoins(W), spot(XW, 14, 60), spot(WS, 14, 60), spot(NW, NW.N - 12, 90)]), hw = i => W.hw(i) && W.P[i].x < -424; // (drawn from the oval's edge on)
   const half = (i, s) => i >= W.iC ? hw(i) : s > 0; // where each side's drawn: before W.iC the slip's, out of the hard shoulder
   const ends = (i, s) => i < W.N - 12 && W.P[i].x + W.L[i].x * s * 10 < -418; // rails clear of the oval and the city's ring
   const taper = (i0, i1, a, b) => { // the asphalt's half-width from a to b over samples i0 to i1
@@ -2854,8 +2943,6 @@ const PLAZAS = ['gombakToll', 'gentingToll', 'karakToll', 'kuantanToll'].map(n =
   return { n, r, i, w, wide: j => r.half + (w - r.half) * ease((60 - Math.abs(j - i)) / 40), near: j => Math.abs(j - i) < 62 };
 });
 const plazaAt = (r, i) => PLAZAS.some(p => p.r === r && p.near(i));
-// the rest-and-service areas: fuel either side, a workshop 120 m on each side (as the west road's)
-const RNR = ['sempahRR', 'bentongRR', 'temerlohRR', 'gambangRR', 'kuantanRR'].filter(n => KP[n]).map(n => ({ n, ...KP[n] }));
 const atRnr = (r, i) => RNR.some(p => p.r === r && Math.abs(i - p.i - 18) <= 44);
 // where something joins - a roadside apron, or another of the run's roads running onto this one's edge at its level (a
 // slip's taper, a leg into a roundabout; not one over or under it, nor one beside it): no edge line or rail on that side
@@ -3680,7 +3767,7 @@ function move(car, steer, dt) {
 // flyovers too), the links, the flyovers (at their height) or the village's roads touches nothing
 for (const [r, lanes, name] of [[A, [-11.9, -8.1, -4.4, 4.4, 8.1, 11.9], 'autobahn'], [K1, [-2.25, 2.25], 'valley road'], [K2, [-2.25, 2.25], 'direct road'],
   ...UTURNS.map(u => [u, [0], 'U-turn']), [CR, [-1.6, 1.6], 'country road'], [SL, [-1.6, 1.6], 'south lane'], [VL, [0], 'village loop'],
-  [ON, [0], 'on-ramp'], [K3, [-2.25, 2.25], 'west link'], [BR, [-2.25, 2.25], 'bridge'], [NR, [-2.4, 2.4], 'Nordschleife'], [NPL, [0], 'Ring pit lane'], [NA, [-2.25, 2.25], 'Ring road'], [NU, [0], 'Ring road U-turn'], [TD, [-3.5, 3.5], 'fuel depot'], [XK, [0], 'valley crossover'], [XW, [0], 'west crossover'], [KS, [0], 'west link slip'], [WS, [0], 'west slip'], [NW, [0], 'west flyover'], ...KUANTAN_STREETS.map(r => [r, [-2.25, 2.25], 'Kuantan'])]) for (const o of lanes) {
+  [ON, [0], 'on-ramp'], [K3, [-2.25, 2.25], 'west link'], [BR, [-2.25, 2.25], 'bridge'], [NR, [-2.4, 2.4], 'Nordschleife'], [NPL, [0], 'Ring pit lane'], [NA, [-2.25, 2.25], 'Ring road'], [NU, [0], 'Ring road U-turn'], [TD, [-3.5, 3.5], 'fuel depot'], [HT, [0], 'house fuel road'], ...FUEL_SITES.map(f => [f.lane, [0], 'tanker bay ' + f.key]), [XK, [0], 'valley crossover'], [XW, [0], 'west crossover'], [KS, [0], 'west link slip'], [WS, [0], 'west slip'], [NW, [0], 'west flyover'], ...KUANTAN_STREETS.map(r => [r, [-2.25, 2.25], 'Kuantan'])]) for (const o of lanes) {
   for (let i = 0; i < r.N; i++) {
     if (o < 0 && CLOSED.some(([q, b]) => q === r && i < b + 2)) continue; // (a closed lane, its barrier)
     const t = r.curve.getTangentAt(i / r.N), x = r.P[i].x + r.L[i].x * o, z = r.P[i].z + r.L[i].z * o, c = { x, z, y: r.P[i].y, heading: Math.atan2(t.x, t.z) };
@@ -3700,14 +3787,14 @@ for (const C of Object.values(CARS).filter(C => !C.trailer)) { // (a rig's swept
   }
   console.assert(!off.length, 'the U-turn should take a full-lock turn', C.page, off.slice(0, 3));
 }
-{
+for (const [r, name] of [[TD, 'depot'], [HT, 'house']]) { // (and the house's loop, as the depot's)
   let tight = Infinity;
-  for (let i = 1; i < TD.N; i++) {
-    const a = TD.P[i - 1], b = TD.P[i], c = TD.P[i + 1];
+  for (let i = 1; i < r.N; i++) {
+    const a = r.P[i - 1], b = r.P[i], c = r.P[i + 1];
     let turn = Math.abs(Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z));
     tight = Math.min(tight, 3 / Math.max(1e-6, Math.min(turn, 2 * Math.PI - turn)));
   }
-  console.assert(tight > 12.5 + 1 && 12.5 - 5.3 + 2 < 2 * TD.half, 'a tanker should fit the depot loop', tight);
+  console.assert(tight > 12.5 + 1 && 12.5 - 5.3 + 2 < 2 * r.half, 'a tanker should fit the loop', name, tight);
 }
 // and a rig's (a tractor and its semi-trailer), its trailer dragged after the kingpin as rigStep drags it, the tractor's
 // middle along a line: every outline point of both on the paving, no wall in the way (the trailer's over 0.55 m: its
@@ -3748,6 +3835,15 @@ for (const C of Object.values(CARS).filter(C => C.trailer)) {
   const o = i => 3.5 * Math.min(1, i / 10, (TD.N - i) / 10), k1 = (x0, x1) => Array.from({ length: (x1 - x0) / 2 + 1 }, (_, k) => k1At(x0 + 2 * k, 2.25));
   const d = rigSwept(C, [...k1(2200, 2266), ...TD.P.map((p, i) => [p.x + TD.L[i].x * o(i), p.y, p.z + TD.L[i].z * o(i)]), ...k1(2466, 2530)]);
   console.assert(!d.off && !d.wall && d.fold <= C.trailer.jackknife, 'a rig should drive the depot loop', C.page, JSON.stringify(d));
+  // the house's loop on its line, on from the valley road's eastbound lane and back onto it; and every station's lay-by,
+  // from 100 m back along the road's outer lane, through the bay and 40 m on
+  const h = rigSwept(C, [...k1(2650, 2712), ...HT.P.map(p => [p.x, p.y, p.z]), ...k1(2828, 2900)]);
+  console.assert(!h.off && !h.wall && h.fold <= C.trailer.jackknife, 'a rig should drive the house loop', C.page, JSON.stringify(h));
+  for (const f of FUEL_SITES) { // (the way up starts 21 m into its road, if that's nearer: the trailer's laid out straight behind)
+    const [a0, a3] = f.ends, from = Math.max(a0 - 99, -3 * (f.s > 0 ? f.i : f.r.N - f.i) + 21), road = (b0, b1) => Array.from({ length: Math.floor((b1 - b0) / 3) + 1 }, (_, k) => f.at(b0 + 3 * k, f.oIn));
+    const b = rigSwept(C, [...road(from, a0 - 3), ...f.lane.P.map(p => [p.x, p.y, p.z]), ...road(a3 + 3, a3 + 42)]);
+    console.assert(!b.off && !b.wall && b.fold <= C.trailer.jackknife, 'a rig should drive a station\'s tanker bay', f.key, C.page, JSON.stringify(b));
+  }
 }
 // and the basement: a level of six bays for every six cars and a spare level at the bottom, each car's bay on its level's deck;
 // a car in a free bay (its own, or a spare one) stands clear of the walls and the cars beside it, and one drives clear
@@ -4822,47 +4918,132 @@ const inSite = (o, w, d) => { // the car within ±w along site o's local x and �
 };
 const inPit = () => PITS.find(p => inSite(p, 5, 7)); // in the team's garage at a track
 const atPump = () => (STATIONS.some(p => Math.hypot(state.x - p.x, state.z - p.z) < 15) || !!inPit() || atHome() === 0 || !!inUgBay()) && Math.abs(state.speed) < 0.5;
-// in home's garage (and its basement's bays) the fuel comes from the house's own tank: 1500 L, drawn down by what goes
-// into the car (its own readout, in whole litres) - the stations and the pits are free. The tank is one row in the
-// database (/home-tank), so every car, in any tab, draws on the same fuel: what's drawn goes up as a change in litres,
-// one request at a time (what's drawn meanwhile rides on the next), and the server - clamping to 0-1500 - answers with what's left. The fuel tanker
-// (to come) fills it with a + change. A test drive draws on its own copy and saves nothing
-const HOME_TANK = 1500;
-let homeTank = HOME_TANK, tankOwed = 0, tankBusy = false, tankRetry = 0; // what's left (as far as this page knows), drawn and not yet sent
+// the fuel: a car takes the fuel its engine runs (a diesel diesel; a petrol car the grade its fuel slot has in -
+// car-tune.js) from the place it's stopped at: the house's tank (home's garage and its basement's bays), a fuel
+// station's, a pit lane's. Each has a tank of each fuel; the fuel tanker carries one fuel at a time, loaded at the fuel
+// depot (every fuel, without end) and unloaded into the house's or a station's tank of it. All are rows in the database
+// (/tanks/<place>: home, station:<x>,<z>, pit:<at>, tanker - FuelTankController has the capacities), shared by every
+// car in every tab: what goes in or out goes up as a change in litres, a request a place at a time and a second at
+// most (what's drawn meanwhile rides on the next), and the server - clamping to empty and full - answers with what's there. A test drive
+// reads the levels and draws on its own copy, saving nothing
+const FUELS = [['95', 'RON 95', '#ffcc33'], ['98', 'RON 98', '#34c759'], ['102', 'RON 102', '#ff5fa2'], ['e85', 'E85', '#5ac8fa'], ['diesel', 'Diesel', '#c8ccd2']]; // (the tanks' bands: FUEL_BANDS)
+const fuelName = f => FUELS.find(([id]) => id === f)?.[1] ?? f;
+const carFuel = () => { const t = frame.contentWindow?.CarTune; return t?.fuel === 'diesel' ? 'diesel' : t?.on ? t.part('fuel') : '95'; }; // (what's in its tank)
+const tanks = {}; // place -> { place, cap, fuels: litres of each, owed: drawn here and not yet sent (- put in), fill: unloaded from the tanker, not yet sent, busy, retry }
+const tankAt = place => tanks[place] ??= { place, cap: undefined, fuels: {}, owed: {}, fill: {}, busy: false, retry: 0 };
+const level = (place, f) => tanks[place]?.fuels[f]; // (undefined: not read yet)
 const xsrf = () => decodeURIComponent(document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? ''); // (Laravel's, from the GET)
-const tankSync = body => fetch('/home-tank', body && { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify(body) })
-  .then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { if (Number.isFinite(+j.litres)) homeTank = Math.max(0, +j.litres - tankOwed); });
-const tankSend = () => {
-  if (TEST_DRIVE || tankBusy || !tankOwed || performance.now() < tankRetry) return;
-  const c = tankOwed;
-  tankOwed = 0; tankBusy = true;
-  tankSync({ change: -c }).catch(() => { tankOwed += c; tankRetry = performance.now() + 5000; }).finally(() => { tankBusy = false; tankSend(); });
+const unsent = (t, f) => (t.owed[f] || 0) - (t.fill[f] || 0) + (t.place === 'tanker' ? Object.values(tanks).reduce((n, p) => n + (p.fill[f] || 0), 0) : 0); // (the tanker: what it's unloaded too)
+const tankSet = j => { const t = tankAt(j.place); t.cap = +j.capacity; for (const [f] of FUELS) if (Number.isFinite(+j.fuels?.[f])) t.fuels[f] = Math.max(0, +j.fuels[f] - unsent(t, f)); };
+const tankSync = (t, body) => fetch('/tanks/' + t.place, body && { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() }, body: JSON.stringify(body) })
+  .then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { tankSet(j); if (j.from) tankSet(j.from); });
+const tankSend = t => {
+  if (TEST_DRIVE || t.busy || performance.now() < t.retry) return;
+  const f = FUELS.map(([id]) => id).find(id => t.owed[id] || t.fill[id]);
+  if (!f) return;
+  const drawn = t.owed[f], body = drawn ? { fuel: f, change: -drawn } : { fuel: f, change: t.fill[f], from: 'tanker' };
+  if (drawn) t.owed[f] = 0; else t.fill[f] = 0;
+  t.busy = true;
+  tankSync(t, body).then(() => { t.retry = performance.now() + 1000; }, e => { // (the next a second on: the frames' tankSend sends it)
+    t.retry = performance.now() + 5000;
+    if (e === 422) return tankSync(t).catch(() => {}); // (turned away - another fuel still in the tanker: dropped, and the level read again)
+    if (drawn) t.owed[f] += drawn; else t.fill[f] += body.change;
+  }).finally(() => { t.busy = false; });
 };
-const homeFuel = (used = 0) => { // what's left, L, once `used` is taken out
-  if (used) { homeTank = Math.max(0, homeTank - used); tankOwed += used; }
-  tankSend(); // (and anything owed from a failed try)
-  return homeTank;
+const tankUse = (place, f, l) => { const t = tankAt(place); t.fuels[f] = Math.max(0, (t.fuels[f] ?? 0) - l); t.owed[f] = (t.owed[f] || 0) + l; tankSend(t); }; // l out of place's tank of f (-l in: the tanker loading)
+const tankMove = (place, f, l) => { const t = tankAt(place), k = tankAt('tanker'); t.fuels[f] += l; k.fuels[f] -= l; t.fill[f] = (t.fill[f] || 0) + l; tankSend(t); }; // l of the tanker's load into place's
+// where a car stopped at a pump (atPump) fills: home's tank in its garage and bays, the pit lane's, the station's
+const fuelPlace = () => atHome() === 0 || inUgBay() ? 'home' : inPit() ? 'pit:' + inPit().at : STATIONS.find(p => Math.hypot(state.x - p.x, state.z - p.z) < 15)?.key;
+const placeName = p => p === 'home' ? 'House tank' : p === 'tanker' ? 'Tanker' : p.startsWith('pit:') ? 'Pit tank' : 'Station tank';
+const tankEls = ['hud-tank', 'home-tank'].map(id => document.getElementById(id)), loadEls = ['hud-load', 'depot-load'].map(id => document.getElementById(id));
+const gauge = (el, t, f) => { // el: litres of fuel f in t's tank of it (of its capacity), a bar, and every fuel's under it
+  const l = t.fuels[f], small = el.querySelector('small');
+  el.querySelector('span').textContent = `${placeName(t.place)} · ${f ? fuelName(f) : 'empty'}`;
+  el.querySelector('b').textContent = l === undefined || !t.cap ? (f || !t.cap ? '…' : `0 / ${t.cap.toLocaleString('en')} L`) : `${Math.round(l).toLocaleString('en')} / ${t.cap.toLocaleString('en')} L`;
+  el.style.setProperty('--p', (l ?? 0) / (t.cap || 1) * 100 + '%');
+  el.style.setProperty('--c', t.place === 'tanker' ? FUELS.find(([id]) => id === f)?.[2] ?? '#e9edf2' : l < t.cap * 0.1 ? '#ff5a3c' : l < t.cap * 0.27 ? '#ffb020' : '#7dff9a');
+  if (small) small.textContent = FUELS.map(([id, name]) => `${name} ${t.fuels[id] === undefined ? '…' : Math.round(t.fuels[id]).toLocaleString('en')}`).join(' · ');
 };
-tankSync().then(() => { // the level; and once, what the tank kept in this browser before (drive.homeFuel) had drawn
-  let was = NaN;
-  try { was = parseFloat(localStorage.getItem('drive.homeFuel')); } catch {}
-  if (TEST_DRIVE || !(was < HOME_TANK)) return;
-  tankSync({ change: -(HOME_TANK - Math.max(0, was)) }).then(() => { try { localStorage.removeItem('drive.homeFuel'); } catch {} }, () => {});
-}, () => {});
-const tankEls = ['hud-tank', 'home-tank'].map(id => document.getElementById(id));
-let tankShown, wasHome = false;
-const showTank = (l, home) => { // the gauges: in the HUD at home (homeGarage), and in home's menu
-  if (home && !wasHome) tankSync().catch(() => {}); // (coming home: what the other cars left)
-  wasHome = home;
-  tankEls[0].hidden = !home;
-  if (Math.floor(l) === tankShown) return;
-  tankShown = Math.floor(l);
-  for (const el of tankEls) {
-    el.querySelector('b').textContent = `${tankShown} / ${HOME_TANK} L`;
-    el.style.setProperty('--p', l / HOME_TANK * 100 + '%');
-    el.style.setProperty('--c', l < 150 ? '#ff5a3c' : l < 400 ? '#ffb020' : '#7dff9a');
+let readAt, tankShown = '';
+const showTank = (place, f) => { // the HUD's gauge (at a pump, in home's garage, in a tanker bay) and home's menu's: fuel f there
+  tankEls[0].hidden = !place;
+  if (place && readAt !== place) tankSync(tankAt(place)).catch(() => {}); // (coming there: what the other cars left)
+  readAt = place;
+  const t = place && tanks[place], key = t && JSON.stringify([place, f, t.cap, FUELS.map(([id]) => Math.round(t.fuels[id] ?? -1))]);
+  if (!t || key === tankShown) return;
+  tankShown = key;
+  for (const el of tankEls) gauge(el, t, f);
+};
+// the fuel tanker (a rig): stopped under the depot's gantry with the engine off it loads the fuel picked in the depot's
+// menu (one fuel at a time: the last one unloaded first - in a bay, or all of it back at the depot), up to its capacity; stopped in a tanker bay (the house's, a
+// station's) with the engine off it unloads into that place's tank of the fuel it carries, till that's full or it's empty
+const LOAD_RATE = 150, UNLOAD_RATE = 50; // L/s: the gantry's four loading arms (~9,000 L/min); one gravity drop hose (~3,000 L/min)
+const TANKER_BAYS = [...TANKER_DEPOT.bays.map(b => ({ ...b, place: 'depot' })), { ...HOME_BAY, place: 'home' }, ...FUEL_SITES.map(f => ({ ...f.bay, place: f.key }))];
+const inTankerBay = () => { // the bay the rig stands in (its middle within 6 m of the bay's along it and 2.2 across, lined up with it), if any
+  if (!rig) return;
+  const m = rigSpan();
+  return TANKER_BAYS.find(b => {
+    const dx = m.x - b.x, dz = m.z - b.z, sn = Math.sin(b.heading), cs = Math.cos(b.heading);
+    return Math.abs(dx * sn + dz * cs) < 6 && Math.abs(dx * cs - dz * sn) < 2.2 && Math.cos(m.heading - b.heading) > 0.87 && Math.abs(state.y - b.y) < 3;
+  });
+};
+const carried = () => FUELS.find(([id]) => level('tanker', id) > 0.01)?.[0]; // (the fuel aboard; none: empty)
+const depotEl = document.getElementById('depot'), depotFuels = document.getElementById('depot-fuels');
+depotFuels.innerHTML = FUELS.map(([id, name, c]) => `<button data-fuel="${id}" style="--fc:${c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 4.5 6 7.9 6 11a6 6 0 0 1-12 0c0-3.1 3-6.5 6-11z"/></svg>${name}<small></small></button>`).join('');
+const depotDump = document.getElementById('depot-dump');
+let loadFuel, dumping = false, depotClosed = false, haulBay, loadShown = ''; // the fuel picked at the depot; unloading all of it back there; its menu closed for this stop; the tanker bay the rig's stopped in
+depotEl.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.fuel) { loadFuel = b.dataset.fuel; dumping = false; }
+  else if (b === depotDump) { dumping = true; loadFuel = undefined; }
+  else { depotClosed = true; depotEl.hidden = true; }
+});
+if (CAR.trailer) tankSync(tankAt('tanker')).catch(() => {});
+function tankerTick(dt) { // the rig's load and what it does in a bay; what the HUD says of it (none: nothing)
+  const k = tankAt('tanker'), aboard = carried(), b = haulBay = Math.abs(state.speed) < 0.5 ? inTankerBay() : undefined, off = !carPage.ignition;
+  const shown = JSON.stringify([aboard, b?.place, loadFuel, dumping, k.cap, Math.round(level('tanker', aboard ?? loadFuel) ?? -1)]); // (the gauges and buttons redrawn only when that changes)
+  if (shown !== loadShown) { loadShown = shown; loadEls[0].hidden = false; for (const el of loadEls) gauge(el, k, aboard ?? (b?.place === 'depot' ? loadFuel : undefined)); }
+  if (b?.place !== 'depot') depotClosed = dumping = false;
+  depotEl.hidden = b?.place !== 'depot' || depotClosed || panelOpen;
+  if (!b) return;
+  if (b.place === 'depot') {
+    if (depotFuels.dataset.shown !== shown) {
+      depotFuels.dataset.shown = shown;
+      for (const btn of depotFuels.children) {
+        const id = btn.dataset.fuel, other = aboard && aboard !== id;
+        btn.disabled = !!other;
+        btn.classList.toggle('on', id === loadFuel);
+        btn.querySelector('small').textContent = other ? `Unload the ${fuelName(aboard)} first` : id === aboard ? `${Math.floor(level('tanker', id)).toLocaleString('en')} L aboard` : 'Load this';
+      }
+      depotDump.disabled = !aboard;
+      depotDump.classList.toggle('on', dumping);
+      depotDump.querySelector('small').textContent = aboard ? `${Math.floor(level('tanker', aboard)).toLocaleString('en')} L of ${fuelName(aboard)} back to the depot` : 'The tanker is empty';
+    }
+    if (k.cap === undefined) return "Under the gantry: reading the tanker's load…";
+    if (dumping && !aboard) dumping = false; // (all of it back: pick the next fuel)
+    if (dumping) {
+      if (!off) return `Under the gantry: switch the engine off (I) to unload the ${fuelName(aboard)}`;
+      tankUse('tanker', aboard, Math.min(LOAD_RATE * dt, level('tanker', aboard))); // (the arms the other way: what it draws from the tanker goes up as a change, as a car's at a pump)
+      return `Unloading ${fuelName(aboard)} back to the depot - start the engine (I) to stop`;
+    }
+    if (!loadFuel) return 'Under the gantry: pick the fuel to load in the depot menu';
+    if (aboard && aboard !== loadFuel) return `Still carrying ${fuelName(aboard)}: unload it before loading ${fuelName(loadFuel)}`;
+    const room = k.cap - (k.fuels[loadFuel] ?? 0);
+    if (room < 0.01) return `Full: ${k.cap.toLocaleString('en')} L of ${fuelName(loadFuel)}`;
+    if (!off) return `Under the gantry: switch the engine off (I) to load ${fuelName(loadFuel)}`;
+    tankUse('tanker', loadFuel, -Math.min(LOAD_RATE * dt, room));
+    return `Loading ${fuelName(loadFuel)} - start the engine (I) to stop`;
   }
-};
+  const t = tanks[b.place], whose = b.place === 'home' ? "the house's" : "the station's";
+  if (!aboard) return `In ${whose} tanker bay: the tanker is empty`;
+  if (t?.cap === undefined || t.fuels[aboard] === undefined) return `In ${whose} tanker bay: reading its tanks…`;
+  const room = t.cap - t.fuels[aboard];
+  if (room < 0.01) return `In ${whose} tanker bay: its ${fuelName(aboard)} tank is full`;
+  if (!off) return `In ${whose} tanker bay: switch the engine off (I) to unload the ${fuelName(aboard)}`;
+  tankMove(b.place, aboard, Math.min(UNLOAD_RATE * dt, room, level('tanker', aboard)));
+  return `Unloading ${fuelName(aboard)} into ${whose} tank - start the engine (I) to stop`;
+}
 let fuelShown; // the car's tank (its readout, L) while the home pump runs
 let fueling = false;
 function refuel(on) {
@@ -4994,6 +5175,7 @@ function topOpen() {
   if (!shopEl.hidden) return () => { shopClosed = true; shopEl.hidden = true; };
   if (!homeEl.hidden) return () => { homeClosed = true; homeEl.hidden = true; };
   if (!pitEl.hidden) return () => { pitClosed = true; pitEl.hidden = true; };
+  if (!depotEl.hidden) return () => { depotClosed = true; depotEl.hidden = true; };
 }
 // C (view), Tab (car menu), ` (teleport), ' (overview map), / (lap timer), \ (time & weather), ] (settings), the arrows (signals, throttle limit), O/P (brake limit) and Space (handbrake) are this
 // page's; the car page never sees them - the M3's uses C itself, and Space is its footbrake. Space still reaches it in
@@ -5127,7 +5309,7 @@ if (CAR.trailer) { const b = TANKER_DEPOT.bays[0]; Object.assign(state, { x: b.x
 const mapEl = document.getElementById('map'), map = mapEl.getContext('2d'), MW = mapEl.clientWidth, MH = mapEl.clientHeight;
 mapEl.width = MW * devicePixelRatio;
 mapEl.height = MH * devicePixelRatio;
-const MAP_ROADS = [A, M, K1, K2, K3, RW, ...STREETS, T, TR, PL, CR, SL, VL, ON, NR, NPL, NA, NU, TD, BP1, BP2, DS, W, XK, XW, KS, WS, NW, ...KARAK_ROADS, KU];
+const MAP_ROADS = [A, M, K1, K2, K3, RW, ...STREETS, T, TR, PL, CR, SL, VL, ON, NR, NPL, NA, NU, TD, HT, BP1, BP2, DS, W, XK, XW, KS, WS, NW, ...KARAK_ROADS, KU];
 // its marked spots, by kind (the names are the phone pad map's legend)
 const MARKER_KINDS = [['Fuel', '#2ecc71', STATIONS], ['Home & car park', '#4fa8ff', [...HOMES, { x: CP.x1, z: (CP.z0 + CP.z1) / 2 }]],
   ['Mechanic & pits', '#ff8c1a', [...SHOPS, ...PITS]], ['Sights & views', '#ffd23f', [V.P[Math.round(V.N / 2)], ...Object.values(SIGHTS).map(p => p.apron.P[p.apron.N]), ...KQ_PARKS.map(p => p.apron.P[p.apron.N])]], ['Start lines', '#ffffff', [T.P[ISF], NR.P[RIG]]], ['Village', '#c08a5a', [VIL]],
@@ -5200,6 +5382,7 @@ const TELEPORTS = [ // name, where, the spot
   ['Village', 'in among the houses', spotOn([CR, SL, VL], VIL.x, VIL.z, 0, 1.5)],
   ['Mechanic', 'in the workshop by home', { ...SHOP, y: 0, heading: 0 }],
   ['Fuel depot', 'off the valley road, by the loading gantry', (({ x, z, heading }) => ({ x: x - 40 * Math.sin(heading), y: 0, z: z - 40 * Math.cos(heading), heading }))(TANKER_DEPOT.bays[1])],
+  ['House tanker bay', 'beside the house, where the tanker unloads', (({ x, z, heading }) => ({ x: x - 22 * Math.sin(heading), y: 0, z: z - 22 * Math.cos(heading), heading }))(HOME_BAY)],
   ['Ring bypass', 'off the valley road, east of home', spotOn([BP1], BP1.P[12].x, BP1.P[12].z, 0, 2.25)],
   ['Drift park', 'north of Midtown', { x: 960, y: 0, z: 600, heading: -Math.PI / 2 }],
   ['Drag strip', 'behind the start line', { x: DRAG.x + 3, y: 0, z: DRAG.z0 - 12, heading: 0 }],
@@ -5279,7 +5462,7 @@ const ovPath = parts => { // whole roads, or [road, which samples] - each 6th sa
   return path;
 };
 const OV_KINDS = [ // [legend, colour, roads, width (m), at least (px)], drawn in this order
-  ['Runway', '#5d636b', [RW], 60, 4], ['Streets', '#878d94', STREETS, 9, 1.2], ['Links & mountain roads', '#d4d4d4', [K1, K2, K3, TR, BP1, BP2, NA, TD, M, CR, SL, VL, DS, GH, GU, GA, TL, GD, EC], 11, 1.6],
+  ['Runway', '#5d636b', [RW], 60, 4], ['Streets', '#878d94', STREETS, 9, 1.2], ['Links & mountain roads', '#d4d4d4', [K1, K2, K3, TR, BP1, BP2, NA, TD, HT, M, CR, SL, VL, DS, GH, GU, GA, TL, GD, EC], 11, 1.6],
   ['Highway', '#2ec4b6', [[W, W.hw], GB, KU], 16, 2.2], ['Autobahn & expressways', '#3d8bfd', [A, [W, i => !W.hw(i)], KK, LP], 34, 3], ['Racetracks', '#ff4f4f', [T, PL, NR, NPL], 14, 2.2],
   ['Ramps & flyovers', '#ffb020', [ON, ...UTURNS, NU, XK, XW, KS, WS, NW, EX1, EN1, EX2, EN2, JR, RR, GRR], 9, 1.6]].map(([name, color, roads, m, px]) => ({ name, color, m, px, path: ovPath(roads) }));
 const ovEl = document.getElementById('overview'), ovCv = document.getElementById('ov-map'), ovG = ovCv.getContext('2d');
@@ -7202,12 +7385,15 @@ renderer.setAnimationLoop(() => {
   flames(dt);
   tyres(dt, roll, (handbrake && Math.abs(roll) > 1) || drift.slide > 0.3, rollers); // (sliding marks too)
   const pump = atPump(), bay = !!inUgBay(), home = atHome() === 0 || bay; // (home's own garage or a basement bay: its tank)
-  if (home && fueling) { const l = parseFloat(w.document.getElementById('fuel-pct')?.textContent); if (l > fuelShown) homeFuel(l - fuelShown); fuelShown = l; } else fuelShown = undefined; // what went in
-  const tank = home ? homeFuel() : Infinity;
-  showTank(homeFuel(), homeGarage());
-  refuel(pump && !carPage.ignition && tank > 0);
-  pumpEl.hidden = !pump;
-  pumpEl.textContent = !tank ? 'The home tank is empty: 0 L left' : (fueling ? 'Refuelling - start the engine (I) to stop' : `${inPit() ? 'In the pit box' : home ? 'In the garage' : 'At the pump'}: switch the engine off (I) to refuel`) + (home ? ` · home tank ${Math.floor(tank)} L left` : '');
+  const fuel = carFuel(), here = pump ? fuelPlace() : undefined, stock = here && level(here, fuel); // (that place's tank of the car's own fuel)
+  if (here && fueling) { const l = parseFloat(w.document.getElementById('fuel-pct')?.textContent); if (l > fuelShown) tankUse(here, fuel, Math.min(l - fuelShown, stock)); fuelShown = l; } else fuelShown = undefined; // what went in
+  for (const t of Object.values(tanks)) tankSend(t); // (anything owed from a failed try)
+  const haul = CAR.trailer ? tankerTick(dt) : undefined, drop = haulBay && haulBay.place !== 'depot' ? haulBay.place : undefined; // (a rig in a tanker bay: that place's tank of its load)
+  showTank(drop ?? here ?? (homeGarage() ? 'home' : undefined), drop ? carried() : fuel);
+  refuel(pump && !carPage.ignition && stock > 0);
+  pumpEl.hidden = !pump && !haul;
+  if (!pumpEl.hidden) pumpEl.textContent = haul ?? (stock === undefined ? `${placeName(here)}: reading its ${fuelName(fuel)}…` : !(stock > 0) ? `No ${fuelName(fuel)} left here: its tank is empty`
+    : (fueling ? `Refuelling ${fuelName(fuel)} - start the engine (I) to stop` : `${inPit() ? 'In the pit box' : home ? 'In the garage' : 'At the pump'}: switch the engine off (I) to refuel`) + ` · ${fuelName(fuel)} ${Math.floor(stock).toLocaleString('en')} L left`);
   frame.contentWindow.throttleLimit = limits.throttle * (1 - 0.8 * drift.cut * drift.dsc); // (DSC's cut)
   frame.contentWindow.brakeLimit = limits.brake * (pad.b || 1); // the phone's brake slider: how far its held S opens
   const parked = inGarage(), pitted = inPit(), atShop = inShop() || !!pitted || home, html = frame.contentWindow.document.documentElement; // (toggle's force must be a boolean: undefined flips the class every frame)

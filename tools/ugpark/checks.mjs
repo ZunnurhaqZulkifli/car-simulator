@@ -32,8 +32,8 @@ export default async ({ ev, shot, sleep }) => {
   await tp(aisle, b.y, b.z, 0); await sleep(1000); console.log('aisle, engine off', await info());
   // home's garage: the service menu; the tank down to 3 L, the pump stops at 0
   await tp(2700, 0, -1283, Math.PI); await sleep(2500); console.log('home garage', await info()); await shot('s2-home-menu');
-  await ev(`(__dbg.homeFuel(__dbg.homeFuel() - 3), 0)`); // (a test drive: drawn on the page's own copy of the tank, nothing saved)
+  await ev(`(__dbg.tankUse('home', __dbg.carFuel(), (__dbg.level('home', __dbg.carFuel()) ?? 0) - 3), 0)`); // (a test drive: drawn on the page's own copy of the tank, nothing saved)
   for (let i = 0; i < 12; i++) { await sleep(1000); console.log('refuel', i, await info()); }
-  console.log('tank', await ev(`__dbg.homeFuel()`)); await dirty(); await shot('s2-home-empty');
+  console.log('tank', await ev(`(__dbg.level('home', __dbg.carFuel()) ?? 0)`)); await dirty(); await shot('s2-home-empty');
   // driving through without stopping: nothing pops (W held from the drive, south into the ramp)
 };

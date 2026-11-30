@@ -18,7 +18,7 @@ const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('
 
 const [out, stepsFile, extra = ''] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
-const DBG = process.env.DBG || 'THREE,state,car,scene,renderer,camera,frame,carPage,keys,pad,onRoad,surfaceAt,terrainAt,teleport,setView,HOME,CARS,CAR,UG,UG_BAYS,UG_ROADS,ugCars,homeFuel,atHome,inUgBay';
+const DBG = process.env.DBG || 'THREE,state,car,scene,renderer,camera,frame,carPage,keys,pad,onRoad,surfaceAt,terrainAt,teleport,setView,HOME,CARS,CAR,UG,UG_BAYS,UG_ROADS,ugCars,level,tankUse,carFuel,atHome,inUgBay';
 const hook = ['renderer.setAnimationLoop(() => {', `window.__dbg = { ${DBG} }; renderer.setAnimationLoop(() => { window.__ap?.();`];
 const CAM = ['renderer.render(scene, camera);\n  cssRenderer.render(', '(window.__cam?.(camera), renderer.render(scene, camera));\n  cssRenderer.render(']; // window.__cam(camera): a probe's own view
 const port = 9300 + Math.floor(Math.random() * 500), dir = fs.mkdtempSync('/Users/zunnur/Development/projects/sim-app/storage/framework/testing/ugpark-chrome-');

@@ -16,7 +16,7 @@ const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('
 const OUT = process.argv[2] || '.';
 fs.mkdirSync(OUT, { recursive: true });
 const SECS = +(process.env.SECS || 5);
-const DBG = 'THREE,state,car,scene,renderer,camera,frame,carPage,keys,pad,teleport,setView,setPanel,HOME,CARS,CAR,UG,UG_BAYS,homeFuel,atHome,inUgBay,inShop,inPit,PITS,TELEPORTS';
+const DBG = 'THREE,state,car,scene,renderer,camera,frame,carPage,keys,pad,teleport,setView,setPanel,HOME,CARS,CAR,UG,UG_BAYS,level,tankUse,carFuel,atHome,inUgBay,inShop,inPit,PITS,TELEPORTS';
 const hook = ['renderer.setAnimationLoop(() => {', `window.__dbg = { ${DBG}, get panelOpen() { return panelOpen; } }; renderer.setAnimationLoop(() => {`];
 const port = 9300 + Math.floor(Math.random() * 500), dir = fs.mkdtempSync('/Users/zunnur/Development/projects/sim-app/storage/framework/testing/heat-chrome-');
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
