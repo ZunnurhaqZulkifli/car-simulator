@@ -194,6 +194,9 @@ URL options for `public/drive.html`:
 - `&hour=0-3&season=…&sky=…` to set the time and weather
 - `&test_drive=1` to drive without saving
 
+The page's code is ES modules in `public/js/drive/` ([DRIVE-MODULES.md](DRIVE-MODULES.md): the module map, adding a car or
+a road, debugging).
+
 ---
 
 ## 7. The phone as the wheel *(optional)*
@@ -283,7 +286,7 @@ phone, the relay and the drive page. Useful commands:
 |---|---|
 | No engine sound | Click or press a key on the page first; browsers block audio until then |
 | Drive page stays black | It loads three.js from jsDelivr: check the connection, and that WebGL is on |
-| A car opens its gauges but **Drive** isn't offered | It isn't registered as drivable: step 4's command, or its slug in `$drivable` in `resources/views/menu.blade.php` |
+| A car opens its gauges but **Drive** isn't offered | It isn't registered as drivable: step 4's command, or it has no file in `public/js/drive/cars/` (`<slug>.js`, [DRIVE-MODULES.md](DRIVE-MODULES.md#adding-a-car)) |
 | Progress "doesn't save" | Only the latest-opened page of a car may save, so an old tab can't overwrite newer progress. Close the others and reload |
 | Pad: *Can't reach the Mac* | The relay isn't running (`npm run pad:install`). On the Wi-Fi link: the phone isn't on the Mac's Wi-Fi, or the network keeps devices apart (guest Wi-Fi, client isolation). On the Tailscale link: Tailscale is off on one side |
 | Wi-Fi link: Safari says *This Connection Is Not Private*, or the page opens but never connects | The CA isn't installed, or full trust isn't on for it (step 7.1). Safari lets you tap past the warning for the page, but not for its connection. Renamed the Mac? Run `npm run pad:cert`, restart the relay and use the new link |
@@ -293,7 +296,8 @@ phone, the relay and the drive page. Useful commands:
 | Pad: *Tilt steering is off* | Open the https link (not http), and allow Motion & Orientation for Safari in Settings |
 | *Couldn't save this car* after updating | Run `php artisan migrate` (new columns, such as `handling`) and reload the car |
 | Self-check failures | The drive page and the shared scripts check themselves on load; failures show in the browser's console |
-| Console: *a street should end on another, not in an L* or *nothing built on a street* | A town's plan or bend in `public/drive.html` (`townOf`: its `jog` / `drop` tables, pins) was changed so a street ends at a corner, or the bend squeezed a landmark onto a street. `node tools/towns/design.mjs public/drive.html` shows each town's strain and bends; `tools/towns/README.md` has the rules |
+| The drive page shows a red *The drive failed to start* box | A module failed to load, parse or run: the box names the file and line ([DRIVE-MODULES.md](DRIVE-MODULES.md#debugging)). `node tools/modular/check.mjs` checks the modules' imports without a browser |
+| Console: *a street should end on another, not in an L* or *nothing built on a street* | A town's plan or bend in `public/js/drive/roads/` (`townOf`: its `jog` / `drop` tables, pins) was changed so a street ends at a corner, or the bend squeezed a landmark onto a street. `node tools/towns/design.mjs public/drive.html` shows each town's strain and bends; `tools/towns/README.md` has the rules |
 | Traffic queuing at a junction, or running a light | `node tools/traffic/behave-probe.mjs public/drive.html 600` (headless, ~10 min; run one probe at a time) lists the queues still over 30 s and what the first car of each waits for. `SCEN=signals` (on its own, ~5 min) counts NPCs crossing a stop line on amber or red that could have stopped, each junction's greens and green crossings, and any NPC touching your car parked in a signalled junction. `SCEN=shots OUT=<dir>` (add `HOUR=23` for night) saves chase, in-car and top-down views of signalled junctions. The lights are built from the road data (`SIGNALS` in `public/drive.html`) |
 | The Genting / Kuantan run is bare (no hills or roads past Gombak) | Its land and roads come from `public/js/karak.js` and `karak-terrain.bin`: hard-reload. Rebuilding them from OpenStreetMap is optional (`tools/karak/README.md`: Node, curl and ImageMagick) |
 

@@ -214,7 +214,7 @@ for (const m of mods) {
   if (m.barrel) for (const x of mods.filter(x => barrelOf(x.file) === m)) lines.push(`export * from '${rel(file, path.join(DIR, x.file))}';`);
   if (m.cars) {
     lines.push(`import { CARS } from './registry.js';`, ...carFiles.map(c => `import './${c.page}.js';`), `export { CARS };`);
-    files.set(path.join(DIR, path.dirname(m.file), 'registry.js'), `// cars/registry.js - CARS, every drivable car by its key (?car=), and addCar, which each car's file puts itself in with\n${m.carIntro}export const CARS = {};\nexport const addCar = (key, car) => (CARS[key] = car);\n`);
+    files.set(path.join(DIR, path.dirname(m.file), 'registry.js'), `// cars/registry.js - CARS, every drivable car by its key (?car=), and addCar(key, entry), which each car's file registers itself with.\n${m.carIntro}export const CARS = {};\nexport const addCar = (key, car) => (CARS[key] = car);\n`);
     for (const c of carFiles) files.set(path.join(DIR, path.dirname(m.file), c.page + '.js'), `// cars/${c.page}.js - the ${c.key} (?car=${c.key} or ?car=${c.page}): its model, how its parts are found, its chassis.\nimport { addCar } from './registry.js';\n${c.needs ? `import ${c.needs[0]} from './${c.needs[1]}.js';\n` : ''}${c.text}`);
   }
   lines.push('');

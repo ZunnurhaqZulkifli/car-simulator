@@ -73,6 +73,10 @@ Clusters are matched to reference photos of the real cars, down to the numeral f
 
 ### 🌍 The drive world (`public/drive.html`)
 
+A thin page over ES modules in `public/js/drive/`: a file per car (`cars/`) and per road (`roads/`), the world, the
+physics, the traffic, the UI and the frame loop each in their own. The module map, adding a car or a road, and
+debugging it (`__dbg`, the boot-error overlay, `tools/modular`) are in [docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md).
+
 | | |
 |---|---|
 | 🛣️ **Autobahn** | A ~17 km top-speed oval, 3 lanes each way, U-turn flyovers, an on-ramp and fuel stations. Every junction keeps left: where the valley road and the west road would meet it head-on, a crossover flyover lifts them over the near carriageway into the far one's left lane (the old wrong-way lanes are barriered off), and the west link joins by a left-turn slip. The west road meets it at a full multi-level interchange: a slip out of the southbound carriageway, a slip into it, a crossover onto the northbound one, and a flyover from the northbound carriageway over both onto the west road |
@@ -300,9 +304,10 @@ A car is one HTML file. To hook into the shared systems, its script:
 4. Optionally calls `CarDyno.init` / `CarDyno.tick`, `CarService.tick` and `CarTune.init` for the dyno, servicing
    and tuning. Each script's header comment documents its contract.
 
-Upload it at `/upload`. To drive it in 3D as well, add a `.glb` to `public/models/`, an entry to `CARS` in
-`public/drive.html`, and its slug to `$drivable` in `resources/views/menu.blade.php`. Its garage-menu card uses
-`public/img/car-thumbs/<slug>.jpg` (made from its photo by the `sips` line in `docs/SETUP.md`; `thumb: false` in `CARS` when it has none).
+Upload it at `/upload`. To drive it in 3D as well, add a `.glb` to `public/models/`, its file to `public/js/drive/cars/`
+(`<slug>.js`, its `CARS` entry) and one line to `public/js/drive/cars/index.js` ([docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md#adding-a-car));
+the main menu's Start button finds it by its file. Its garage-menu card uses `public/img/car-thumbs/<slug>.jpg` (made
+from its photo by the `sips` line in `docs/SETUP.md`; `thumb: false` in its entry when it has none).
 
 **Preparing the model (prototype).** `public/glb-editor.html` opens a built-in car's model or your own `.glb` and
 tags its parts with the upload template's names: `paint_`, `glass_`, `cabin_`, `cabin_steering_`, `wheel_rim_`,
@@ -316,14 +321,14 @@ It can also turn the model, hide, delete and split parts into loose pieces, and 
 undoes with ⌘Z (Ctrl+Z) and redoes with ⇧⌘Z (Ctrl+Shift+Z or Ctrl+Y), and the editor's **User guide** button walks
 through all of it. A built-in car can be checked by its own `CARS` patterns or renamed to the template in one click.
 Cutting a part apart face by face still needs Blender. drive.html doesn't read template names by itself yet, so a
-template model still needs a `CARS` entry using the template's patterns. `node tools/glb-editor-probe.mjs` runs every
+template model still needs a car file (`public/js/drive/cars/`) using the template's patterns. `node tools/glb-editor-probe.mjs` runs every
 built-in car through the editor.
 
 ---
 
 ## 🧱 Stack
 
-- **Laravel 13** · PHP 8.3+ · one controller (`CarSimController`)
+- **Laravel 13** · PHP 8.3+ · `CarSimController` (the garage and car pages), `FuelTankController`, `DriveController` (drive.html's module versions)
 - **SQLite** by default
 - **three.js r182** for the drive world (from the jsDelivr CDN), **Web Audio** for every sound
 - **Vite + Tailwind 4** for the garage; no frontend framework
@@ -337,7 +342,8 @@ composer test
 
 Feature tests cover the garage menu, layouts, names, the tune / history / restore flow, the handling save and the
 largest tune any car can save against the server's rules (`tests/Feature/`). Headless probes for the tuning, lamps,
-pops, drive settings, the pad relay, traffic and the towns' layout live in `tools/` (each folder has a README). The
+pops, drive settings, the pad relay, traffic and the towns' layout live in `tools/` (each folder has a README);
+`tools/modular` checks drive.html's modules and fingerprints the page ([docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md#debugging)). The
 drive page and the shared scripts run their own self-checks on load (steering, the tyre physics and drift mode,
 collisions, road heights, the phone pad's tilt) and report failures in the browser console.
 

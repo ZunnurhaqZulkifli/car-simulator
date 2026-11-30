@@ -1,4 +1,4 @@
-// cars/registry.js - CARS, every drivable car by its key (?car=), and addCar, which each car's file puts itself in with
+// cars/registry.js - CARS, every drivable car by its key (?car=), and addCar(key, entry), which each car's file registers itself with.
 // The drivable cars (?car=, picked in the garage at home). Each runs on its own car page - engine, gearbox, gauges -
 // with a model of the same car as its body (?v= on its URL once the file is edited, past browsers' cached copy). A model's parts are found by matching "material|mesh|parent" names:
 // paint (repainted Black Sapphire, or paintColor), glass (its windows made clear), wheels and tyre (hung on

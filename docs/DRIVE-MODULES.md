@@ -1,0 +1,247 @@
+# drive.html's modules
+
+`public/drive.html` is a thin page: the `three` import map, `/drive/modules.js` (the modules' versions, below), the
+boot-error overlay, the HUD and menu markup with their CSS, and one module script: `import './js/drive/main.js'`. Everything else - the cars, the roads, the world, the physics, the
+traffic, the UI and the frame loop - lives in ES modules under `public/js/drive/`. They were cut out of the old
+single-script page by `tools/modular/split.mjs` statement for statement (moved, not rewritten: the comments came along),
+and `tools/modular/fingerprint.mjs` held the result to the old page's fingerprint. That split was a one-time move: the
+modules are the source now - edit them, not `tools/modular/manifest.mjs` (which only records how the old page was cut).
+
+- [The layers](#the-layers)
+- [The modules](#the-modules)
+- [Shared state: setters](#shared-state-setters)
+- [Adding a car](#adding-a-car)
+- [Adding a road](#adding-a-road)
+- [Adding a module](#adding-a-module)
+- [Debugging](#debugging)
+- [Caching](#caching)
+
+## The layers
+
+Imports only point down this list (the checker refuses a cycle), and `main.js` imports every module in this order, so
+they run in the order the one script did:
+
+1. **data**: `cars/` (a file per car), `config.js` (the URL's options, the car driven)
+2. **engine**: `physics/tyres.js`, `settings.js`, `render.js` (renderer, scene, camera)
+3. **roads**: `roads/` (a file per road or group, `roads/index.js` the registry), `state.js` (the car's live state)
+4. **world**: `world/` (everything built along the roads: meshes, lamps, buildings, the land, sites)
+5. **car and physics**: `physics/collide.js` and its self-checks, `car/` (body, model, rig, parked cars, lights,
+   suspension), `camera.js`, `audio.js`, `fx/`
+6. **input, UI, traffic, weather**: `input/`, `ui/`, `carpage/`, `traffic/`, `weather/`, `teleport.js`
+7. **wiring**: `input/keyboard.js`, `carpage/bridge.js` (the car page wired in), `loop.js` (the warm-up and the frame
+   loop), `main.js`
+
+`world/terrain.js` has the page's one top-level `await` (the Genting land's tiles). Everything evaluated after it
+imports it, directly or not, so it all still runs after that await resumes, as before (`split.mjs` adds a plain
+`import '../world/terrain.js'` where nothing else does; `check.mjs` refuses a module that doesn't).
+
+## The modules
+
+<!-- modules:start (node tools/modular/doc-table.mjs) -->
+| module | lines | owns |
+|---|---:|---|
+| `debug.js` | 38 | window.__dbg and window.__ev, for DevTools and the probes in tools/ (docs/DRIVE-MODULES.md). |
+| `cars/registry.js` | 15 | CARS, every drivable car by its key (?car=), and addCar(key, entry), which each car's file registers itself with. |
+| `cars/<slug>.js (18)` | 353 | a file per drivable car, named by its car page: its CARS entry (`addCar(key, {...})`) |
+| `cars/index.js` | 24 | the drivable cars: one import per car file (cars/<page slug>.js), in the order the garage lists them and the basement parks them; PARKED. |
+| `config.js` | 9 | what the page was opened with (?car=, ?test_drive=1, ?at=) and the car it drives (CAR); starts the Genting land's download. |
+| `physics/tyres.js` | 204 | the car's tyres and steering: grip by weather and tune, the bicycle model (step) and drift mode's slide; steering self-checks. |
+| `settings.js` | 24 | Settings kept by this browser: graphics (gfx), camera (camSet), this page's own sound volumes (vol). |
+| `render.js` | 74 | the WebGL renderer, its tone mapping, the scene, camera, sky reflections and the two lights; texture quality. |
+| `roads/core.js` | 88 | making a road: a curve through points sampled every ~3 m (P, L), laid onto another (onGrade), ramps, offsets, aprons. |
+| `roads/autobahn.js` | 18 | the autobahn oval (A): 3 lanes each way, its fuel stations. |
+| `roads/mountain.js` | 25 | the mountain loop (M). |
+| `roads/links.js` | 26 | the valley road (K1) and the direct road (K2) between the autobahn and the mountain; loops off the valley road. |
+| `roads/uturns.js` | 12 | the autobahn's U-turn flyovers. |
+| `roads/onramp.js` | 7 | the on-ramp from the valley road onto the autobahn (ON). |
+| `roads/village.js` | 16 | the village in the mountain loop and its roads (CR, SL, VL). |
+| `roads/viewpoint.js` | 10 | the summit's viewpoint lay-by (V). |
+| `roads/mechanic.js` | 6 | the mechanic's apron off the valley road (S). |
+| `roads/towns.js` | 96 | how a town is laid out: its plan's streets, the bend, its ring road. |
+| `roads/city.js` | 20 | the city: its plan, avenue (AV), ring road, roundabout (RB). |
+| `roads/westhaven.js` | 20 | Westhaven and the west road to it (W: highway, then autobahn, then highway). |
+| `roads/midtown.js` | 17 | Midtown and Southgate, the bridge over the autobahn (BR) and the boulevard between them. |
+| `roads/karak.js` | 32 | the run to the Genting Highlands and Kuantan (js/karak.js): its roads, roundabouts, places (KP). |
+| `roads/kuantan.js` | 12 | Kuantan's streets (KQ) and the road into it (KU). |
+| `roads/homes.js` | 18 | the homes (HOMES): each a garage, its drive and yard. |
+| `roads/runway.js` | 4 | the airfield's runway (RW). |
+| `roads/westlink.js` | 6 | the west link from the autobahn to Midtown (K3). |
+| `roads/crossovers.js` | 22 | the crossovers and the west interchange (XK, XW, KS, WS, NW), the closed lanes. |
+| `roads/parks.js` | 11 | north of Midtown: the drift park (DP), the drag strip (DS), the mall (MP). |
+| `roads/carpark.js` | 22 | the multi-storey car park (CP): decks, ramps, bays. |
+| `roads/basement.js` | 29 | the basement under home (UG): decks, ramps, a bay for every car. |
+| `roads/circuit.js` | 37 | the racetrack (T), its road (TR) and pit lane (PL), the team garage (PIT). |
+| `roads/nordschleife.js` | 36 | the Nordschleife (NR), its pits (NPL), the Ring road up to them (NA) and its U-turn (NU). |
+| `roads/bypass.js` | 8 | the Ring bypass (BP1, BP2). |
+| `roads/roadside.js` | 27 | the roadside aprons: fuel stations, workshops, the Genting sights, Kuantan's car parks. |
+| `roads/depot.js` | 14 | the fuel depot's loop (TD) and tank farm, where the tanker loads. |
+| `roads/fuel.js` | 36 | fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). |
+| `roads/lists.js` | 42 | STREETS, JUNCTIONS and ROADS - every road the car can drive on. |
+| `roads/cells.js` | 37 | the roads in 40 m cells: eachNear, onRoad (the road under a point, its height). |
+| `roads/index.js` | 33 | the road registry: every road file, in the order they are built (export *). |
+| `state.js` | 38 | the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). |
+| `world/build.js` | 78 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches. |
+| `world/road-meshes.js` | 176 | the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. |
+| `world/lamps.js` | 50 | street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. |
+| `world/towns.js` | 305 | the towns' buildings, landmarks and street lamps; the airfield's. |
+| `world/bridge.js` | 28 | the bridge over the autobahn. |
+| `world/runway.js` | 27 | the runway: asphalt, markings, numbers. |
+| `world/carpark.js` | 81 | the multi-storey car park built: slabs, walls, ramps, bays. |
+| `world/ferris.js` | 39 | Midtown's big wheel. |
+| `world/sites.js` | 52 | sites things stand on in their own axes; start lines and pit garages. |
+| `world/tracks.js` | 123 | the racetrack, the Nordschleife, the drift park, the drag strip and the mall built. |
+| `world/terrain.js` | 125 | the land: terrain heights (terrainAt, surfaceAt), its mesh, the trees; the car rests on the roads (self-checks). |
+| `world/merge.js` | 30 | a site's meshes merged by kind, its boxes made solid on the land. |
+| `world/resort.js` | 46 | the Genting Highlands resort and Gohtong Jaya buildings. |
+| `world/stations.js` | 33 | fuel stations built (STATIONS). |
+| `world/ring-uturn.js` | 44 | the Ring road's U-turn built. |
+| `world/depot.js` | 100 | the fuel depot built, the tanker bays' tanks. |
+| `world/homes.js` | 40 | the homes built: garage and house. |
+| `world/basement.js` | 62 | the basement built (ugShell). |
+| `world/workshops.js` | 41 | workshops built (SHOPS). |
+| `world/crossovers.js` | 64 | the crossovers built. |
+| `world/west-road.js` | 54 | the west road built. |
+| `world/karak.js` | 528 | the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. |
+| `world/karak-tiles.js` | 170 | the run's land and roads drawn tile by tile near the car (kBuild, karakTick). |
+| `world/village.js` | 92 | the village's buildings. |
+| `world/solids.js` | 8 | every box in the world that stands at bumper height made solid. |
+| `physics/collide.js` | 64 | collisions: the car's three circles against the solids and the traffic (collide), a knock with an NPC, a frame's move in short steps. |
+| `physics/checks.js` | 140 | collision self-checks: walls stop the car, every lane clear of solids, every car's U-turn at the Ring road, a rig's swept path round the depot and house loops, the basement's bays. |
+| `car/body.js` | 173 | the car: its groups (car, body), materials, the stand-in X1 built from primitives until the model loads, the cabin, wheels, the dash anchor. |
+| `car/model.js` | 44 | the car's model's parts by name (modelParts), its lamp groups and pop-up pods, usingModel. |
+| `car/rig.js` | 136 | the semi-trailer, for a car with `trailer` (the Actros): built from its model, dragged after the kingpin (rigStep), posed, its span (rigSpan). |
+| `car/parked.js` | 64 | the basement's parked cars: every other drivable car's model in its bay, loaded and warmed as you near (ugTick). |
+| `input/look.js` | 33 | keys held (keys), the chase camera's pitch and distance, looking round (two-finger swipe, the pad's touchpad), setCam. |
+| `audio.js` | 77 | this page's own sounds on one AudioContext: the turn signals and their tick (showSignal, relayTick), crashes. |
+| `carpage/frame.js` | 22 | the car page's iframe (frame) and what it reports (carPage); the throttle and brake limiters. |
+| `ui/notice.js` | 11 | notice(): a line of text over the view for a few seconds. |
+| `input/pad-link.js` | 22 | the phone pad's state: its input (pad), its socket, link health and log (kept by this browser). |
+| `render/css3d.js` | 31 | the CSS3D layer under the WebGL canvas that draws the car page as the cluster, and the HUD anchor. |
+| `ui/panel.js` | 44 | the car menu (Tab): the car page over the view at 1:1 (setPanel, panelOpen). |
+| `ui/fuel.js` | 144 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
+| `ui/menus.js` | 64 | the garage, mechanic, home and pit menus: their car lists, swapCar, when each opens. |
+| `camera.js` | 82 | the view: in-car or chase (setView), the windows tinted from inside, the sense of speed (FOV, lag), the wind's sound. |
+| `ui/map.js` | 321 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
+| `ui/timers.js` | 108 | the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. |
+| `car/suspension.js` | 42 | the body on its springs: pitch, roll and bounce (suspension), the steering wheel's and wheels' turn; the camera's yaw and pitch state. |
+| `ui/telemetry.js` | 122 | the telemetry panel: g-meter, pedals, temperatures, worn parts (drawTele, drawWear). |
+| `fx/smoke.js` | 153 | exhaust smoke, backfire flames, an engine blowing (fumes, oil, steam, the flash). |
+| `fx/skids.js` | 80 | skid marks (one dynamic mesh) and tyre smoke (tyres). |
+| `teleport.js` | 29 | teleport(): the car set down somewhere, stopped, facing along the road (the teleport menu's buttons, the pad, probes). |
+| `weather/state.js` | 41 | time and weather: SEASONS, SKIES, the weather picked (hour, season, sky; kept by this browser and ?hour= / ?season= / ?sky=), sunAt. |
+| `car/lights.js` | 45 | the headlights (SpotLights at the lamps, dipped or high beam), their level per car, high-beam flashing, pop-up lamps (headlightsTick). |
+| `carpage/switches.js` | 46 | the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. |
+| `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
+| `world/reflectors.js` | 104 | reflector posts, plates and their glints in the headlights. |
+| `world/streetlights.js` | 68 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car). |
+| `traffic/lanes.js` | 162 | TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
+| `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
+| `traffic/signals.js` | 168 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
+| `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
+| `traffic/models.js` | 33 | the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. |
+| `traffic/tick.js` | 221 | trafficTick: every NPC moved each frame (IDM car-following, lanes, junctions, U-turns), drawn as models near you and boxes further out; npcNear for collisions. |
+| `weather/sky.js` | 179 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
+| `ui/settings.js` | 97 | the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. |
+| `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
+| `input/keyboard.js` | 64 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
+| `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
+| `loop.js` | 239 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. |
+| `main.js` | 81 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
+| | 8156 | (124 files) |
+<!-- modules:end -->
+
+## Shared state: setters
+
+ES imports are read-only, so a top-level `let` is only ever assigned in the module that declares it. Another module
+that needs to change it calls the setter exported beside it: `setX(v)`, which returns `v`.
+
+```js
+// physics/tyres.js
+export let wet = 1; export const setWet = v => (wet = v);
+// weather/sky.js
+setWet(sk.grip);          // was: wet = sk.grip;
+```
+
+Objects (`state`, `pad`, `drift`, `CARS` ...) are shared as they are: their properties change in place, the binding
+never does. `check.mjs` refuses an assignment to an imported binding; `__dbg.wet = 0.5` from DevTools goes through
+`setWet` too.
+
+## Adding a car
+
+1. The model: `public/models/<slug>.glb` (README.md, *Preparing the model*; the car page itself is step 4 of
+   docs/SETUP.md).
+2. Its file: `public/js/drive/cars/<slug>.js`, named by its car page's slug. Copy one that looks like it
+   (`bmw-x1-xdrive20d.js` for a car, `mercedes-actros-1848.js` for a rig) and change its entry - the key after
+   `addCar('...'` is its `?car=` name. The comment at the top of `cars/registry.js` says what each field does.
+3. One line in `public/js/drive/cars/index.js`: `import './<slug>.js';` - where it goes is where the garage lists it
+   and the basement parks it.
+4. Its thumbnail: `public/img/car-thumbs/<slug>.jpg`, or `thumb: false` in its entry.
+
+The main menu's Start button finds it by itself: `resources/views/menu.blade.php` drives every car with a file in
+`public/js/drive/cars/`. What a car can do is opt-in from its entry: `trailer` (a semi-trailer: `car/rig.js`),
+`popups` (pop-up lamps), `lamps.reverse`, `stock` (no tuning tabs), `drift` ...
+
+## Adding a road
+
+A road is a curve sampled every 3 m: `makeRoad(points, closed, half, dip)` in `roads/core.js` - points `[x, y, z]`
+(y: its height; the land is shaped round it), closed (a loop) or not, `half` its centre line to the shoulder's outer
+edge (5.6 for a two-lane road), `dip` the ditch beside it.
+
+1. Its file, `public/js/drive/roads/<name>.js`, makes it and hands it to `addRoad`:
+
+   ```js
+   // roads/quarry.js - the quarry road: south off the valley road between home and the mechanic. Uses: roads/core, roads/links.
+   import { makeRoad, addRoad } from './core.js';
+   import { k1At } from './links.js';
+   export const QUARRY = addRoad(makeRoad([k1At(3000, 0), [3000, 0, -1300], [3020, 0, -1500], [3100, 4, -1750], [3200, 8, -1950]], false, 5.6),
+     { traffic: [[2.25], true, 65, 3, 3, 110] }); // lanes (m left of the line), both ways, km/h, cars per km, grip, fast km/h
+   ```
+
+2. One line in `public/js/drive/roads/index.js`, above the marked line (after the roads it's built from):
+   `export * from './quarry.js';`
+
+That's all: `addRoad` puts it in `ADDED`, and from there it's driven on (`ROADS`: `onRoad`, the cells, the land shaped
+round it), drawn as a two-lane road (asphalt, dashed centre line, edges, gravel, rails - none within 25 m of its ends,
+and a two-lane road it ends on opens its rails there), on the mini map and the overview (`map: false` to leave it off)
+and, given `traffic`, driven by NPCs that join it from the roads it meets. Pass no `traffic` for a road with none.
+
+What `addRoad` doesn't do: a road drawn other than two-lane (a street with kerbs, a highway) or one that joins the
+autobahn, a town street or the run to Genting needs its own drawing in `world/` and an opening in the host's (look for
+the host's `strip(...)` / `twoLane(...)` calls, and its `opens(...)` spots), and a teleport spot needs its line in
+`TELEPORTS` (`ui/map.js`). The built-in roads are drawn by hand in `world/road-meshes.js` and the modules after it;
+their files hold their shape and the data that goes with it (stations, bays, places).
+
+## Adding a module
+
+1. The file under `public/js/drive/`, a one-line header (`// <path> - what it owns. Uses: what it imports.`), every
+   top-level name exported (so `__dbg` sees it).
+2. Its import in `main.js`, in its layer's place, and its namespace in the `expose({...})` call below them.
+3. `node tools/modular/check.mjs`: no cycles, no TDZ hazards, every import resolved.
+
+## Debugging
+
+- **The page shows a red box**: the boot-error overlay (a classic script in `drive.html`'s `<head>`) caught an error
+  before the drive started - the file:line, the message and the stack's first frames. "could not load ... or a module
+  it imports": a 404 or a syntax error in one of the modules (DevTools' Network tab names it).
+- **`__dbg` in DevTools**: every top-level name of every module, live - `__dbg.state`, `__dbg.npcs.length`,
+  `__dbg.level('tanker', '95')`, `__dbg.where('onRoad')` (which module declares it), `__dbg.modules` (them all). A `let`
+  is set through its setter: `__dbg.wet = 0.4`. `__ev("setGfx('fps', 30)")` runs code as if in the old single
+  script's scope (names resolve through `__dbg`).
+- **`node tools/modular/check.mjs`**: the module graph from `drive.html` - the evaluation order with each module's
+  lines, and any import cycle, TDZ hazard ("Cannot access 'x' before initialization"), import of a name a module
+  doesn't export, assignment to an import, or a module that would run before the land's await. `--graph` prints it
+  as Graphviz DOT; `--dbg` checks the names the probes in `tools/` read off `__dbg`.
+- **`node tools/modular/fingerprint.mjs <out.json>`** loads the page headless (x1, actros, nsx; `?test_drive=1`,
+  everything sent stubbed, the pad relay stubbed) and records the console's errors and failed self-checks, the scene
+  as built (counts and a hash of its shape), the roads, the traffic, the menus, deterministic samples of `onRoad`,
+  `surfaceAt` and `step()`, a short drive and the frame time; `compare <a> <b>` says what changed.
+  `ROOT=<public dir>` loads a staged copy.
+- **Probes**: the ones in `tools/` load the page through `tools/modular/stage.mjs` (`PAGE=` a staged `drive.html`: its
+  folder's `js/drive/` comes with it), and patch the module a hook lives in (the frame loop's: `js/drive/loop.js`).
+
+## Caching
+
+nginx serves `js/drive/*.js` with `Last-Modified` and no `Cache-Control`, so a browser may reuse an old copy of a
+module for hours after it's edited (heuristic freshness), and an edited module could run with stale ones. The page
+loads `/drive/modules.js` first (`DriveController`): an import map that gives every module its `?v=<mtime>`, so an
+edited file is always fetched fresh and the rest come from the cache.
