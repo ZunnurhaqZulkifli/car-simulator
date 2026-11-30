@@ -4,7 +4,7 @@
 //   standstill   stopped with the pedal up, it waits in s.stopGear (only if the car sets one)
 //   tip-in       CarService.tipIn: the pedal asks for more than this gear can give -> down one or several (a kickdown)
 //   upshift      the revs reach the upshift line: the floored pedal's shift point (s.shiftK), else base -> full with
-//                the pedal, capped at s.upCap
+//                the pedal (capped at s.lineCap), the whole line capped at s.upCap
 //   vmax         at the top-speed limiter it takes the next gear once that one still turns s.vmaxRpm (if the car has it)
 //   lift-off up  economy: pedal up for 0.5 s, not braking, the next gear still above the coast-downshift line + 0.35k
 //   coast down   pedal up for the program's delay and the revs below its coast-downshift line, if the lower gear allows
@@ -27,7 +27,8 @@
   //   rpm(g), tq(rpm), ratio(g)   the page's own: krpm in gear g at this speed, the torque curve, gear ratio
   //   base, full, coastK, gap      the shift program: upshift krpm at a light / full pedal, coast-downshift krpm, tip-in stab gap
   //   tipMax     the highest krpm a tip-in may land on      coastMax  the highest krpm a coast downshift may land on
-  //   upCap      cap on the upshift line (Infinity: none)   idleK  floor on the current revs (-Infinity: none)
+  //   upCap      cap on the upshift line (Infinity: none)   lineCap  cap on its part-pedal part only (Infinity: none)
+  //   idleK      floor on the current revs (-Infinity: none)
   //   tipOff     no tip-in this frame                        stopGear  the gear it waits in at a standstill (null: no rule)
   //   minGear    the lowest gear a coast downshift goes to   liftUp  lift-off upshifts allowed (the program's economy)
   //   vmaxUp     at the limiter (the vmax rule)              vmaxRpm  the next gear must still turn more than this
@@ -36,9 +37,9 @@
   // } -> { g, cooldown }
   function auto(s){
     const { speed, pedal, floored, braking, zeroT, coastReady, gears, shiftK, rpm, base, full, coastK, cd } = s;
-    const upCap = s.upCap ?? Infinity, idleK = s.idleK ?? -Infinity, minGear = s.minGear ?? 0;
+    const upCap = s.upCap ?? Infinity, lineCap = s.lineCap ?? Infinity, idleK = s.idleK ?? -Infinity, minGear = s.minGear ?? 0;
     let g = s.g, cooldown = s.cooldown;
-    const upK = (c, p = pedal) => Math.min(upCap, floored ? shiftK[c] : base + p*(full - base));
+    const upK = (c, p = pedal) => Math.min(upCap, floored ? shiftK[c] : Math.min(lineCap, base + p*(full - base)));
     const tipG = cooldown <= 0 && !CarDyno.on && !s.tipOff ? CarService.tipIn({ g, pedal, lead: s.lead, gap: s.gap,
       floored, rpm, tq: s.tq, ratio: s.ratio, up: upK, max: s.tipMax }) : g;
     if(s.stopGear != null && speed <= 0.4 && pedal < 0.02) g = s.stopGear;

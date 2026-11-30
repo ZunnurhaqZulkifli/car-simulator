@@ -17,17 +17,16 @@ if (!ref) { console.error('usage: node tools/carpages/gearbox-check.mjs <old git
 const pages = only.length ? only : fs.readdirSync(path.join(REPO, 'resources/cars')).filter((f) => fs.readFileSync(path.join(REPO, 'resources/cars', f), 'utf8').includes('CarGearbox.auto(')).map((f) => f.replace('.html', ''));
 
 const lineAt = (s, i) => s.lastIndexOf('\n', i - 1) + 1;
-function oldBranch(html) { // from `let g = gearIdx...` to `newGearIdx = g;`
-  const a = lineAt(html, html.indexOf('let g = gearIdx')), b = html.indexOf('\n', html.indexOf('newGearIdx = g;', a)) + 1;
+// the automatic's branch: from the line after its `else {` to the line that sets newGearIdx (any lines the page works out
+// first - a topK, the 530e's fullK and system torque - come along in both versions)
+function branch(html, marker, last) {
+  const m = html.indexOf(marker);
+  const a = html.indexOf('\n', html.lastIndexOf('else {', m)) + 1, b = html.indexOf('\n', html.indexOf(last, m)) + 1;
   return html.slice(a, b);
 }
-function newBranch(html) { // the call, with a `const topK` the page computes just before it
-  let a = lineAt(html, html.indexOf('const shift = CarGearbox.auto('));
-  for (let p = lineAt(html, a - 1); /^\s*(\/\/|const topK)/.test(html.slice(p, a)); p = lineAt(html, p - 1)) a = p;
-  const b = html.indexOf('\n', html.indexOf('shiftCooldown = shift.cooldown;', a)) + 1;
-  const gb = html.match(/const GEARBOX = (\{[^\n]*\});/);
-  return { text: html.slice(a, b), GEARBOX: gb ? gb[1] : '{}' };
-}
+const oldBranch = (html) => branch(html, 'let g = gearIdx', 'newGearIdx = g;');
+const newBranch = (html) => { const gb = html.match(/const GEARBOX = (\{[^\n]*\});/);
+  return { text: branch(html, 'const shift = CarGearbox.auto(', 'shiftCooldown = shift.cooldown;'), GEARBOX: gb ? gb[1] : '{}' }; };
 
 // a seeded PRNG so a failure can be replayed
 let seed = 12345;
@@ -44,8 +43,9 @@ function frame() {
   return {
     gearIdx: Math.floor(rnd() * (gears + 1)) - 1, speed, throttlePct: edge(rnd(), 0, 0.01, 0.02, 0.03, 1), throttleRaw: edge(rnd(), 0.96, 0.97, 1),
     shiftCooldown: edge(num(-0.1, 0.4), 0), zeroThrottleTime: edge(num(0, 5), 0, 0.5), coastDownshiftReady: rnd() < 0.5, braking: edge(num(0, 100), 0, 30, 31, 40, 41),
-    throttleTrendForKickdown: rnd(), idleK: num(0.5, 1.3), SHIFT_K: Array.from({ length: gears }, () => num(4, 7.5)), GEAR_RATIOS: Array.from({ length: gears }, (_, i) => 5 / (i + 1)),
-    GEAR_SPAN: Array.from({ length: gears }, (_, i) => 40 * (i + 1)), GEARS: gears, AUTO_SHIFT_RPM_MAX, REV_LIMIT_K, topK: Math.min(AUTO_SHIFT_RPM_MAX, REV_LIMIT_K - 0.15),
+    throttleTrendForKickdown: rnd(), idleK: num(0.5, 1.3), SHIFT_K: Array.from({ length: gears }, () => num(4, 7.5)), GEAR_RATIOS: Array.from({ length: gears }, (_, i) => 5 / (i + 1)), GEAR_RATIO: Array.from({ length: gears }, (_, i) => 5 / (i + 1)),
+    GEAR_SPAN: Array.from({ length: gears }, (_, i) => 40 * (i + 1)), GEARS: gears, GEAR_COUNT: gears, sBox: rnd() < 0.3,
+    engineRunning: rnd() < 0.7, SYS_TQ: 420, sysW: num(100e3, 220e3), ELEC_TORQUE_NM: 250, ELEC_W: 80e3, iceTorqueAt: (r) => 350 - (r / 1000 - 3) ** 2 * 8, AUTO_SHIFT_RPM_MAX, REV_LIMIT_K, topK: Math.min(AUTO_SHIFT_RPM_MAX, REV_LIMIT_K - 0.15),
     VMAX: pick(0, 250, 270), cfg: prog(), shiftCfg: prog(), currentMode: pick('comfort', 'sport', 'eco'), transmissionMode: pick('D', 'S'), mode: pick('comfort', 'sport', 'eco'),
     sportSel: rnd() < 0.5, drivelogic: { D: pick(1, 2, 3), S: pick(1, 2, 3) }, transSw: pick('normal', 'r', 'save'),
     CarDyno: { on: rnd() < 0.1, hold: rnd() < 0.1 }, newGearIdx: undefined,
