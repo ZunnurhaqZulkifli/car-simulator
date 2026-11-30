@@ -1,0 +1,124 @@
+// world/terrain.js - the land: terrain heights (terrainAt, surfaceAt), its mesh, the trees; the car rests on the roads (self-checks). Uses: config, roads, render, world/road-meshes, world/build, three.
+import * as THREE from 'three';
+import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
+import KARAK from '../../karak.js?v=6';
+import { karakLandIn } from '../config.js';
+import { scene, renderer } from '../render.js';
+import { ROADS, STREETS, T, TR, W, X4, GB, KARAK_ROADS, KU, D3, Y3, D4, Y4, HOME, D, XK, XW, KS, WS, NW, UTURNS, CP_ROADS, eachNear, onRoad, BR, CITY, inCity, AV, VIL, CR, SL, VL, UG_RAMPS, UG, UG_ROADS, NR, NPL, NA, NU, M, K1, K2, A, K3, BP1, BP2, V, S, TD, TDA, HT, FUEL_SITES, RW, SIDE, SIGHTS, ON } from '../roads/index.js';
+import { nearStation, solid } from './build.js';
+import { ground } from './road-meshes.js';
+// The land round the mountains and the Nordschleife: a terrain mesh over the box below, flat at its edges where it
+// meets the plain (y 0).
+// Near a road it follows the road (a ditch alongside, so the coarse grid never pokes through the asphalt); away from
+// it, the roads' general height plus peaks and valleys that grow with distance; valley floors stop at the plain
+export const LAND = { x0: 2100, x1: 9705, z0: -2000, z1: 7405 };
+// the run's land (js/karak-terrain.bin): 20 m grid points in 960 m tiles, each height and flag (1 under a road, 2 over
+// the tunnel, 3 the hills' own land); bilinear between them. Undefined off its tiles
+export const KT = KARAK.terrain, KT_N = KT.tile + 1, KT_W = KT.cell * KT.tile, ktIndex = new Map(KT.tiles.map(([i, j], t) => [i + ',' + j, t]));
+export const KARAK_LAND = new Uint16Array(await karakLandIn);
+export function ktAt(gi, gj) { // the grid point's [height, flag], or undefined (on a tile's edge, either tile's)
+  const ti = Math.floor(gi / KT.tile), tj = Math.floor(gj / KT.tile);
+  for (const [a, b] of [[ti, tj], [ti - 1, tj], [ti, tj - 1], [ti - 1, tj - 1]]) {
+    const t = ktIndex.get(a + ',' + b), u = gi - KT.tile * a, v = gj - KT.tile * b;
+    if (t === undefined || u < 0 || v < 0 || u > KT.tile || v > KT.tile) continue;
+    const h = KARAK_LAND[t * KT_N * KT_N + v * KT_N + u];
+    return [(h >> 2) / 5 - 100, h & 3];
+  }
+}
+export function karakLand(x, z) {
+  const fi = (x - KT.x0) / KT.cell, fj = (z - KT.z0) / KT.cell, i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+  const a = ktAt(i, j), b = ktAt(i + 1, j), c = ktAt(i, j + 1), d = ktAt(i + 1, j + 1);
+  if (!a || !b || !c || !d) return;
+  return a[0] * (1 - u) * (1 - v) + b[0] * u * (1 - v) + c[0] * (1 - u) * v + d[0] * u * v;
+}
+export const coarse = ROADS.filter(r => r !== T && r !== W && (!r.name || r === GB) && !r.plaza && ![KU, D3, Y3, D4, Y4].includes(r) && ![XK, XW, KS, WS, NW].includes(r) && !UTURNS.includes(r) && !STREETS.includes(r) && !CP_ROADS.includes(r) && !r.under).flatMap(r => r.P.filter((_, i) => i % 50 === 0)), noise = new ImprovedNoise(); // (the flat city and track, and the flyover, don't shape the hills; every 150 m keeps the bigger land quick to build)
+export function terrainAt(x, z) {
+  const edge = Math.min(x - LAND.x0, LAND.x1 - x, z - LAND.z0, LAND.z1 - z);
+  if (edge <= 0) return karakLand(x, z) ?? -0.1; // the plain, or the run's land
+  let near = Infinity, sw = 0, sy = 0; // the road's height near here, weighted 1/d^4 (so: the road's own height on it)
+  eachNear(x, z, 2, (r, i) => {
+    if (r === BR || r === XK || r.under || (r === GB && GB.bridge(i))) return; // (on piers, or under the land)
+    const d2 = (r.P[i].x - x) ** 2 + (r.P[i].z - z) ** 2, w = 1 / (d2 * d2 + 1e-6);
+    near = Math.min(near, d2); sw += w; sy += w * (r.P[i].y - r.dip);
+  });
+  let fw = 0, fy = 0, fd = Infinity, n = 0; // the general height (1/d^2 over coarse samples) and the noise on it
+  for (const p of coarse) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; fd = Math.min(fd, q); fw += 1 / (q + 1); fy += p.y / (q + 1); }
+  for (let o = 0, a = 1, f = 1 / 700; o < 4; o++, a /= 2, f *= 2) n += a * noise.noise(x * f, z * f, 7.3);
+  const far = fy / fw + n * (40 + 220 * THREE.MathUtils.smoothstep(Math.sqrt(fd), 60, 900));
+  const h = sw ? THREE.MathUtils.lerp(sy / sw, far, THREE.MathUtils.smoothstep(Math.sqrt(near), 10, 70)) : far;
+  const town = THREE.MathUtils.smoothstep(Math.min(x - CITY.x0, CITY.x1 - x, z - CITY.z0, CITY.z1 - z), -120, 0); // the city's flat
+  const vil = THREE.MathUtils.smoothstep(VIL.r + 90 - Math.hypot(x - VIL.x, z - VIL.z), 0, 90); // and the village's
+  return THREE.MathUtils.lerp(-0.1, Math.max(-0.1, THREE.MathUtils.lerp(THREE.MathUtils.lerp(h, VIL.y - 0.05, vil), -0.05, town)), THREE.MathUtils.smoothstep(edge, 0, 300)); // floors meet the plain
+}
+// what the car rests on: the road itself on a road, the land off it (near: the car's height, see onRoad)
+export const surfaceAt = (x, z, near) => { const r = onRoad(x, z, near); return r.on ? r.y : terrainAt(x, z); };
+
+export let terrain;
+{ // the terrain mesh, ~15 m grid, coloured grass, then rock where steep or high, then snow (high only round the
+  // mountain loop: the Nordschleife's hills, as high, stay green)
+  const w = LAND.x1 - LAND.x0, h = LAND.z1 - LAND.z0;
+  const tg = new THREE.PlaneGeometry(w, h, Math.round(w / 15), Math.round(h / 15)).rotateX(-Math.PI / 2)
+    .translate((LAND.x0 + LAND.x1) / 2, 0, (LAND.z0 + LAND.z1) / 2);
+  const tp = tg.attributes.position, col = [], c = new THREE.Color(), kind = new Uint8Array(tp.count); // 0 grass, 1 rock, 2 snow
+  for (let i = 0; i < tp.count; i++) { // the grid's corners near a road kept just under its asphalt: a corner out past a flat street's edge, a hair
+    // above it, tilted its triangle up through the asphalt (the avenue south of the city, down to one lane between grass)
+    const x = tp.getX(i), z = tp.getZ(i);
+    let y = terrainAt(x, z);
+    eachNear(x, z, 1, (r, j) => { const q = r.P[j]; if (!r.under && y > q.y - 0.05 && y < q.y + 0.5 && Math.hypot(q.x - x, q.z - z) < r.half + 21) y = q.y - 0.05; }); // (21: a 15 m cell's diagonal)
+    tp.setY(i, y);
+  }
+  tg.computeVertexNormals();
+  for (let i = 0; i < tp.count; i++) {
+    const x = tp.getX(i), z = tp.getZ(i), up = tg.attributes.normal.getY(i);
+    const y = tp.getY(i) - 1000 * THREE.MathUtils.smoothstep(Math.hypot(Math.max(3700 - x, 0, x - 6200), Math.max(-1100 - z, 0, z - 1800)), 0, 400);
+    kind[i] = y > 240 ? 2 : up < 0.72 || y > 200 ? 1 : 0;
+    c.setHex([0x5a7a4a, 0x7d776e, 0xf2f4f6][kind[i]]);
+    col.push(c.r, c.g, c.b);
+  }
+  tg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  scene.add(terrain = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  terrain.userData.kind = kind; // (the season and snow recolour it)
+  // the basement ramp's cover: no land (or the plain under it) inside it, from the garage's back wall to where the land's
+  // own 15 m triangles have closed over its roof for good (UG.cover)
+  const gx = Math.round(w / 15), gz = Math.round(h / 15), meshY = (x, z) => { // the mesh's height at (x, z), on its triangles
+    const fx = (x - LAND.x0) * gx / w, fz = (z - LAND.z0) * gz / h, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, at = (a, b) => tp.getY((j + b) * (gx + 1) + i + a);
+    return u + v <= 1 ? at(0, 0) + u * (at(1, 0) - at(0, 0)) + v * (at(0, 1) - at(0, 0)) : at(1, 1) + (1 - u) * (at(0, 1) - at(1, 1)) + (1 - v) * (at(1, 0) - at(1, 1));
+  };
+  const R0 = UG_RAMPS[0], open = R0.P.findLastIndex(p => p.z < UG.z1 - 6 && [UG.x0, HOME.x, UG.x1].some(x => meshY(x, p.z) < p.y + UG.h - 0.05)); // (the roof's top: h - 0.1 over the ramp)
+  UG.cover = (R0.P[open + 1] ?? R0.P[R0.N]).z;
+  const cut = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), UG.x0 - 0.005), new THREE.Plane(new THREE.Vector3(1, 0, 0), -UG.x1 - 0.005),
+    new THREE.Plane(new THREE.Vector3(0, 0, -1), UG.cover), new THREE.Plane(new THREE.Vector3(0, 0, 1), 6 - UG.z1)];
+  for (const m of [terrain.material, ground.material]) Object.assign(m, { clippingPlanes: cut, clipIntersection: true }); // (cut where inside all four)
+  renderer.localClippingEnabled = true;
+}
+
+// trees: along the autobahn, round the racetrack outside its walls, on gentle grass slopes round the mountains and the
+// village's roads (not in town or the village), and the forest the Nordschleife runs through, thickest by the track -
+// clear of every road (3 m past its edge) and the forecourts; one that runs out of tries by a road isn't planted
+export const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(2, 8, 6).translate(0, 4, 0), new THREE.MeshLambertMaterial({ color: 0x2f5a2a }), 19000);
+export const m = new THREE.Matrix4();
+for (let k = 0; k < trees.count; k++) {
+  const hills = k >= 6000 && k < 9200, track = k >= 9200 && k < 10000, ring = k >= 10000 && k < 16000, west = k >= 16000;
+  const r = west ? W : ring ? NR : track ? T : hills ? [M, M, K1, K2, CR, SL][k % 6] : A;
+  let x, z, y, i, o, g, tries = 0;
+  do {
+    i = Math.floor(Math.random() * r.N);
+    o = (west ? 30 + Math.random() * 170 : track ? 85 + Math.random() * 200 : ring ? 12 + Math.random() ** 2 * 160 : hills ? 14 + Math.random() * 300 : 25 + Math.random() * 120) * (Math.random() < 0.5 ? -1 : 1);
+    x = r.P[i].x + r.L[i].x * o; z = r.P[i].z + r.L[i].z * o; y = terrainAt(x, z); g = onRoad(x, z);
+  } while (tries++ < 20 && (g.d < (track ? 55 : 14) || g.out < 3 || (r === A && nearStation(i, 30, Math.sign(o))) || inCity(x, z, 20) || Math.hypot(x - VIL.x, z - VIL.z) < VIL.r + 30 || (west && (x < X4.at(-1) + 80 || Math.abs(i - W.iS - 18) < 70)) ||
+    ((hills || ring) && ((hills && y > 200) || Math.abs(terrainAt(x + 4, z) - y) > 3 || Math.abs(terrainAt(x, z + 4) - y) > 3))));
+  if (g.d < (track ? 55 : 14) || g.out < 3) { trees.setMatrixAt(k, m.makeScale(0, 0, 0)); continue; }
+  trees.setMatrixAt(k, m.makeTranslation(x, y, z));
+  solid(x, z, x, z, 1.8); // the cone, at bumper height
+}
+scene.add(trees);
+
+// self-checks: the car rests exactly on the mountain and link roads, the drive and the lay-by, the village's roads, the
+// Nordschleife and its roads, the aprons, the runway, the flyovers and the bridge and the autobahn and on-ramp under
+// them, the car park's and the basement's decks and ramps, and no climb is steeper than 12%
+for (const r of [M, K1, K2, K3, BP1, BP2, D, V, S, ...STREETS.filter(r => r !== BR), T, TR, CR, SL, VL, NR, NPL, NA, NU, TD, TDA, HT, ...FUEL_SITES.map(f => f.lane), RW, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron)]) for (let i = 0; i < r.N; i += 37) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z) - r.P[i].y) < 0.05, 'the car should rest on the road', i);
+for (const r of [...UTURNS, A, BR, ON, ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW]) for (let i = 0; i < r.N; i++) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z, r.P[i].y) - r.P[i].y) < 0.05, 'the car should rest on the road, not the one over or under it', i);
+export let steepest = 0;
+for (const r of [M, K2, AV, BR, CR, SL, NA, BP1, BP2]) for (let i = 0; i < r.N; i++) steepest = Math.max(steepest, Math.abs(r.P[i + 1].y - r.P[i].y) / Math.hypot(r.P[i + 1].x - r.P[i].x, r.P[i + 1].z - r.P[i].z));
+console.assert(steepest < 0.12, 'mountain grades should stay under 12%', steepest);
+for (const r of [...KARAK_ROADS, KU, D3, D4]) for (let i = 0; i < r.N; i += 37) console.assert(Math.abs(surfaceAt(r.P[i].x, r.P[i].z, r.P[i].y) - r.P[i].y) < 0.05, 'the car should rest on the run', r.name, i);
