@@ -6,7 +6,8 @@
 //   4. go-live:  the OLD pages with this tree's scripts (the sync's moment) -> <out>/mixed   must match the baseline
 //   5. a page whose shared scripts all load must not throw; one that misses one must name the file (car-sound.js,
 //      car-gearbox.js, ... taken out one at a time, on the pages that use it)
-// OUT=<dir> (default storage/framework/testing/carpages, gitignored) keeps the recordings to dig into with compare.
+// OUT=<dir> (default storage/framework/testing/carpages, gitignored) holds the recordings; they're kept to dig into with
+// `record.mjs compare` when a check fails (or with KEEP=1), removed when all is the same.
 // No server, no database: file:// pages only. Exit 1 on any difference.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -51,5 +52,6 @@ for (const [glob, file] of [['CarSound', 'car-sound.js'], ['CarGearbox', 'car-ge
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${users[0]} without ${file}: ${out.trim().split('\n').pop().slice(0, 200)}`);
   if (!ok) bad++;
 }
-console.log(bad ? `\n${bad} check(s) failed` : '\nall the same: nothing a driver sees or hears changed');
+console.log(bad ? `\n${bad} check(s) failed - the recordings are in ${OUT}` : '\nall the same: nothing a driver sees or hears changed');
+if (!bad && !process.env.KEEP) fs.rmSync(OUT, { recursive: true, force: true }); // ~15 MB a page; kept on a failure (or KEEP=1)
 process.exit(bad ? 1 : 0);

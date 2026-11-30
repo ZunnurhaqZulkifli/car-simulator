@@ -9,12 +9,14 @@
 //   lift-off up  economy: pedal up for 0.5 s, not braking, the next gear still above the coast-downshift line + 0.35k
 //   coast down   pedal up for the program's delay and the revs below its coast-downshift line, if the lower gear allows
 //   brake down   a sporty program brakes into a corner on the box: braking past s.brakeAt it takes a lower gear early
-//   Each rule that fires sets the shift cooldown from s.cd; nothing fires while a cooldown runs or a dyno run holds it.
+//   Each rule that fires sets the shift cooldown from s.cd. Past the standstill rule, nothing fires while a cooldown
+//   runs; a dyno run (CarDyno.on) skips the tip-in, an armed one (CarDyno.hold) holds the gear.
 // Reads: only what the page hands it this frame (s, below), and CarService.tipIn / CarDyno.on / CarDyno.hold.
 // Calls: CarService.tipIn (only when the cooldown is over and no dyno run is on), the page's rpm / tq / ratio functions.
 // Not here: which gear it picks coming out of P / N (the page passes s.g), manual / paddles, what a shift does to the
 //   torque, revs and sound - those stay on the car page, as does every number (the car's GEARBOX settings and programs).
-// Which pages use it and with which options: docs/CAR-PAGES.md. Prove a change here with tools/carpages/record.mjs.
+// Which pages use it and with which options: docs/CAR-PAGES.md. Prove a change here with tools/carpages/prove.mjs (the
+//   drives) and gearbox-check.mjs (every page's schedule on random frames).
 (function () {
   'use strict';
 

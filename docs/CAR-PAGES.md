@@ -166,8 +166,8 @@ errors. `Math.random` is seeded and the clock is fake, so two runs of the same c
 exact. `EVAL=<expr>` prints a page expression after the drive (e.g. counters in a patched copy of a shared script, to
 see which rules a drive reaches).
 
-The recordings land in `storage/framework/testing/carpages` (gitignored) for `prove.mjs`, wherever you point
-`record.mjs` otherwise. About 5 s a page.
+`prove.mjs` records into `storage/framework/testing/carpages` (gitignored) and keeps the recordings only when a check
+fails (or with `KEEP=1`), to dig into with `compare`; `record.mjs` writes wherever you point it. About 5 s and 5 MB a page.
 
 ## Going live
 

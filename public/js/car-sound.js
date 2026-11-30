@@ -11,7 +11,8 @@
 //   helper runs, since a page makes its context on the first key-on.
 // Calls: Math.random (noiseBuffer's samples, burstLoop's offset), in the order the copies did.
 // Not here: each car's voice - its initAudio graph, updateSound, its own one-shots. Those stay on the car page.
-// Which pages use what: docs/CAR-PAGES.md. Prove a change here with tools/carpages/record.mjs (record, compare).
+// Which pages use what: docs/CAR-PAGES.md. Prove a change here with tools/carpages/prove.mjs (every page's drive and
+//   sound, recorded before and after).
 (function () {
   'use strict';
 
