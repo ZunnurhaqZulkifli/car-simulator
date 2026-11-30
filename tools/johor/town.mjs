@@ -144,7 +144,7 @@ export function town(cfg) {
   }
   console.log(`  ${cfg.name}: places ${places.map(p => p[0] + ' ' + p[1].split(' - ')[0]).join(', ')}`);
   const onSite = p => places.some(([kind, n, x, z, side]) => { const l = lines.find(l => l.name === n), q = nearestOn(l.pts, [x, z]), [out, along] = SIZE[kind], t = q[4], L = [t[1], -t[0]], dx = p[0] - x, dz = p[1] - z;
-    const o = (dx * L[0] + dz * L[1]) * side, a = dx * t[0] + dz * t[1]; return o > -4 && o < out + 4 && Math.abs(a) < along + 4; });
+    const o = (dx * L[0] + dz * L[1]) * side, a = dx * t[0] + dz * t[1]; return (o > -4 && o < out + 4 && Math.abs(a) < along + 4) || (kind === 'fuel' && o > 5 && o < 18 && Math.abs(a) < 85); }); // (and a fuel station's tanker bay beside its street, either way along)
 
   // --- the buildings: OSM's footprints near the streets, none within 8.5 m of one, on the water, on a landmark's ground or
   // a place, or by the road in. Storeys as tagged (or height / 3.5; cfg.tall), else by kind and size; a colour (0-7, or
