@@ -219,20 +219,22 @@ if (M.CSS) {
 const top = mods.filter(m => !barrelOf(m.file)), nsName = m => short(m.file).replace(/[^\w]+/g, '_');
 const namespaces = from => [`import { expose } from '${rel(from, path.join(DIR, 'debug.js'))}';`, ...top.map(m => `import * as ${nsName(m)} from '${rel(from, modulePath(m))}';`)];
 const exposeCall = scope => `expose({ ${top.map(m => `'${short(m.file)}': ${nsName(m)}`).join(', ')} }${scope ? ', k => eval(k)' : ''});`;
+if (M.HEAD && !inline.stmts.length) page = page.replace('</head>', () => M.HEAD.replace(/^\n/, '') + '</head>'); // (the modules' import map, ?v=<mtime>)
 if (M.BOOT) page = page.replace('</head>', () => M.BOOT.replace(/^\n/, '') + '</head>'); // (the boot-error overlay, before anything can fail)
 const BOOT = '';
 if (inline.stmts.length) {
   const used = new Map();
   for (const [t, names] of inline.uses) { const b = barrelOf(t.file) ?? t; if (!used.has(b)) used.set(b, new Set()); for (const n of names) used.get(b).add(n); }
   const imp = [...extImport('drive.html', inline.ext), ...(mods.length ? namespaces('drive.html') : []), ...[...used].map(([m, names]) => `import { ${[...names].join(', ')} } from './${modulePath(m)}';`)];
-  page += `${BOOT}<script type="module">\n${imp.join('\n')}\n${mods.length ? exposeCall(true) + ' // (window.__dbg: the modules\' names, and this inline rest\'s through eval)\nrequestAnimationFrame(() => requestAnimationFrame(() => window.__bootDone?.()));\n' : ''}${inline.stmts.map(s => src.slice(s.from, s.to)).join('').replace(/^\n+/, '')}</script>${tail}`;
+  const end = mods.length ? exposeCall(true) + ' // (window.__dbg once all has run: the modules\' names, and this inline rest\'s through eval)\nrequestAnimationFrame(() => requestAnimationFrame(() => window.__bootDone?.()));\n' : '';
+  page += `${BOOT}<script type="module">\n${imp.join('\n')}\n${inline.stmts.map(s => src.slice(s.from, s.to)).join('').replace(/^\n+/, '')}${end}</script>${tail}`;
 } else {
   const main = path.join(DIR, 'main.js');
   files.set(main, [`// main.js - drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg`,
     `// and the boot-error overlay switched off. A new module: import it here in its place and name it in expose()`,
     `// (docs/DRIVE-MODULES.md)`, ...namespaces(main), '', exposeCall(false),
     `requestAnimationFrame(() => requestAnimationFrame(() => window.__bootDone?.())); // (the overlay: on until two frames are drawn)`, ''].join('\n'));
-  page += `${BOOT}<script type="module" src="${DIR}/main.js"></script>${tail}`;
+  page += `${BOOT}<script type="module">import './${DIR}/main.js';</script>${tail}`; // (an import, not src=: the modules' import map versions it too)
 }
 files.set('drive.html', page);
 

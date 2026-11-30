@@ -23,6 +23,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { modulesJs } from './stage.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..');
 const WebSocket = createRequire(REPO + '/')('ws');
@@ -80,7 +81,7 @@ const blocked = [];
 const fulfil = (requestId, body, type, code = 200) => send('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: type }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(body).toString('base64') });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 // the page's own files, staged (ROOT); a probe that patches the page names the file and the text: none here
-const staged = p => p === '/drive.html' || p.startsWith('/js/drive/') || p === '/css/drive.css';
+const staged = p => p === '/drive.html' || p.startsWith('/js/drive/') || p === '/css/drive.css' || p === '/drive/modules.js';
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }
@@ -92,6 +93,7 @@ ws.on('message', async raw => {
   try {
     if (request.method !== 'GET' && request.method !== 'HEAD') { blocked.push(request.method + ' ' + url.pathname); return fulfil(requestId, '{}', 'application/json'); } // never to the server
     if (url.host === 'sim-app.test' && staged(url.pathname)) {
+      if (url.pathname === '/drive/modules.js') return fulfil(requestId, modulesJs(ROOT), TYPES['.js']); // (DriveController's import map, for the staged files)
       const file = path.join(ROOT, url.pathname);
       if (!fs.existsSync(file)) return fulfil(requestId, 'not found', 'text/plain', 404);
       let body = fs.readFileSync(file);
