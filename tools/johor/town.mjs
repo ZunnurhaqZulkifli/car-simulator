@@ -96,7 +96,6 @@ export function town(cfg) {
       if (inRing(poly, sp)) seaTris = triangles([poly], islands, keep); else console.warn(`  ${cfg.name}: its coast closed out to sea doesn't hold its sea point`);
     }
   }
-  const sand = triangles(polys(t => t.natural === 'beach'), [], keep), green = triangles(polys(t => /^(park|pitch|stadium|garden)$/.test(t.leisure) || t.landuse === 'grass'), [], keep);
   const wet = [...water, ...seaTris], wetCells = new Map(), big = [];
   for (let t = 0; t < wet.length; t += 6) {
     const xs = [wet[t], wet[t + 2], wet[t + 4]].map(v => Math.floor(v / 100)), zs = [wet[t + 1], wet[t + 3], wet[t + 5]].map(v => Math.floor(v / 100));
@@ -105,6 +104,8 @@ export function town(cfg) {
   }
   const inTri = (t, [x, z]) => { const [ax, az, bx, bz, cx, cz] = wet.slice(t, t + 6), s = (bx - ax) * (z - az) - (bz - az) * (x - ax), u = (cx - bx) * (z - bz) - (cz - bz) * (x - bx), w = (ax - cx) * (z - cz) - (az - cz) * (x - cx); return (s >= 0 && u >= 0 && w >= 0) || (s <= 0 && u <= 0 && w <= 0); };
   const isWet = p => [...(wetCells.get(Math.floor(p[0] / 100) + ',' + Math.floor(p[1] / 100)) ?? []), ...big].some(t => inTri(t, p));
+  const dry = list => list.filter(f => !isWet(mid(f))); // (none out at sea: the far shore's parks)
+  const sand = triangles(polys(t => t.natural === 'beach'), [], keep), green = triangles(dry(polys(t => /^(park|pitch|stadium|garden)$/.test(t.leisure) || t.landuse === 'grass')), [], keep);
 
   // --- heights: flat but for a street over water for 60 m or more - up to 6 m over it, on 5% ramps either side
   const streets = lines.map(l => {

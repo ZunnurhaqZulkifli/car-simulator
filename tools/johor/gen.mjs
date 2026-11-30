@@ -85,7 +85,7 @@ function townLink(name, start, from, entry, cfg) {
 }
 
 // --- the towns' streets ([name, OSM name, from, to, dual]: the first the way in), seas, landmarks ---
-const MELAKA = { key: 'melaka', name: 'Melaka', file: 'melaka.json', M: MELAKA_M, sea: P(2.1800, 102.2350), keep: [-2600, 3400, -2600, 2600],
+const MELAKA = { key: 'melaka', name: 'Melaka', file: 'melaka.json', M: MELAKA_M, sea: P(2.1800, 102.2350), keep: [-2600, 6000, -6000, 2600],
   spec: [
     ['Jalan Taming Sari - Jalan Bendahara', /Taming Sari|Tun Sri Lanang|Bendahara/, P(2.21514, 102.25903), P(2.19601, 102.25133), false],
     ['Jalan Laksamana - Jalan Laksamana Cheng Ho', /^Jalan Laksamana$|Temenggong|Laksamana Cheng Ho$/, P(2.19437, 102.24869), P(2.19416, 102.26187), false],
@@ -128,7 +128,7 @@ const BATU_PAHAT = { key: 'batuPahat', name: 'Batu Pahat', file: 'batu-pahat.jso
     ['Jalan Lim Yew Leong', /Lim Yew Leong/, P(1.85164, 102.94333), P(1.84891, 102.94874), false],
   ],
   marks: ({ at }) => ({ square: { at: at(P(1.84677, 102.93452)), clear: 30 } }) }; // (Dataran Penggaram)
-const JOHOR_BAHRU = { key: 'johorBahru', name: 'Johor Bahru', file: 'jb.json', M: JB_M, embank: ['Tambak Johor'], sea: P(1.4510, 103.7620), keep: [-3000, 2600, -1600, 2800],
+const JOHOR_BAHRU = { key: 'johorBahru', name: 'Johor Bahru', file: 'jb.json', M: JB_M, embank: ['Tambak Johor'], sea: P(1.4510, 103.7620), keep: [-3000, 2600, -4500, 2800],
   spec: [
     ['Jalan Tebrau - Jalan Wong Ah Fook', /Tebrau|Wong Ah Fook/, P(1.48758, 103.76633), P(1.45685, 103.76542), true],
     ['Jalan Tun Abdul Razak', /Tun Abdul Razak$/, P(1.48616, 103.74679), P(1.45540, 103.76315), true],
