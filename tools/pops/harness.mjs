@@ -57,7 +57,7 @@ navigator.sendBeacon = (u, body) => { window.__posts.push({ u: String(u), body, 
     return { sr: rec ? rec.context.sampleRate : 48000, b64: btoa(s), t0: window.__rec.t0 }; } };
 })();
 </script>`;
-const scripts = ['car-api.js', 'car-service.js', 'car-diagnostics.js', 'car-dyno.js', 'car-perf.js', 'car-tune.js', 'car-handling.js', 'car-history.js', 'car-mixer.js', 'car-layout.js'];
+const scripts = ['car-api.js', 'car-service.js', 'car-diagnostics.js', 'car-dyno.js', 'car-perf.js', 'car-tune-data.js', 'car-tune.js', 'car-handling.js', 'car-history.js', 'car-mixer.js', 'car-layout.js'];
 const POST = `<script>window.__pops = []; window.__phase = ''; { const p = CarDyno.pop; CarDyno.pop = (d, s) => { if (window.__actx) window.__pops.push([window.__actx.currentTime + d, s, window.__phase]); return p.call(CarDyno, d, s); }; }
 window.__tap = {}; { const t = CarDyno.tick; CarDyno.tick = a => { window.__tap.tick = a; return t.call(CarDyno, a); }; }
 // window.__warm = true: car-tune's cooling model reads 90 C, so a probe needn't warm the engine up for minutes

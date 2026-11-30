@@ -140,6 +140,7 @@ class CarSimController extends Controller
             $js('car-diagnostics.js')."\n".
             $js('car-dyno.js')."\n".
             $js('car-perf.js')."\n".
+            $js('car-tune-data.js')."\n". // the engines, parts and presets car-tune.js reads at load
             $js('car-tune.js')."\n".
             $js('car-handling.js')."\n".
             $js('car-history.js')."\n".
