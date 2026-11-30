@@ -1,4 +1,4 @@
-// node tools/modular/split.mjs [--upto <n>] [--out <public dir>] [--dry] - splits drive.html into ES modules from
+// node tools/modular/split.mjs [--upto <n|module>] [--out <public dir>] [--dry] [--force] - splits drive.html into ES modules from
 // tools/modular/manifest.mjs, reproducibly: the original page (the manifest's SOURCE: a commit and a path, read with
 // git show), the manifest's single-line PATCHES applied (setters, and the few lines that change), then every top-level
 // statement - with its comments - moved verbatim into the module the manifest gives it, in the original order. Each
@@ -254,6 +254,12 @@ console.log(`${mods.length} module(s) + ${carFiles.length} car files${inline.stm
 for (const m of evalOrder) console.log(`  ${(m.inline ? 'drive.html (inline)' : m.file).padEnd(30)} ${String(m.stmts.length).padStart(4)} statements, lines ${m.stmts.length ? m.stmts[0].line + '..' + m.stmts.at(-1).endLine : '-'}`);
 if (unused.length) console.log(`REORDER entries no longer needed: ${unused.join(', ')}`);
 if (DRY) process.exit(0);
+// the modules have been the source since the split (docs/DRIVE-MODULES.md): writing over the repo's would lose every edit
+// made to them since. --out <scratch public dir> to see how the old page was cut; --force only to redo the split itself
+if (OUT === path.join(REPO, 'public') && fs.existsSync(path.join(OUT, DIR, 'main.js')) && !args.includes('--force')) {
+  console.log('public/js/drive/ is the source now - not written (--out <dir> to split elsewhere, --force to overwrite it)');
+  process.exit(1);
+}
 // out with the old modules (a module dropped from the manifest mustn't linger) - not the hand-written ones (KEEP) - in
 // with the new
 const keep = new Set((M.KEEP ?? []).map(f => path.join(OUT, DIR, f)));
