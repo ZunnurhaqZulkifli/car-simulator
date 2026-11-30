@@ -1,4 +1,4 @@
-// ui/panel.js - the car menu (Tab): the car page over the view at 1:1 (setPanel, panelOpen). Uses: carpage/frame, render/css3d, three.
+// ui/panel.js - the car menu (Tab): the car page over the view at 1:1 (setPanel, panelOpen). Uses: carpage, render, three.
 import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
 import * as THREE from 'three';
 import { frame } from '../carpage/frame.js';

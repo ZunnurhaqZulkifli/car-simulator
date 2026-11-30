@@ -1,4 +1,4 @@
-// fx/smoke.js - exhaust smoke, backfire flames, an engine blowing (fumes, oil, steam, the flash). Uses: config, car/body, render, state, carpage/frame, camera, three.
+// fx/smoke.js - exhaust smoke, backfire flames, an engine blowing (fumes, oil, steam, the flash). Uses: config, car, render, state, carpage, camera, three.
 import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
 import * as THREE from 'three';
 import { CAR } from '../config.js';

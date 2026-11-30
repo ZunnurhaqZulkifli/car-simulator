@@ -1,4 +1,4 @@
-// audio.js - this page's own sounds on one AudioContext: the turn signals and their tick (showSignal, relayTick), crashes. Uses: car/body, car/model, settings.
+// audio.js - this page's own sounds on one AudioContext: the turn signals and their tick (showSignal, relayTick), crashes. Uses: car, settings.
 import './world/terrain.js'; // (after its top-level await, as when drive.html was one script)
 import { vol } from './settings.js';
 import { indMats, AMBER_ON, AMBER_OFF } from './car/body.js';

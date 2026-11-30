@@ -1,4 +1,4 @@
-// ui/map.js - the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). Uses: roads, world/stations, world/workshops, state, ui/panel, carpage/frame.
+// ui/map.js - the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). Uses: roads, world, state, ui/panel, carpage.
 import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS } from '../roads/index.js';
 import { state, pitSpot, HOME_SPOT, HOME2_SPOT, HOME4_SPOT, HOME3_SPOT } from '../state.js';
 import { STATIONS } from '../world/stations.js';

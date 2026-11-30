@@ -1,4 +1,4 @@
-// traffic/tick.js - trafficTick: every NPC moved each frame (IDM car-following, lanes, junctions, U-turns), drawn as models near you and boxes further out; npcNear for collisions. Uses: traffic/npcs, traffic/signals, world/streetlights, car/rig, state, config, roads, traffic/lanes, world/build, traffic/drive, car/lights, render, traffic/models, physics/collide, three.
+// traffic/tick.js - trafficTick: every NPC moved each frame (IDM car-following, lanes, junctions, U-turns), drawn as models near you and boxes further out; npcNear for collisions. Uses: traffic/npcs, traffic/signals, world, car, state, config, roads, traffic/lanes, traffic/drive, render, traffic/models, physics, three.
 import * as THREE from 'three';
 import { CAR } from '../config.js';
 import { camera } from '../render.js';

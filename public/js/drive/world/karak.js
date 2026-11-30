@@ -1,4 +1,4 @@
-// world/karak.js - the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. Uses: world/build, roads, world/road-meshes, world/terrain, render, world/sites, world/merge, world/lamps, world/stations, world/workshops, three.
+// world/karak.js - the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. Uses: 8 files of world/, roads, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';

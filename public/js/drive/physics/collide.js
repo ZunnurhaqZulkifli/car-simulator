@@ -1,4 +1,4 @@
-// physics/collide.js - collisions: the car's three circles against the solids and the traffic (collide), a knock with an NPC, a frame's move in short steps. Uses: config, world/build, roads, physics/tyres, three.
+// physics/collide.js - collisions: the car's three circles against the solids and the traffic (collide), a knock with an NPC, a frame's move in short steps. Uses: config, world, roads, physics/tyres, three.
 import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
 import * as THREE from 'three';
 import { CAR } from '../config.js';

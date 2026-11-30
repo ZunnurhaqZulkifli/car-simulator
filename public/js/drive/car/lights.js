@@ -1,4 +1,4 @@
-// car/lights.js - the headlights (SpotLights at the lamps, dipped or high beam), their level per car, high-beam flashing, pop-up lamps (headlightsTick). Uses: car/body, config, carpage/frame, car/model, three.
+// car/lights.js - the headlights (SpotLights at the lamps, dipped or high beam), their level per car, high-beam flashing, pop-up lamps (headlightsTick). Uses: car/body, config, carpage, car/model, three.
 import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
 import * as THREE from 'three';
 import { CAR } from '../config.js';

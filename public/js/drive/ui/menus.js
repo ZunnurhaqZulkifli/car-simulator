@@ -1,4 +1,4 @@
-// ui/menus.js - the garage, mechanic, home and pit menus: their car lists, swapCar, when each opens. Uses: cars, config, state, ui/panel, world/workshops.
+// ui/menus.js - the garage, mechanic, home and pit menus: their car lists, swapCar, when each opens. Uses: cars, config, state, ui/panel, world.
 import { CARS } from '../cars/index.js';
 import { CAR, query } from '../config.js';
 import { startBay, inBay, atHome, inSite, startUg, inPit } from '../state.js';

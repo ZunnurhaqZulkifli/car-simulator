@@ -1,4 +1,4 @@
-// traffic/models.js - the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. Uses: traffic/lanes, render, traffic/npcs, car/body, three.
+// traffic/models.js - the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. Uses: traffic/lanes, render, traffic/npcs, car, three.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

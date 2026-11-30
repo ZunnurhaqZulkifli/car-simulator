@@ -1,4 +1,4 @@
-// weather/sky.js - the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). Uses: car/body, render, weather/state, world/karak-tiles, world/terrain, settings, world/streetlights, world/lamps, physics/tyres, ui/panel, carpage/frame, three.
+// weather/sky.js - the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). Uses: car, render, weather/state, world, settings, physics, ui, carpage, three.
 import * as THREE from 'three';
 import { setWet, setRoadMu } from '../physics/tyres.js';
 import { gfx } from '../settings.js';

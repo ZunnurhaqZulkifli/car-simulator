@@ -1,4 +1,4 @@
-// world/reflectors.js - reflector posts, plates and their glints in the headlights. Uses: roads, world/karak, world/lamps, world/build, render, car/body, car/lights, three.
+// world/reflectors.js - reflector posts, plates and their glints in the headlights. Uses: roads, world/karak, world/lamps, world/build, render, car, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';

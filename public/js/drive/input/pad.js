@@ -1,4 +1,4 @@
-// input/pad.js - the phone pad: its input, link, log, what it is sent. Uses: carpage/frame, input/pad-link, input/look, ui/settings, ui/notice, state, carpage/switches, car/lights, ui/panel, physics/tyres, config, weather/sky, audio, ui/map, teleport.
+// input/pad.js - the phone pad: its input, link, log, what it is sent. Uses: carpage, input/pad-link, input/look, ui, state, car, physics, config, weather, audio, teleport.
 import { CAR } from '../config.js';
 import { driftMode, setDriftMode } from '../physics/tyres.js';
 import { state } from '../state.js';

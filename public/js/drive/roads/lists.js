@@ -1,4 +1,4 @@
-// roads/lists.js - STREETS, JUNCTIONS and ROADS - every road the car can drive on. Uses: roads/city, roads/towns, roads/midtown, roads/westhaven, roads/kuantan, roads/links, roads/carpark, roads/homes, roads/autobahn, roads/mountain, roads/westlink, roads/runway, roads/viewpoint, roads/mechanic, roads/circuit, roads/uturns, roads/village, roads/onramp, roads/nordschleife, roads/depot, roads/fuel, roads/bypass, roads/parks, roads/karak, roads/core, roads/roadside, roads/basement, roads/crossovers.
+// roads/lists.js - STREETS, JUNCTIONS and ROADS - every road the car can drive on. Uses: 28 files of roads/.
 import { makeRoad } from './core.js';
 import { A } from './autobahn.js';
 import { M } from './mountain.js';

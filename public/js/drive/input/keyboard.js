@@ -1,4 +1,4 @@
-// input/keyboard.js - the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. Uses: input/look, audio, ui/panel, camera, ui/map, weather/sky, ui/settings, ui/timers, physics/tyres, carpage/frame, ui/menus, ui/fuel.
+// input/keyboard.js - the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. Uses: input/look, audio, ui, camera, weather, physics, carpage.
 import { setDriftMode, driftMode } from '../physics/tyres.js';
 import { keys, resetLook } from './look.js';
 import { audioOn, signal } from '../audio.js';

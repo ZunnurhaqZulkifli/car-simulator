@@ -1,4 +1,4 @@
-// traffic/lanes.js - TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). Uses: roads, world/karak.
+// traffic/lanes.js - TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). Uses: roads, world.
 import { GB, KK, LP, GH, GU, GA, TL, GD, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KU, KUANTAN_STREETS, A, W, NR, NA, NU, T, TR, K1, K2, K3, BP1, BP2, M, CR, SL, ON, UTURNS, XK, XW, KS, WS, NW, STREETS, RB, eachNear, cells } from '../roads/index.js';
 import { plazaAt } from '../world/karak.js';
 // Traffic on every road: cars in lane - keeping left - at each road's pace, slowing for bends and for what's ahead in

@@ -1,4 +1,4 @@
-// roads/fuel.js - fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). Uses: roads/karak, roads/links, roads/core, roads/homes, roads/autobahn, roads/roadside, roads/westhaven, roads/kuantan, three.
+// roads/fuel.js - fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). Uses: 8 files of roads/, three.
 import * as THREE from 'three';
 import { bayAt, nearestSample, makeRoad } from './core.js';
 import { A_STATIONS, A } from './autobahn.js';

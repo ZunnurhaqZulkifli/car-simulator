@@ -1,4 +1,4 @@
-// car/suspension.js - the body on its springs: pitch, roll and bounce (suspension), the steering wheel's and wheels' turn; the camera's yaw and pitch state. Uses: state, input/look, config, physics/tyres, carpage/frame, car/body, three.
+// car/suspension.js - the body on its springs: pitch, roll and bounce (suspension), the steering wheel's and wheels' turn; the camera's yaw and pitch state. Uses: state, input, config, physics, carpage, car/body, three.
 import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
 import * as THREE from 'three';
 import { CAR } from '../config.js';

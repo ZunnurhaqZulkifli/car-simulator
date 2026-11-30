@@ -1,4 +1,4 @@
-// car/rig.js - the semi-trailer, for a car with `trailer` (the Actros): built from its model, dragged after the kingpin (rigStep), posed, its span (rigSpan). Uses: config, car/model, car/body, world/build, render, state, roads, world/terrain, three.
+// car/rig.js - the semi-trailer, for a car with `trailer` (the Actros): built from its model, dragged after the kingpin (rigStep), posed, its span (rigSpan). Uses: config, car/model, car/body, world, render, state, roads, three.
 import * as THREE from 'three';
 import { CAR } from '../config.js';
 import { texQuality, scene } from '../render.js';

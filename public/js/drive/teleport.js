@@ -1,4 +1,4 @@
-// teleport.js - teleport(): the car set down somewhere, stopped, facing along the road (the teleport menu's buttons, the pad, probes). Uses: ui/map, carpage/frame, state, car/suspension, camera, input/look, car/rig, fx/skids, ui/timers.
+// teleport.js - teleport(): the car set down somewhere, stopped, facing along the road (the teleport menu's buttons, the pad, probes). Uses: ui, carpage, state, car, camera, input, fx.
 import { state } from './state.js';
 import { rigReset } from './car/rig.js';
 import { orbitYaw } from './input/look.js';

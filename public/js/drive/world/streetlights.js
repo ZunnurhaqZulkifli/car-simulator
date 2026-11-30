@@ -1,4 +1,4 @@
-// world/streetlights.js - street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car). Uses: world/lamps, car/body, render, roads, three.
+// world/streetlights.js - street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car). Uses: world/lamps, car, render, roads, three.
 import './terrain.js'; // (after its top-level await, as when drive.html was one script)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

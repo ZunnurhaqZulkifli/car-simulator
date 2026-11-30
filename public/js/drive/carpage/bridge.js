@@ -1,4 +1,4 @@
-// carpage/bridge.js - the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. Uses: carpage/frame, car/lights, fx/smoke, audio, physics/tyres, ui/panel, render/css3d, config, input/keyboard, input/look, input/pad-link, input/pad, cars, render, three.
+// carpage/bridge.js - the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. Uses: carpage/frame, car, fx, audio, physics, ui, render, config, input, cars, three.
 import * as THREE from 'three';
 import { CARS } from '../cars/index.js';
 import { CAR, TEST_DRIVE } from '../config.js';

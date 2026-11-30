@@ -1,4 +1,4 @@
-// roads/roadside.js - the roadside aprons: fuel stations, workshops, the Genting sights, Kuantan's car parks. Uses: roads/links, roads/nordschleife, roads/westhaven, roads/karak, roads/kuantan, roads/core.
+// roads/roadside.js - the roadside aprons: fuel stations, workshops, the Genting sights, Kuantan's car parks. Uses: 6 files of roads/.
 import KARAK from '../../karak.js?v=6';
 import { nearestSample, apron } from './core.js';
 import { K1 } from './links.js';

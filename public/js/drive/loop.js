@@ -1,4 +1,4 @@
-// loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. Uses: roads, world/karak-tiles, render, settings, world/ferris, world/karak, carpage/frame, ui/panel, state, car/suspension, input/pad-link, input/pad, physics/tyres, input/look, camera, carpage/switches, car/rig, physics/collide, audio, world/terrain, car/body, config, car/lights, car/model, fx/smoke, fx/skids, ui/fuel, ui/menus, world/basement, render/css3d, weather/sky, world/reflectors, traffic/tick, car/parked, ui/timers, ui/map, ui/telemetry, ui/settings, three.
+// loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. Uses: roads, world, render, settings, carpage, ui, state, car, input, physics, camera, audio, config, fx, weather, traffic, three.
 import * as THREE from 'three';
 import { CAR } from './config.js';
 import { setHD, HD0, steerInput, drift, driftMode, roadGrip, HD, CH, roadMu, wet, tyreWet } from './physics/tyres.js';

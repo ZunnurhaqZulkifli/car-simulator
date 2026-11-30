@@ -1,4 +1,4 @@
-// fx/skids.js - skid marks (one dynamic mesh) and tyre smoke (tyres). Uses: render, fx/smoke, camera, carpage/frame, car/body, world/terrain, state, three.
+// fx/skids.js - skid marks (one dynamic mesh) and tyre smoke (tyres). Uses: render, fx/smoke, camera, carpage, car, world, state, three.
 import * as THREE from 'three';
 import { scene } from '../render.js';
 import { state } from '../state.js';

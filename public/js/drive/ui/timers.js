@@ -1,4 +1,4 @@
-// ui/timers.js - the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. Uses: roads, config, cars, physics/tyres, state, ui/map, three.
+// ui/timers.js - the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. Uses: roads, config, cars, physics, state, ui/map, three.
 import * as THREE from 'three';
 import { CARS } from '../cars/index.js';
 import { CAR } from '../config.js';

@@ -1,4 +1,4 @@
-// traffic/signals.js - traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. Uses: roads, traffic/lanes, traffic/npcs, world/road-meshes, world/build, car/body, render, three.
+// traffic/signals.js - traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. Uses: roads, traffic/lanes, traffic/npcs, world, car, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, camera } from '../render.js';

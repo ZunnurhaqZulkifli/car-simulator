@@ -198,7 +198,12 @@ const modulePath = m => path.join(DIR, m.file);
 for (const m of mods) {
   const file = path.join(DIR, m.file), lines = [];
   const needs = [...m.uses.keys()].map(t => barrelOf(t.file) && path.dirname(m.file) !== path.dirname(t.file) ? barrelOf(t.file) : t);
-  const deps = [...new Set([...needs.map(t => short(t.file)), ...[...m.ext].map(n => ({ THREE: 'three' }[n] ?? null)).filter(Boolean)])];
+  // (the header names the layers it uses - a folder, or a top-level module; the imports below say exactly what. Within
+  // its own folder, the files)
+  const layer = t => path.dirname(t.file) === path.dirname(m.file) && path.dirname(m.file) !== '.' ? short(t.file) : short(t.file).split('/')[0];
+  let deps = [...new Set([...needs.map(layer), ...[...m.ext].map(n => ({ THREE: 'three' }[n] ?? null)).filter(Boolean)])];
+  const own = deps.filter(d => d.includes('/'));
+  if (own.length > 5) deps = [`${own.length} files of ${path.dirname(m.file)}/`, ...deps.filter(d => !d.includes('/'))];
   lines.push(`// ${m.file} - ${m.about}${deps.length ? ` Uses: ${deps.join(', ')}.` : ''}`);
   if (m.note) lines.push(...m.note.split('\n').map(l => '// ' + l));
   for (const a of m.waitsFor ?? []) lines.push(`import '${rel(file, modulePath(a))}'; // (after its top-level await, as when drive.html was one script)`);

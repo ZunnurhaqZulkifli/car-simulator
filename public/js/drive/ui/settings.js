@@ -1,4 +1,4 @@
-// ui/settings.js - the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. Uses: settings, render, input/pad-link, ui/panel, carpage/frame, input/look.
+// ui/settings.js - the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. Uses: settings, render, input, ui/panel, carpage.
 import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
 import { gfx, keep, GFX_OPTS, CAM_RANGE, camSet, vol, CAM0, AUDIO0 } from '../settings.js';
 import { renderer, texQuality, camera } from '../render.js';

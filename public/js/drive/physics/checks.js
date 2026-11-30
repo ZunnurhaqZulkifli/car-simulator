@@ -1,4 +1,4 @@
-// physics/checks.js - collision self-checks: walls stop the car, every lane clear of solids, every car's U-turn at the Ring road, a rig's swept path round the depot and house loops, the basement's bays. Uses: physics/collide, roads, config, world/build, cars, physics/tyres, world/terrain.
+// physics/checks.js - collision self-checks: walls stop the car, every lane clear of solids, every car's U-turn at the Ring road, a rig's swept path round the depot and house loops, the basement's bays. Uses: physics/collide, roads, config, world, cars, physics/tyres.
 import { CARS, PARKED } from '../cars/index.js';
 import { CAR } from '../config.js';
 import { MAX_STEER } from './tyres.js';
