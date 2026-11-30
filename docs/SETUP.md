@@ -149,16 +149,24 @@ Each car's own keys (xDrive, DSC, M modes, maps, Drivelogic…) are listed on it
 
 - **Places:**
   - **The mechanic:** stop in the workshop by home. Servicing and engine repairs happen only there.
-  - **Fuel:** stop at a pump with the engine off to refuel. In the home garage and the basement's bays the fuel comes
-    from the house's own 1,500 L tank, kept in the database and shared by every car (the HUD, in the garage and anywhere
-    in the basement, and the home menu show the litres left; run `php artisan migrate` after updating, for its
-    `home_tank` table).
+  - **Fuel:** stop at a pump with the engine off to refuel. The car takes the fuel its engine runs (diesel, or the petrol
+    grade in its tuning page's fuel slot: RON 95, 98, 102 or E85) from that place's own stock: the house holds 1,500 L
+    of each fuel (its garage and the basement's bays), every fuel station and pit lane 44,000 L of each. An empty tank
+    turns the car away. The stock is in the database (`fuel_tanks`) and shared by every car; the HUD at the pump shows
+    the fuel being drawn and every fuel's litres. Run `php artisan migrate` after updating: it moves the old `home_tank`
+    litres into the house's RON 95 and starts the house's other fuels full.
+  - **Fuel runs:** drive the Actros (it starts at the fuel depot) under the depot's gantry and stop: its fuel menu opens.
+    Pick a fuel and switch the engine off to load it, up to 44,000 L (one fuel a load: unload all of it before you
+    change - at a tanker bay, or back at the depot with *Unload all* in its menu, engine off). Then stop in a tanker bay with the engine off to unload into that place's tank of the same fuel: the house's
+    bay is down the new road off the valley road just east of the drive (teleport: *House tanker bay*), and every fuel
+    station has a lay-by with five big tanks behind it.
   - **The home garage:** stop in it for servicing, tuning, handling and the dyno. A basement bay with the engine off
     has the same menu, plus the car list.
   - **Swapping cars:** drive through the home garage and down the ramp to the basement, stop in a bay and switch the
     engine off; or stop in a car park bay, the Westhaven home's garage or a pit garage.
 - **Teleport** (`` ` ``): the racetrack and the Nordschleife (each with its pits), the mountain viewpoint, the
-  autobahn, the airfield, home, the city, Midtown, Southgate, the car park roof, the village, the mechanic.
+  autobahn, the airfield, home, the city, Midtown, Southgate, the car park roof, the village, the mechanic, the fuel
+  depot, the house's tanker bay.
 - **Time & weather** (`\`):
   - Dawn, Day, Dusk or Night, with a clock that runs a day in 24 minutes.
   - The four seasons.
