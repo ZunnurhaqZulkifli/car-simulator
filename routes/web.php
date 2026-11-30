@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\CarSimController;
+use App\Http\Controllers\DriveController;
 use App\Http\Controllers\FuelTankController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [CarSimController::class, 'index'])->name('menu');
+Route::get('/drive/modules.js', [DriveController::class, 'modules'])->name('drive.modules'); // (drive.html's modules, each ?v=<mtime>)
 Route::get('/upload', [CarSimController::class, 'create'])->name('car.create');
 Route::post('/upload', [CarSimController::class, 'store'])->name('car.store');
 Route::get('/manage', [CarSimController::class, 'manage'])->name('car.manage');
