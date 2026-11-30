@@ -27,5 +27,6 @@ export * from './bypass.js';
 export * from './roadside.js';
 export * from './depot.js';
 export * from './fuel.js';
+// (a new road's file goes above this line: lists.js and cells.js take in every road made before them)
 export * from './lists.js';
 export * from './cells.js';

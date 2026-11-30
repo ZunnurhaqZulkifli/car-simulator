@@ -1,7 +1,7 @@
 // world/road-meshes.js - the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. Uses: render, world/build, roads, three.
 import * as THREE from 'three';
 import { scene } from '../render.js';
-import { A, A_STATIONS, EXIT1, EXIT2, K1, K2, UTURNS, WS, XK, XW, NW, KS, EXIT3, K3, nearestSample, ON, SIDE, SIGHTS, FUEL_SITES, HT, M, V, CR, SL, VIL, VL, NA, NU, naAt, BP1, BP2, D, D2, D3, D4, S, AV, RB, ROUND, TR, TD, W, JUNCTIONS, STREETS } from '../roads/index.js';
+import { A, A_STATIONS, EXIT1, EXIT2, K1, K2, UTURNS, WS, XK, XW, NW, KS, EXIT3, K3, nearestSample, ON, SIDE, SIGHTS, FUEL_SITES, HT, M, V, CR, SL, VIL, VL, NA, NU, naAt, BP1, BP2, D, D2, D3, D4, S, AV, RB, ROUND, TR, TD, W, JUNCTIONS, STREETS, ADDED } from '../roads/index.js';
 import { strip, awayFrom, paint, dashed, nearStation, spot, opens, setBatch, endBatch, solid } from './build.js';
 export const ground = new THREE.Mesh(new THREE.PlaneGeometry(130000, 130000), new THREE.MeshLambertMaterial({ color: 0x5a7a4a }));
 ground.rotation.x = -Math.PI / 2;
@@ -65,13 +65,14 @@ for (const U of UTURNS) {
 // two-lane roads: dashed centre line, gravel shoulders, guardrails, and skirts down their edges into the ditch beside
 // them; open(i, side) says where an edge opens for a road joining it
 export function twoLane(r, open = () => false, rails = () => true) {
+  const joins = (i, s) => open(i, s) || ADDED.some(a => a !== r && [a.P[0], a.P[a.N]].some(p => Math.hypot(r.P[i].x - p.x, r.P[i].z - p.z) < 24)); // (and where an added road ends on it)
   strip(r, -4.5, 0.01, 4.5, 0.01, 0x3a3a3c);
   paint(r, 0, 0.15, dashed);
   for (const s of [1, -1]) {
     strip(r, s * 4.5, 0.008, s * 5.6, 0.008, 0x77706a);
     strip(r, s * 5.6, -2.5, s * 5.6, 0.008, 0x5f574d);
-    paint(r, s * 3.6, 0.15, i => !open(i, s));
-    strip(r, s * 5.2, 0, s * 5.2, 0.75, 0x9aa0a6, i => rails(i) && !open(i, s));
+    paint(r, s * 3.6, 0.15, i => !joins(i, s));
+    strip(r, s * 5.2, 0, s * 5.2, 0.75, 0x9aa0a6, i => rails(i) && !joins(i, s));
   }
 }
 export const sideSpots = r => [...SIDE, ...Object.values(SIGHTS)].filter(p => p.r === r).map(p => spot(p.apron, 1, p.half + 4)); // its roadside aprons
@@ -170,3 +171,5 @@ endBatch();
   sculpture.rotation.y = Math.PI / 4; // square to neither street, so it reads as a ring from every way in
   scene.add(island, basin, water, sculpture);
 }
+// the roads added since the split (roads/core.js, addRoad): two-lane, no rails within 25 m of their ends, where they join
+for (const r of ADDED) twoLane(r, undefined, i => awayFrom(r, r.P[0], 25)(i) && awayFrom(r, r.P[r.N], 25)(i));

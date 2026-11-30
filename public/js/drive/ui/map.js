@@ -1,5 +1,5 @@
 // ui/map.js - the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). Uses: roads, world, state, ui/panel, carpage.
-import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS } from '../roads/index.js';
+import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS, ADDED } from '../roads/index.js';
 import { state, pitSpot, HOME_SPOT, HOME2_SPOT, HOME4_SPOT, HOME3_SPOT } from '../state.js';
 import { STATIONS } from '../world/stations.js';
 import { SHOPS } from '../world/workshops.js';
@@ -13,7 +13,7 @@ import { panelOpen } from './panel.js';
 export const mapEl = document.getElementById('map'), map = mapEl.getContext('2d'), MW = mapEl.clientWidth, MH = mapEl.clientHeight;
 mapEl.width = MW * devicePixelRatio;
 mapEl.height = MH * devicePixelRatio;
-export const MAP_ROADS = [A, M, K1, K2, K3, RW, ...STREETS, T, TR, PL, CR, SL, VL, ON, NR, NPL, NA, NU, TD, HT, BP1, BP2, DS, W, XK, XW, KS, WS, NW, ...KARAK_ROADS, KU];
+export const MAP_ROADS = [A, M, K1, K2, K3, RW, ...STREETS, T, TR, PL, CR, SL, VL, ON, NR, NPL, NA, NU, TD, HT, BP1, BP2, DS, W, XK, XW, KS, WS, NW, ...KARAK_ROADS, KU, ...ADDED.filter(r => r.added.map)];
 // its marked spots, by kind (the names are the phone pad map's legend)
 export const MARKER_KINDS = [['Fuel', '#2ecc71', STATIONS], ['Home & car park', '#4fa8ff', [...HOMES, { x: CP.x1, z: (CP.z0 + CP.z1) / 2 }]],
   ['Mechanic & pits', '#ff8c1a', [...SHOPS, ...PITS]], ['Sights & views', '#ffd23f', [V.P[Math.round(V.N / 2)], ...Object.values(SIGHTS).map(p => p.apron.P[p.apron.N]), ...KQ_PARKS.map(p => p.apron.P[p.apron.N])]], ['Start lines', '#ffffff', [T.P[ISF], NR.P[RIG]]], ['Village', '#c08a5a', [VIL]],
@@ -158,7 +158,7 @@ export const ovPath = parts => { // whole roads, or [road, which samples] - each
   return path;
 };
 export const OV_KINDS = [ // [legend, colour, roads, width (m), at least (px)], drawn in this order
-  ['Runway', '#5d636b', [RW], 60, 4], ['Streets', '#878d94', STREETS, 9, 1.2], ['Links & mountain roads', '#d4d4d4', [K1, K2, K3, TR, BP1, BP2, NA, TD, HT, M, CR, SL, VL, DS, GH, GU, GA, TL, GD, EC], 11, 1.6],
+  ['Runway', '#5d636b', [RW], 60, 4], ['Streets', '#878d94', STREETS, 9, 1.2], ['Links & mountain roads', '#d4d4d4', [K1, K2, K3, TR, BP1, BP2, NA, TD, HT, M, CR, SL, VL, DS, GH, GU, GA, TL, GD, EC, ...ADDED.filter(r => r.added.map)], 11, 1.6],
   ['Highway', '#2ec4b6', [[W, W.hw], GB, KU], 16, 2.2], ['Autobahn & expressways', '#3d8bfd', [A, [W, i => !W.hw(i)], KK, LP], 34, 3], ['Racetracks', '#ff4f4f', [T, PL, NR, NPL], 14, 2.2],
   ['Ramps & flyovers', '#ffb020', [ON, ...UTURNS, NU, XK, XW, KS, WS, NW, EX1, EN1, EX2, EN2, JR, RR, GRR], 9, 1.6]].map(([name, color, roads, m, px]) => ({ name, color, m, px, path: ovPath(roads) }));
 export const ovEl = document.getElementById('overview'), ovCv = document.getElementById('ov-map'), ovG = ovCv.getContext('2d');

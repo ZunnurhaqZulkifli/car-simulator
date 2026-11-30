@@ -1,5 +1,5 @@
 // roads/lists.js - STREETS, JUNCTIONS and ROADS - every road the car can drive on. Uses: 28 files of roads/.
-import { makeRoad } from './core.js';
+import { makeRoad, ADDED } from './core.js';
 import { A } from './autobahn.js';
 import { M } from './mountain.js';
 import { atK2, K1, K2 } from './links.js';
@@ -38,4 +38,4 @@ export const JUNCTIONS = [
 export const ROADS = [A, M, K1, K2, K3, RW, D, Y, V, S, ...STREETS, T, TR, PL, PG, ...UTURNS, CR, SL, VL, ON, NR, NPL, NPG, NA, NU, TD, TDA, HT, ...FUEL_SITES.map(f => f.lane), BP1, BP2, DP, DS, MP, W, ...KARAK_ROADS, KU, D3, Y3, D4, Y4, ...['gombakToll', 'gentingToll', 'karakToll', 'kuantanToll'].map(n => {
   const { r, i } = KP[n], w = r === GH ? 22 : 36; // (over its widest: the booths)
   return Object.assign(makeRoad(Array.from({ length: 31 }, (_, k) => i - 60 + 4 * k).map(j => [r.P[j].x, r.P[j].y, r.P[j].z]), false, w, 0.05), { plaza: true });
-}), D2, Y2, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron), ...KQ_PARKS.map(p => p.apron), ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW];
+}), D2, Y2, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron), ...KQ_PARKS.map(p => p.apron), ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW, ...ADDED]; // (ADDED: roads/core.js)

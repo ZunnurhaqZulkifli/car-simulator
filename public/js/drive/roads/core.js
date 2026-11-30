@@ -80,3 +80,8 @@ export const edgeOf = (r, x, z, from, out = 0) => { // road r's asphalt edge nea
 export const apron = (r, i, len, half, s = 1) => makeRoad([0, 1, 2, 3].map(k => [r.P[i].x + s * r.L[i].x * len * k / 3, r.P[i].y, r.P[i].z + s * r.L[i].z * len * k / 3]), false, half, 0.05);
 export const bayAt = (r, i) => { const t = r.curve.getTangentAt(i / r.N); return { x: r.P[i].x, y: r.P[i].y, z: r.P[i].z, heading: Math.atan2(t.x, t.z), i }; };
 export const CELL = 40; // (CAR_R: half the car's width; CELL: the cells' size - the roads' too, roads/cells.js)
+// roads added since the split (docs/DRIVE-MODULES.md, adding a road): a road's file makes it with makeRoad and hands it
+// to addRoad - it's then driven on (ROADS), drawn two-lane (world/road-meshes.js), on the maps (unless map: false) and,
+// given traffic (a TRAFFIC row without its roads: [lanes, both ways, km/h, cars per km, grip, fast km/h]), driven by NPCs
+export const ADDED = [];
+export const addRoad = (road, { traffic = null, map = true } = {}) => (ADDED.push(Object.assign(road, { added: { traffic, map } })), road);
