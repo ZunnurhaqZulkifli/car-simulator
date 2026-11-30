@@ -276,11 +276,12 @@ class CarSimController extends Controller
                 "$at.$c.*" => ['numeric', 'between:-100,3000'],
             ])->all(),
             // the gearbox: a ratio, a full-throttle shift point (rpm, 0 = the global one) and a torque limit (Nm, 0 = none) per gear
-            "$at.gears" => ['array', 'max:10'],
-            "$at.gears.*" => ['numeric', 'between:0.3,8'],
-            "$at.gearShift" => ['array', 'max:10'],
+            // - up to the truck's 16 (the Actros's G 240-16, 11.72 in first)
+            "$at.gears" => ['array', 'max:16'],
+            "$at.gears.*" => ['numeric', 'between:0.3,15'],
+            "$at.gearShift" => ['array', 'max:16'],
             "$at.gearShift.*" => ['numeric', 'between:0,12000'],
-            "$at.gearTq" => ['array', 'max:10'],
+            "$at.gearTq" => ['array', 'max:16'],
             "$at.gearTq.*" => ['numeric', 'between:0,3000'],
             "$at.rev" => ['numeric', 'between:1000,12000'],
             "$at.shift" => ['numeric', 'between:1000,12000'],

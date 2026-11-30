@@ -1121,11 +1121,11 @@
     { dur:0.32, kick:0 }, { dur:0.25, kick:0 }, { dur:0.19, kick:0.05 }, { dur:0.14, kick:0.1 }, { dur:0.10, kick:0.18 }, { dur:0.065, kick:0.28 },
   ];
   const DL_D = [
-    { up0:1.9, up1:5.2, coast:1.2, part:2.0, kd:0.95, liftUp:true,  dur:0.42 },
-    { up0:2.2, up1:6.0, coast:1.4, part:2.4, kd:0.92, liftUp:true,  dur:0.36 },
-    { up0:2.6, up1:6.8, coast:1.7, part:2.9, kd:0.88, liftUp:true,  dur:0.30 },
-    { up0:3.1, up1:7.5, coast:2.2, part:3.5, kd:0.84, liftUp:false, dur:0.24 },
-    { up0:3.8, up1:8.0, coast:2.8, part:4.2, kd:0.80, liftUp:false, dur:0.18 },
+    { up0:1.9, up1:5.2, coast:1.2, liftUp:true,  dur:0.42 },
+    { up0:2.2, up1:6.0, coast:1.4, liftUp:true,  dur:0.36 },
+    { up0:2.6, up1:6.8, coast:1.7, liftUp:true,  dur:0.30 },
+    { up0:3.1, up1:7.5, coast:2.2, liftUp:false, dur:0.24 },
+    { up0:3.8, up1:8.0, coast:2.8, liftUp:false, dur:0.18 },
   ];
 
   const dynoGraphWrap = $('dyno-graph-wrap');
@@ -1524,14 +1524,15 @@
     let g = gearIdx < 0 ? pickGearForSpeed(speed) : gearIdx;
     if(shift || shiftCooldown > 0 || CarDyno.hold) return g;
     const cur = Math.max(gearRpm(g, speed), rpmK);
-    // floored past the kickdown point: drop to the lowest gear that won't over-rev, blipping down
-    if(!CarDyno.on && pedalRaw >= dl.kd && pedalRaw - throttleTrend > 0.15 && g > 0){
-      for(let c=0; c<g; c++) if(gearRpm(c, speed) <= SHIFT_K - 0.6) return c;
-    }
     const kick = pedalRaw >= 0.97;
-    const upThr = Math.min(SHIFT_K, kick ? SHIFT_K : dl.up0 + torqueReq*(dl.up1 - dl.up0));
+    const upK = (c, p = torqueReq) => Math.min(SHIFT_K, kick ? SHIFT_K : dl.up0 + p*(dl.up1 - dl.up0));
+    // tip-in / kickdown (CarService.tipIn): asked for more than this gear can give, it drops one or several at once;
+    // through the detent (floored) to the lowest gear that won't over-rev
+    const tipG = CarDyno.on ? g : CarService.tipIn({ g, pedal: torqueReq, lead: pedalRaw - throttleTrend, gap: 0.15, floored: kick,
+      rpm: c => gearRpm(c, speed), tq: torqueAt, ratio: c => GEAR_RATIOS[c], up: upK, max: SHIFT_K - 0.6 });
+    if(tipG !== g) return tipG;
+    const upThr = upK();
     if(torqueReq > 0.02 && cur >= upThr && g < 6) return g + 1;
-    if(torqueReq > 0.55 && cur < dl.part && g > 0 && gearRpm(g-1, speed) < upThr - 0.3) return g - 1;
     if(dl.liftUp && zeroThrottleTime > 0.6 && !braking && g < 6 && gearRpm(g+1, speed) >= dl.coast + 0.6) return g + 1;
     if(g > 0 && cur < dl.coast && (zeroThrottleTime > 0.3 || braking) && gearRpm(g-1, speed) < SHIFT_K - 0.8) return g - 1;
     if(speed < 4 && g > 0) return 0;

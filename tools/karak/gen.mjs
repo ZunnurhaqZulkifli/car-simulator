@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { load, route, dist, metres } from './osm.mjs';
 import { preload, elev } from './dem.mjs';
+import { kuantan } from './town.mjs';
 import * as THREE from './.cache/three.module.js';
 
 const OUT = process.env.OUT ? new URL(`file://${process.env.OUT}/`) : new URL('../../public/js/', import.meta.url); // (OUT=<dir>: somewhere else, to compare)
@@ -38,18 +39,22 @@ function resample(pts, step) {
   return out;
 }
 // the middle of a dual carriageway: each point of one way's line (resampled) paired with the nearest of the other's,
-// going the other way, within `apart` m (where they part further, the one way's own line); then smoothed over ~60 m
+// going the other way, within `apart` m (where they part further, the one way's own line, eased over ~2 x apart m either
+// side: a hard switch stepped the line apart / 2 sideways in 10 m, a 30-degree kink); then smoothed over ~60 m
 function middle(one, other, apart = 120, step = 10) {
   const a = resample(one, step), b = resample(other, step).reverse();
   let j = 0;
-  const mid = a.map(p => {
+  const half = a.map(p => { // halfway to the other's paired point, or null where they part
     let best = j, bd = Infinity;
     for (let k = Math.max(0, j - 30); k < Math.min(b.length, j + 200); k++) { const d = dist(p, b[k]); if (d < bd) { bd = d; best = k; } }
-    if (bd > apart) return p;
+    if (bd > apart) return null;
     j = best;
-    return P((p.lat + b[best].lat) / 2, (p.lon + b[best].lon) / 2);
+    return [(b[best].lat - p.lat) / 2, (b[best].lon - p.lon) / 2];
   });
-  return smooth2(mid, 3);
+  const r = Math.round(apart / step), box = w => w.map((_, i) => { let t = 0, n = 0; for (let k = Math.max(0, i - r); k <= Math.min(w.length - 1, i + r); k++) { t += w[k]; n++; } return t / n; });
+  const w = box(box(half.map(h => h ? 1 : 0)));
+  const ok = half.flatMap((h, i) => h ? [i] : []), held = half.map((h, i) => h ?? (ok.length ? half[ok.reduce((q, k) => Math.abs(k - i) < Math.abs(q - i) ? k : q)] : [0, 0])); // (where they part: the nearest paired offset, faded by w)
+  return smooth2(a.map((p, i) => P(p.lat + held[i][0] * w[i], p.lon + held[i][1] * w[i])), 3);
 }
 const smooth2 = (pts, r) => pts.map((p, i) => {
   if (i === 0 || i === pts.length - 1) return p;
@@ -119,6 +124,25 @@ function every(pts, step) {
   if (Math.hypot(out.at(-1)[0] - pts.at(-1)[0], out.at(-1)[1] - pts.at(-1)[1]) > step * 0.3) out.push(pts.at(-1));
   return out;
 }
+const everyTo = (pts, step) => { const out = every(pts, step); out[out.length - 1] = pts.at(-1); return out; }; // (its end kept: every's stops up to 3 m short, off where the next road starts)
+// a line's corners rounded without pulling its bends in (smoothing its points would: a 10 m hairpin down to 7): its
+// heading every 1 m smoothed over ~sigma m and the line walked again, then what that walk drifted off the old line (a
+// cut corner moves all after it) taken back, smoothed over ~12 sigma; its ends where they were. [x, z] every 1 m
+function roundLine(pts, sigma) {
+  const d = every(pts, 1), n = d.length, len = [], hd = [];
+  for (let k = 1; k < n; k++) {
+    len.push(Math.hypot(d[k][0] - d[k - 1][0], d[k][1] - d[k - 1][1]));
+    const a = Math.atan2(d[k][1] - d[k - 1][1], d[k][0] - d[k - 1][0]), b = hd.at(-1);
+    hd.push(hd.length ? b + Math.atan2(Math.sin(a - b), Math.cos(a - b)) : a); // (unwrapped)
+  }
+  const blur = (v, sg) => { const r = Math.ceil(3 * sg), w = Array.from({ length: 2 * r + 1 }, (_, j) => Math.exp(-((j - r) ** 2) / (2 * sg * sg))), t = w.reduce((a, b) => a + b);
+    return v.map((_, k) => w.reduce((a, wj, j) => a + v[Math.min(Math.max(k + j - r, 0), v.length - 1)] * wj, 0) / t); };
+  const h = blur(hd, sigma), q = [d[0]];
+  for (let k = 0; k < h.length; k++) q.push([q[k][0] + Math.cos(h[k]) * len[k], q[k][1] + Math.sin(h[k]) * len[k]]);
+  const ex = blur(d.map((p, k) => p[0] - q[k][0]), 12 * sigma), ez = blur(d.map((p, k) => p[1] - q[k][1]), 12 * sigma), r = q.map((p, k) => [p[0] + ex[k], p[1] + ez[k]]);
+  const a = [d[0][0] - r[0][0], d[0][1] - r[0][1]], b = [d[n - 1][0] - r[n - 1][0], d[n - 1][1] - r[n - 1][1]];
+  return r.map((p, k) => [p[0] + a[0] * (1 - k / (n - 1)) + b[0] * k / (n - 1), p[1] + a[1] * (1 - k / (n - 1)) + b[1] * k / (n - 1)]);
+}
 const clip = (pts, c, r, end) => { // drop the end of a line inside the circle (c, r) and finish it on the circle
   const inside = p => Math.hypot(p[0] - c[0], p[1] - c[1]) < r;
   const a = end ? [...pts] : [...pts].reverse();
@@ -135,6 +159,16 @@ const gbPts = [[2580, 7.5], [2580, 120], [2580, 250], [2580, 340], [2578, 440], 
   [2340, 4400], ...bez2([2340, 4400], [-0.05, 1], [1500, 5500], [-1, 0.02], 700, 14), ...bez2([1500, 5500], [-1, 0.02], kkStart, kkDir, 500, 12)];
 
 const nearest = (pts, q) => { let b = 0, bd = Infinity; pts.forEach((p, k) => { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (d < bd) { bd = d; b = k; } }); return b; };
+const footOn = (pts, q) => { // [distance, segment, fraction along it, the point] at the foot of the perpendicular from q
+  const k = nearest(pts, q);
+  let best = [Infinity];
+  for (const j of [k - 1, k]) {
+    if (j < 0 || j + 1 >= pts.length) continue;
+    const [a, b] = [pts[j], pts[j + 1]], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (dx * dx + dz * dz))), f = [a[0] + dx * t, a[1] + dz * t], d = Math.hypot(q[0] - f[0], q[1] - f[1]);
+    if (d < best[0]) best = [d, j, t, f];
+  }
+  return best;
+};
 const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 // R's slip onto the eastbound carriageway (EN2), drawn: OSM's runs between the real road's two carriageways, which are
 // one road here, so it zigzagged over it. East out of R, over the expressway at 60 degrees, round east alongside its
@@ -148,7 +182,7 @@ function en2Line() {
   return [R0, A, ...bez2(A, [-1, 0], Pa, d, 70, 12), Pb, ...bez2(Pb, d, at(c + 14, 26), side(c + 14)[2], 60, 10), ...run];
 }
 const ROADS = { // world [x, z] lines every 10 m
-  GB: every(gbPts, 10), KK: KKw, LP: every(LPw, 10),
+  GB: every(gbPts, 10), KK: every(KKw, 10), LP: every(LPw, 10),
   GH: every(xz(realGH), 10), GU: every(xz(realGU), 10), GA: every(xz(realGA), 10), TL: every(xz(realTL), 10), GD: every(xz(realGD), 10),
   EX1: every(xz(realEX1), 10), EN1: every(xz(realEN1), 10), EC: every(xz(realEC), 10), EX2: every(xz(realEX2), 10), EN2: every(en2Line(), 10),
 };
@@ -200,6 +234,16 @@ function toRing(name, end, g, ang) {
   else { const j = k + 6; ROADS[name] = every([C, ...bez2(C, u, r[j], unit2(r[j], r[j + 1]), 25, 8), ...r.slice(j + 1)], 10); }
 }
 toRing('EX1', 1, RINGS.J, 70 * Math.PI / 180); toRing('EN1', 0, RINGS.J, -5 * Math.PI / 180);
+// the Genting road's corners rounded: OSM's lines bend at their nodes (49 degrees at one on the loop round the top, 36
+// on GH by J: R 10 m kinks in a 40 km/h road). The way up, the loop and the way down as one line, so where one gives way
+// to the next (16 and 7 degrees) is rounded too
+for (const n of ['GH', 'GU', 'EC']) ROADS[n] = every(roundLine(ROADS[n], 8), 10);
+{
+  const parts = ['GA', 'TL', 'GD'], line = parts.flatMap(n => ROADS[n]), s = arc(line), d = roundLine(line, 8);
+  let k = 0;
+  const cuts = parts.map(n => { k += ROADS[n].length; return k; }).slice(0, -1).map(j => Math.round((s[j - 1] + s[j]) / 2)); // (each between one's end and the next's start)
+  parts.forEach((n, j) => { ROADS[n] = everyTo(d.slice(j ? cuts[j - 1] : 0, j < cuts.length ? cuts[j] + 1 : d.length), 10); });
+}
 // the way up and the way down from S: off and onto the dual carriageway's lanes (2+2: its middle 4 m either side)
 for (const [name, end, side] of [['GA', 0, 1], ['GD', 1, -1]]) {
   const r = ROADS[name], g = ROADS.GU, k = g.length - 1, L = leftOf(g, k), want = [g[k][0] + L[0] * side * 4, g[k][1] + L[1] * side * 4];
@@ -210,6 +254,20 @@ apart('GA', 'GD', 13, 0); // (the ways up and down out of S, side by side at fir
 { // the way down starts where the loop round the top ends
   const r = ROADS.GD, t = ROADS.TL.at(-1), dx = t[0] - r[0][0], dz = t[1] - r[0][1], s = arc(r);
   ROADS.GD = r.map((q, j) => { const w = 1 - ease(s[j] / 60); return [q[0] + dx * w, q[1] + dz * w]; });
+}
+// and off S's lanes on GU's own heading, curving onto their lines by 80 m out (they left at 44 degrees, in one step)
+for (const [name, end, side] of [['GA', 0, 1], ['GD', 1, -1]]) {
+  const g = ROADS.GU, k = g.length - 1, t = unit2(g[k - 1], g[k]), A = [g[k][0] + t[1] * side * 4.5, g[k][1] - t[0] * side * 4.5]; // (its carriageways' middles, 4.2 out, and a little: the way down sweeps across its middle as it bends away)
+  const r = end ? [...ROADS[name]].reverse() : ROADS[name], j = arc(r).findIndex(v => v >= 80), out = [A, ...bez2(A, t, r[j], unit2(r[j - 1], r[j + 1]), 30, 8), ...r.slice(j + 1)];
+  ROADS[name] = everyTo(end ? out.reverse() : out, 10);
+}
+{ // and apart, 9 m at S (its lanes) to 13 m by 80 m out: curving onto their lines they came within 7.3 m, their shoulders over each other
+  const S0 = ROADS.GU.at(-1), gap = p => 9 + 4 * ease(Math.hypot(p[0] - S0[0], p[1] - S0[1]) / 80);
+  for (let pass = 0; pass < 8; pass++) for (const [na, nb] of [['GA', 'GD'], ['GD', 'GA']]) ROADS[na] = ROADS[na].map((p, k, r) => {
+    if (k === 0 || k === r.length - 1) return p;
+    const [d, , , f] = footOn(ROADS[nb], p), g = gap(p);
+    return d < g - 0.05 && d > 0.01 ? [p[0] + (p[0] - f[0]) / d * (g - d) / 2, p[1] + (p[1] - f[1]) / d * (g - d) / 2] : p;
+  });
 }
 
 // --- the places along the way, [road, where]: toll plazas, rest-and-service areas (fuel both sides, a workshop),
@@ -223,6 +281,7 @@ const PLACES = {
   kuantanToll: ['LP', ROADS.LP[ROADS.LP.length - 80]],
   sempahRR: ['KK', kkAlong(P(3.35296, 101.79234), 450)], bentongRR: ['KK', world(P(3.42090, 101.89070))],
   temerlohRR: ['LP', lp(P(3.51190, 102.44030))], gambangRR: ['LP', lp(P(3.72410, 102.92270))],
+  kuantanRR: ['LP', ROADS.LP[ROADS.LP.length - 330]], // (not a real one: the last stop before Kuantan, 2.5 km short of its toll)
   gohtongFuel: ['GH', world(P(3.38710, 101.77370))], topFuel: ['TL', world(P(3.42260, 101.79890))],
   safeHouse: ['TL', ROADS.TL[Math.round(ROADS.TL.length * 0.42)]],
   // workshops on the way up from the Sempah exit and at the top; the sights: Awana's SkyWay station (by Sky Sentral),
@@ -339,11 +398,25 @@ const groundAt = ([x, z]) => { // bilinear
 // straight through, fixed heights where it meets another (blended in over w m), no steeper than `grade` ---
 // heights y along s held to `pins` ([sample, height]), at least `mins` ([sample, height]), and no steeper than grade
 // anywhere: each clamped into what every pin's cone (and every min's) allows there, then each step to the grade, which
-// stays inside them
-function settle(y, s, pins, grade, mins = []) {
+// stays inside them. With `round` (m), what that clamping left - a grade cut off sharp, crests and sags with no curve
+// between (6.5% down to 6.5% up in 10 m on the KL-Karak) - rounded by a weighted mean over round m either way (twice),
+// then clamped again (a pin's cone can still corner it)
+function settle(y, s, pins, grade, mins = [], round = 0) {
+  if (round) { // (each sample weighted by its share of the line - they're 5-11 m apart - and how near, so nothing steps as the window moves)
+    clampTo(y, s, pins, grade, mins);
+    const S = s.at(-1), share = s.map((_, j) => (s[Math.min(j + 1, s.length - 1)] - s[Math.max(j - 1, 0)]) / 2);
+    for (let pass = 0; pass < 2; pass++) { const z = y.slice(); for (let k = 1; k < y.length - 1; k++) { const w = Math.min(round, s[k], S - s[k]); let a = 0, n = 0; for (let j = k; j >= 0 && s[k] - s[j] < w; j--) { const g = share[j] * (1 - (s[k] - s[j]) / w); a += z[j] * g; n += g; } for (let j = k + 1; j < y.length && s[j] - s[k] < w; j++) { const g = share[j] * (1 - (s[j] - s[k]) / w); a += z[j] * g; n += g; } y[k] = a / n; } }
+  }
+  return clampTo(y, s, pins, grade, mins);
+}
+function clampTo(y, s, pins, grade, mins) {
   for (let k = 0; k < y.length; k++) {
     let lo = -Infinity, hi = Infinity;
-    for (const [j, v] of pins) { const d = grade * Math.abs(s[k] - s[j]); lo = Math.max(lo, v - d); hi = Math.min(hi, v + d); }
+    for (const [j, v, tip] of pins) { // (tip: a level pin's cone round-tipped, 0.002 per m: off a level pad onto 13% over 65 m, not in one
+      // step; a number, round-tipped about that grade through the pin - a lead's, so the line meets it on its grade, not in a corner)
+      const e = Math.abs(s[k] - s[j]), c = v + (typeof tip === 'number' ? tip * (s[k] - s[j]) : 0), d = tip === undefined ? grade * e : e < grade / 0.002 ? 0.001 * e * e : grade * e - grade * grade / 0.004;
+      lo = Math.max(lo, c - d); hi = Math.min(hi, c + d);
+    }
     for (const [j, v] of mins) lo = Math.max(lo, v - grade * Math.abs(s[k] - s[j]));
     y[k] = lo > hi ? (lo + hi) / 2 : Math.min(Math.max(y[k], lo), hi); // (pins that can't both be met: halfway)
   }
@@ -351,10 +424,12 @@ function settle(y, s, pins, grade, mins = []) {
   for (let k = y.length - 2; k >= 0; k--) y[k] = Math.min(Math.max(y[k], y[k + 1] - grade * (s[k + 1] - s[k])), y[k + 1] + grade * (s[k + 1] - s[k]));
   return y;
 }
-const LEVEL = {}; // [sample, height] of each road's level stretches (its places' pads), held in every settle after
-function profile(name, { sigma = 60, grade = 0.07, tunnels = [], fix = [], ground, level = [] } = {}) {
+const LEVEL = {}; // [sample, height] of each road's level stretches (its places' pads) and its leads, held in every settle after
+// (lead: [m along, height] - a road's first or last metres carrying on at the grade of the one it meets there)
+function profile(name, { sigma = 60, grade = 0.07, tunnels = [], fix = [], ground, level = [], lead = [] } = {}) {
   const pts = ROADS[name], s = arc(pts), n = pts.length, raw = ground ? s.map(ground) : pts.map(groundAt);
-  let y = raw.map((_, k) => {
+  let y = raw.map((v, k) => {
+    if (ground) return v; // (a drawn line as drawn, its corners rounded in settle: smoothed here, one-sided at its ends, EX1's end came out 2 m off its slope)
     let a = 0, w = 0;
     for (let j = k; j >= 0 && s[k] - s[j] < 3 * sigma; j--) { const g = Math.exp(-((s[k] - s[j]) ** 2) / (2 * sigma * sigma)); a += raw[j] * g; w += g; }
     for (let j = k + 1; j < n && s[j] - s[k] < 3 * sigma; j++) { const g = Math.exp(-((s[j] - s[k]) ** 2) / (2 * sigma * sigma)); a += raw[j] * g; w += g; }
@@ -376,8 +451,17 @@ function profile(name, { sigma = 60, grade = 0.07, tunnels = [], fix = [], groun
     for (let k = n - 2; k >= 0; k--) y[k] = Math.min(Math.max(y[k], y[k + 1] - grade * (s[k + 1] - s[k])), y[k + 1] + grade * (s[k + 1] - s[k]));
   }
   for (let pass = 0; pass < 6; pass++) for (const f of exact) { const d = f.y - y[at(f.s)]; if (Math.abs(d) > 0.01) blend(f, d, Math.max(f.w ?? 150, Math.abs(d) / grade * 4)); } // (the last of it)
-  LEVEL[name] = level.flatMap(([a, b]) => { const i = at(a), j = at(b), v = y.slice(i, j + 1).reduce((p, q) => p + q) / (j - i + 1); return Array.from({ length: j - i + 1 }, (_, n) => [i + n, v]); });
-  settle(y, s, [...exact.map(f => [at(f.s), f.y]), ...LEVEL[name]], grade, least.map(f => [at(f.s), f.min])); // (which can steepen it past the grade: held to it)
+  // the leads, and the line either side of each run of them eased into it, on at its grade there (held alone, the line met them in a corner)
+  const T = new Map(lead.map(([v, h]) => [at(v), h])), runs = [], own = y.slice();
+  for (const k of [...T.keys()].sort((a, b) => a - b)) { const r = runs.at(-1); if (r && k - r[1] <= 1) r[1] = k; else runs.push([k, k]); }
+  for (const [i, j] of runs) for (const [b, c, dir] of [[i, Math.min(i + 3, j), -1], [j, Math.max(j - 3, i), 1]]) { // (its grade over 30 m into the run)
+    const g = c !== b && T.has(c) ? (T.get(b) - T.get(c)) / (s[b] - s[c]) : 0, W = Math.max(120, 2.5 * Math.abs(T.get(b) - own[b]) / grade);
+    for (let k = b + dir; k >= 0 && k < n && !T.has(k) && Math.abs(s[k] - s[b]) < W; k += dir) { const w = 1 - ease(Math.abs(s[k] - s[b]) / W); y[k] = own[k] * (1 - w) + (T.get(b) + g * (s[k] - s[b])) * w; }
+  }
+  for (const [k, h] of T) y[k] = h;
+  LEVEL[name] = [...level.flatMap(([a, b]) => { const i = at(a), j = at(b), v = y.slice(i, j + 1).reduce((p, q) => p + q) / (j - i + 1); return Array.from({ length: j - i + 1 }, (_, n) => [i + n, v, true]); }),
+    ...[...T].map(([k, h]) => { const a = T.has(k - 1) ? k - 1 : k, b = T.has(k + 1) ? k + 1 : k; return [k, h, a === b ? 0 : a < k && b > k ? undefined : (T.get(b) - T.get(a)) / (s[b] - s[a])]; })]; // (a run's ends tipped at its grade there; inside it, plain: a real profile's crest has the leads' tips squeeze each other)
+  settle(y, s, [...exact.map(f => [at(f.s), f.y]), ...LEVEL[name]], grade, least.map(f => [at(f.s), f.min]), sigma); // (which can steepen it past the grade: held to it)
   for (const f of exact) if (Math.abs(y[at(f.s)] - f.y) > 0.3) console.warn(`  ${name}: a fixed height missed by ${(y[at(f.s)] - f.y).toFixed(2)} m`);
   for (const f of least) if (y[at(f.s)] < f.min - 0.3) console.warn(`  ${name}: ${(f.min - y[at(f.s)]).toFixed(2)} m short of clearing what it bridges`);
   return y.map(v => Math.max(0, v));
@@ -394,12 +478,33 @@ H.KK = profile('KK', { sigma: 90, grade: 0.065, tunnels: [TUNNEL, ...flats('KK')
 const kkAt = q => H.KK[nearest(ROADS.KK, q)];
 const landAround = (c, r) => { let a = 0, n = 0; for (let dx = -r; dx <= r; dx += 10) for (let dz = -r; dz <= r; dz += 10) { a += groundAt([c[0] + dx, c[1] + dz]); n++; } return a / n; };
 RINGS.J.y = Math.max(landAround(RINGS.J.c, 30), kkAt(RINGS.J.c) + 14); RINGS.R.y = landAround(RINGS.R.c, 30); RINGS.GR.y = landAround(RINGS.GR.c, 60);
-H.GH = profile('GH', { sigma: 40, grade: 0.13, tunnels: flats('GH'), level: flats('GH', true), fix: ends('GH', RINGS.J.y, RINGS.GR.y) });
-const yS = landAround(ROADS.GU.at(-1), 30);
-H.GU = profile('GU', { sigma: 40, grade: 0.13, fix: ends('GU', RINGS.GR.y, yS) });
-H.TL = profile('TL', { sigma: 40, grade: 0.13, tunnels: flats('TL'), level: flats('TL', true) });
-H.GA = profile('GA', { sigma: 40, grade: 0.15, tunnels: flats('GA'), level: flats('GA', true), fix: ends('GA', yS, H.TL[0], 100) });
-H.GD = profile('GD', { sigma: 40, grade: 0.15, tunnels: flats('GD'), level: flats('GD', true), fix: ends('GD', H.TL.at(-1), yS, 100) });
+H.GH = profile('GH', { sigma: 60, grade: 0.13, tunnels: flats('GH'), level: flats('GH', true), fix: ends('GH', RINGS.J.y, RINGS.GR.y) });
+// the way up - GU, GA and the loop round the top, TL - as one line, so it climbs on through S and onto the loop with no
+// corner where one gives way to the next (S was held at the spur it stands on: GU climbed to it at its 13% limit and GA
+// dropped off it, 15% to -2%; GA met the loop's 4% at its 15%). The way down (GD), from the loop's end to S, carries on
+// at the grades of the roads it meets there
+{
+  const parts = ['GU', 'GA', 'TL'], first = {}; // (where each starts on the one line: GA's first sample is beside GU's last, TL's GA's last)
+  ROADS.UP = [];
+  for (const n of parts) { first[n] = Math.max(0, ROADS.UP.length - 1); ROADS.UP.push(...(ROADS.UP.length ? ROADS[n].slice(1) : ROADS[n])); }
+  const s = arc(ROADS.UP), shift = (n, list) => list.map(([a, b]) => [a + s[first[n]], b + s[first[n]]]);
+  const y = profile('UP', { sigma: 60, grade: 0.15, tunnels: parts.flatMap(n => shift(n, flats(n))), level: parts.flatMap(n => shift(n, flats(n, true))), fix: ends('UP', RINGS.GR.y) });
+  for (const n of parts) {
+    const m = ROADS[n].length;
+    H[n] = y.slice(first[n], first[n] + m);
+    LEVEL[n] = [...LEVEL.UP.filter(([k]) => k >= first[n] && k < first[n] + m).map(([k, v, f]) => [k - first[n], v, f]), [0, H[n][0]], [m - 1, H[n][m - 1]]]; // (its ends held where they meet)
+  }
+  delete ROADS.UP;
+}
+const yS = H.GU.at(-1), endGrade = n => { const s = arc(ROADS[n]), k = s.findIndex(v => v >= s.at(-1) - 30); return (H[n].at(-1) - H[n][k]) / (s.at(-1) - s[k]); };
+{ // (leads: its first 30 m on at the loop's last grade; its last 100 m, beside the way up out of S - 9 to 13 m off, their
+  // shoulders meeting - at the way up's heights as far out of S: on its own it went into a dip, up the spur S stands on and
+  // fell 15% into S, 1.6 m off the way up beside it. As far along, not at the foot: that stuck on the way up's first metres)
+  const s = arc(ROADS.GD), S = s.at(-1), gT = endGrade('TL'), y0 = H.TL.at(-1), sA = arc(ROADS.GA);
+  const upAt = e => { const j = Math.min(sA.findIndex(v => v > e), sA.length - 1); return H.GA[j - 1] + (H.GA[j] - H.GA[j - 1]) * (e - sA[j - 1]) / (sA[j] - sA[j - 1]); };
+  const lead = s.flatMap(v => v <= 30 ? [[v, y0 + gT * v]] : S - v <= 100 ? [[v, upAt(S - v)]] : []);
+  H.GD = profile('GD', { sigma: 60, grade: 0.15, tunnels: flats('GD'), level: flats('GD', true), fix: ends('GD', y0, yS, 100), lead });
+}
 // where a road crosses another (not where it joins it): the first goes over, 7.3 m clear
 function crossing(a, b) {
   const A = ROADS[a], B = ROADS[b], sa = arc(A);
@@ -420,8 +525,10 @@ const over = (a, b) => { const o = overSpan(a, b); return o ? o.at.filter((_, n)
 // one up couldn't keep up with it, and ended 30 m under the one down beside it): so they meet where they run side by side
 {
   const [a0, a1, b0, b1] = [kkAt(ROADS.EX1[0]), RINGS.J.y, RINGS.J.y, kkAt(ROADS.EN1.at(-1))];
-  H.EX1 = profile('EX1', { sigma: 40, grade: 0.12, ground: v => Math.min(a0 + 0.11 * v, a1), fix: ends('EX1', a0, a1, 150) });
-  H.EN1 = profile('EN1', { sigma: 40, grade: 0.12, ground: v => Math.max(b0 - 0.11 * v, b1), fix: [...ends('EN1', b0, b1, 150), ...over('EN1', 'KK')] });
+  // (level for 60 m off J, and never under the expressway beside them: EN1 got down to its end's height 100 m early, then up 3.6 m onto it)
+  const kkUnder = name => { const s = arc(ROADS[name]); return v => kkAt(ROADS[name][Math.min(s.findIndex(x => x >= v) >>> 0, s.length - 1)]); }, u1 = kkUnder('EX1'), u2 = kkUnder('EN1'), S1 = arc(ROADS.EX1).at(-1);
+  H.EX1 = profile('EX1', { sigma: 40, grade: 0.12, ground: v => Math.max(Math.min(a1, a1 - 0.115 * (S1 - 60 - v)), u1(v)), fix: ends('EX1', a0, a1, 150) });
+  H.EN1 = profile('EN1', { sigma: 40, grade: 0.12, ground: v => Math.max(Math.min(b0, b0 - 0.115 * (v - 60)), u2(v)), fix: [...ends('EN1', b0, b1, 150), ...over('EN1', 'KK')] });
 }
 H.EC = profile('EC', { sigma: 40, grade: 0.1, fix: ends('EC', RINGS.J.y, RINGS.R.y, 150) });
 H.EX2 = profile('EX2', { sigma: 30, grade: 0.11, fix: ends('EX2', kkAt(ROADS.EX2[0]), RINGS.R.y, 60) });
@@ -450,13 +557,17 @@ function surfaceOf(name, q, dir) { // [height, how far off its line, whether q h
   }
   return best;
 }
-for (const [name, onto, grade] of [['GH', ['J', 'GR'], 0.13], ['GU', ['GR'], 0.13], ['GA', ['GU', 'TL'], 0.15], ['GD', ['TL', 'GU'], 0.15], ['EX1', ['KK', 'J'], 0.12],
+for (const [name, onto, grade] of [['GH', ['J', 'GR'], 0.13], ['GU', ['GR'], 0.15], ['GA', ['GU', 'TL'], 0.15], ['GD', ['TL', 'GU'], 0.15], ['EX1', ['KK', 'J'], 0.12],
   ['EN1', ['J', 'KK'], 0.12], ['EC', ['J', 'R'], 0.1], ['EX2', ['KK', 'R'], 0.11], ['EN2', ['R', 'KK'], 0.09], ['LP', ['KK'], 0.045]]) {
   const pins = new Map();
-  ROADS[name].forEach((q, k, r) => { for (const o of onto) { const f = surfaceOf(o, q, unit2(r[Math.max(k - 1, 0)], r[Math.min(k + 1, r.length - 1)])); if (f && f[1] < ASPH[o] + ASPH[name] + 1 && (f[2] || Math.abs(f[0] - H[name][k]) < 3)) pins.set(k, f[0]); } }); // (not a bridge over it)
-  if (process.env.PINS) console.log('pins', name, [...pins].map(([k, v]) => `${k}:${(v - H[name][k]).toFixed(1)}`).join(' '));
+  ROADS[name].forEach((q, k, r) => { for (const o of onto) { const f = surfaceOf(o, q, unit2(r[Math.max(k - 1, 0)], r[Math.min(k + 1, r.length - 1)])); if (f && f[1] < ASPH[o] + ASPH[name] + 1 && (f[2] || Math.abs(f[0] - H[name][k]) < 3)) pins.set(k, [f[0], !!RINGS[o]]); } }); // (not a bridge over it)
+  if (process.env.PINS) console.log('pins', name, [...pins].map(([k, [v]]) => `${k}:${(v - H[name][k]).toFixed(1)}`).join(' '));
   const mins = name === 'EN1' || name === 'EN2' ? over(name, 'KK').map(f => [nearest(arc(ROADS[name]).map(v => [v, 0]), [f.s, 0]), f.min]) : [];
-  settle(H[name], arc(ROADS[name]), [...pins, ...(LEVEL[name] ?? [])], grade, mins);
+  // (rounded: a pin a little off the line cornered it. A ring's pins round-tipped level as a pad's, each run of the others' about
+  // the other's grade along it, so the road eases off its surface: off a ring, or a slip off the expressway, it went to its own grade in one step)
+  const s = arc(ROADS[name]), tips = [...pins].map(([k, [v, ring]]) => { const a = pins.has(k - 1) ? k - 1 : k, b = pins.has(k + 1) ? k + 1 : k;
+    return [k, v, ring || (a === b ? undefined : (pins.get(b)[0] - pins.get(a)[0]) / (s[b] - s[a]))]; });
+  settle(H[name], s, [...tips, ...(LEVEL[name] ?? [])], grade, mins, 30);
 }
 for (const n of Object.keys(ROADS)) { const s = arc(ROADS[n]); let g = 0; for (let k = 1; k < s.length; k++) g = Math.max(g, Math.abs(H[n][k] - H[n][k - 1]) / (s[k] - s[k - 1])); console.log(n.padEnd(4), Math.round(s.at(-1)), 'm, y', Math.round(Math.min(...H[n])), '..', Math.round(Math.max(...H[n])), 'steepest', (g * 100).toFixed(1) + '%'); }
 console.log('rings', Object.entries(RINGS).map(([n, r]) => n + ' ' + Math.round(r.y)).join(', '), 'S', Math.round(yS), 'tunnel', TUNNEL.map(Math.round));
@@ -467,7 +578,7 @@ console.log('rings', Object.entries(RINGS).map(([n, r]) => n + ' ' + Math.round(
 // length - not of the line's own length: that put the tunnel's ends 40 m off)
 const curves = {};
 function curveFrac(name, v) {
-  if (!curves[name]) { const c = new THREE.CatmullRomCurve3(ROADS[name].map(([x, z], k) => new THREE.Vector3(x, H[name][k], z))); curves[name] = [arc(ROADS[name]), c.getLengths(20000)]; }
+  if (!curves[name]) { const c = new THREE.CatmullRomCurve3(ROADS[name].map(([x, z], k) => new THREE.Vector3(x, H[name][k], z))); c.arcLengthDivisions = 20000; curves[name] = [arc(ROADS[name]), c.getLengths(20000), c]; }
   const [s, lens] = curves[name], n = s.length;
   let k = 0;
   while (k < n - 2 && s[k + 1] <= v) k++;
@@ -523,8 +634,9 @@ for (const g of Object.values(RINGS)) {
   seeds2.push([...g.c, g.y, g.r, 0.05, 0, false]); // (the island, level)
 }
 // the places' sites, level with their road there (its pad): a grid of points step m apart over each, and its height
-const siteGrid = (name, step) => {
-  const [road, , k] = PLACES[name], [side, out, along] = SITES[name], q = ROADS[road][k], L = leftOf(ROADS[road], k), pts = [];
+const siteGrid = (name, step) => { // (out from where drive.html has it: its 3 m sample there, the curve's left - on a corner, as the safe house is, the line's left was 6 degrees off)
+  const [road, , k] = PLACES[name], [side, out, along] = SITES[name], f = curveFrac(road, arc(ROADS[road])[k]), c = curves[road][2], N = Math.round(c.getLength() / 3);
+  const p = c.getPointAt(Math.round(f * N) / N), t = c.getTangentAt(Math.round(f * N) / N), q = [p.x, p.z], L = [t.z / Math.hypot(t.x, t.z), -t.x / Math.hypot(t.x, t.z)], pts = [];
   for (let o = 0; o <= out + 0.01; o += step) for (let a = -along; a <= along + 0.01; a += step) pts.push([q[0] + L[0] * side * o - L[1] * a, q[1] + L[1] * side * o + L[0] * a]);
   return [pts, H[road][k]];
 };
@@ -616,12 +728,13 @@ const js = `// The Gombak - Genting Highlands - Kuantan route for drive.html, ma
 // roads: each one's centre line, [x, y, z] every ~10 m; rings: the roundabouts, centre, radius, height; spans: as
 // fractions of a road's length, bridges (no land under), the tunnel, the KL-Karak's three-lane stretches; places:
 // [road, fraction along]; sites: the level ground off to one side of some, [side (1 its left), m out, m either way];
-// buildings: [footprint [x, z]..., storeys, name]; terrain: the land's tiles in karak-terrain.bin
+// buildings: [footprint [x, z]..., storeys, name]; terrain: the land's tiles in karak-terrain.bin; kuantan: the town at
+// the end of the run (town.mjs)
 export default ${JSON.stringify({
   roads: roadsOut,
   rings: Object.fromEntries(Object.entries(RINGS).map(([n, g]) => [n, { x: r1(g.c[0]), z: r1(g.c[1]), r: g.r, y: r2(g.y) }])),
   bridges: spans, tunnel: ['KK', ...frac('KK', TUNNEL[0], TUNNEL[1])], lanes3: LANES3, places: placesOut, sites: SITES,
-  buildings: BUILDINGS, terrain: { x0: gx0, z0: gz0, cell: CELL, tile: TILE, tiles },
+  buildings: BUILDINGS, terrain: { x0: gx0, z0: gz0, cell: CELL, tile: TILE, tiles }, kuantan: kuantan(ROADS.LP),
 })};
 `;
 fs.writeFileSync(new URL('karak.js', OUT), js);

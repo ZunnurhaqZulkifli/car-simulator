@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&display=block">
+</head><body><script>
+// ink boxes of the cluster's printed labels at 100 px (canvas actualBoundingBox*): gen.mjs stretches each onto its
+// measured box in the photo. ?l= the labels as family|weight|text, joined by ~
+const want = new URLSearchParams(location.search).get('l').split('~').map(s => s.split('|'));
+(async () => {
+  const g = document.createElement('canvas').getContext('2d'), out = {};
+  for (const [f, w, t] of want) {
+    await document.fonts.load(`${w} 100px "${f}"`, t);
+    g.font = `${w} 100px "${f}"`;
+    const m = g.measureText(t);
+    out[`${f}|${w}|${t}`] = [m.actualBoundingBoxLeft, m.actualBoundingBoxRight, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent, m.width].map(v => +v.toFixed(3));
+  }
+  window.__res = out; window.__done = true;
+})();
+</script></body></html>

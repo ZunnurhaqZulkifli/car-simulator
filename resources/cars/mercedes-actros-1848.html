@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en" data-tabs-off="dyno perf tune handling">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mercedes-Benz Actros 1848 LS Instrument Cluster</title>
+<!-- cluster-head -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&display=swap">
+<!-- /cluster-head -->
+<style>
+  :root{
+    --white:#f4f6f8; --dim:#8a8f96; --amber:#ffa31a; --red:#e8402a; --teal:#3fd6c0;
+    --accent:#ffa31a; --accent-soft:rgba(255,163,26,.16); --accent-glow:rgba(255,163,26,.45); /* the MP1's amber needles */
+    --cond:"Roboto Condensed","Arial Narrow",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{ margin:0; height:100%; background:#000; color:var(--white); display:flex; align-items:center; justify-content:center;
+    font-family:"Segoe UI", ui-sans-serif, system-ui, Arial, sans-serif; overflow:hidden; }
+  body{ background:radial-gradient(80% 55% at 50% 0%, #15171a 0%, #000 72%); }
+  .page-layout{ display:flex; gap:18px; align-items:flex-start; justify-content:center; width:100%; max-width:1440px; padding:20px 16px; margin:0 auto; }
+  .rig{ flex:1 1 auto; width:100%; max-width:1100px; padding:0; }
+  /* the drive deck: start button, accelerator + brake, the Telligent selector, the engine brake, lights */
+  .deck{ position:relative; margin-top:14px; padding:12px 14px; background:linear-gradient(180deg,#141516 0%,#08090a 100%);
+    border:1px solid #26292d; border-radius:16px; display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; }
+  .deck::before{ content:""; position:absolute; left:28px; right:28px; top:-1px; height:2px; border-radius:2px;
+    background:linear-gradient(90deg,transparent,#ffa31a 30%,#ffcf3a 60%,transparent); opacity:.7; }
+  .deck-col{ display:flex; flex-direction:column; gap:6px; }
+  .deck-label, .deck-throttle label{ font-size:.52rem; letter-spacing:.2em; text-transform:uppercase; color:var(--dim); display:flex; justify-content:space-between; gap:8px; }
+  .deck-throttle{ flex:0 1 200px; min-width:170px; }
+  .deck-row{ display:flex; gap:6px; }
+  .start-btn{ width:62px; height:62px; flex:none; border-radius:50%; padding:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    background:radial-gradient(circle at 50% 35%, #2a2d33 0%, #121417 70%); border:2px solid #3a3e45; color:#aeb3ba; font-size:.42rem; letter-spacing:.14em; line-height:1.15;
+    box-shadow:0 0 0 3px #0b0c0e, 0 0 0 4px #2b2e34, 0 8px 18px -8px #000; }
+  .start-btn .sb-mid{ font-size:.5rem; font-weight:800; color:var(--white); }
+  .start-btn.active{ border-color:var(--accent); color:#fff; box-shadow:0 0 0 3px #0b0c0e, 0 0 0 4px var(--accent), 0 0 22px -2px var(--accent-glow); }
+  input[type=range]{ -webkit-appearance:none; appearance:none; width:100%; height:5px; border-radius:3px; background:linear-gradient(90deg, var(--accent) var(--pct,0%), #23262b var(--pct,0%)); }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--white); border:3px solid var(--accent); cursor:pointer; margin-top:-6px; }
+  input[type=range]::-moz-range-thumb{ width:12px; height:12px; border-radius:50%; background:var(--white); border:3px solid var(--accent); cursor:pointer; }
+  button{ font-family:inherit; font-size:.58rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; padding:8px 11px; border-radius:8px; border:1px solid #2b2e34; background:#16181c; color:var(--dim); cursor:pointer; transition:.16s; }
+  button:hover{ color:var(--white); border-color:#454a52; }
+  button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  button:active{ transform:scale(.96); }
+  .seg{ display:flex; border:1px solid #2b2e34; border-radius:9px; overflow:hidden; }
+  .seg button{ border:0; border-right:1px solid #23262b; border-radius:0; background:#101216; }
+  .seg button:last-child{ border-right:0; }
+  .seg button.active{ color:#111; background:var(--accent); }
+  button.brake-btn{ background:#241315; border-color:#5a1f19; color:#ff9a92; }
+  button.brake-btn:active{ border-color:var(--red); }
+  button.tc-btn.off{ color:#1a0f00; background:#ff9d2e; border-color:#ff9d2e; }
+  button.lights-btn.active{ color:#04140a; background:#3ddc6a; border-color:#3ddc6a; }
+  button.highbeam-btn.active{ color:#00101f; background:#4fa8ff; border-color:#4fa8ff; }
+  .keys{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; margin-top:10px; font-size:.6rem; color:#5d626a; }
+  .keys kbd{ display:inline-block; min-width:18px; padding:2px 5px; margin-right:3px; border-radius:4px; border:1px solid #2b2e34; border-bottom-width:2px; background:#111316; color:#aab0b8; font:700 .58rem/1.2 var(--cond); text-align:center; }
+  .mute-fab{ position:fixed; right:70px; bottom:16px; width:44px; height:44px; border-radius:50%; border:1px solid #2a2a2a; background:#131313; color:#c9c9c9; cursor:pointer; z-index:2147483000;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px -6px rgba(0,0,0,.7); transition:color .15s, border-color .15s; padding:0; }
+  .mute-fab:hover{ color:#fff; border-color:var(--accent); }
+  .mute-fab.muted{ color:var(--red); border-color:var(--red); }
+  .mute-fab svg{ width:20px; height:20px; }
+  .dyno-panel{ margin-top:16px; padding:18px 20px 20px; background:#0a0a0a; border:1px solid #1c1c1c; border-radius:14px; }
+  .dyno-title-row{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
+  .dyno-title{ font-size:.72rem; font-weight:700; letter-spacing:.08em; color:#c7cbd0; text-transform:uppercase; }
+  .dyno-svg{ width:100%; height:auto; display:block; }
+  .dyno-content-row{ display:flex; gap:16px; align-items:flex-start; }
+  .dyno-content-row > .dyno-svg{ flex:1 1 auto; min-width:0; }
+  .dyno-readout{ text-align:center; font-family:"Courier New", monospace; font-size:.72rem; color:var(--dim); margin-top:4px; }
+  .dyno-hidden{ display:none; }
+  .dyno-panel.dyno-collapsed{ display:none; }
+  .dyno-toggle-btn{ position:fixed; left:16px; bottom:16px; width:44px; height:44px; border-radius:50%; border:1px solid #2a2a2a; background:#131313; color:#c9c9c9; cursor:pointer; z-index:2147483000;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px -6px rgba(0,0,0,.7); transition:color .15s, border-color .15s; padding:0; }
+  .dyno-toggle-btn:hover, .dyno-toggle-btn.active{ color:#fff; border-color:var(--accent); }
+  .dyno-toggle-btn svg{ width:20px; height:20px; }
+  .dyno-title-actions{ display:flex; gap:8px; align-items:center; }
+  .dyno-close{ background:none; border:none; color:var(--dim); font-size:1.15rem; line-height:1; cursor:pointer; padding:2px 8px; }
+  .dyno-close:hover{ color:var(--white); }
+  /* side panel: the truck, its tank and wear, live data */
+  .side-panel{ flex:0 0 276px; width:276px; background:linear-gradient(180deg,#101113 0%,#08090a 100%); border:1px solid #26292d; border-radius:18px; padding:14px 14px 16px; }
+  .sp-model{ font:700 1.35rem/1.05 Arial, sans-serif; letter-spacing:-.01em; color:var(--white); }
+  .sp-model span.sub{ display:block; margin-top:4px; font:400 .74rem var(--cond); color:var(--dim); letter-spacing:.06em; }
+  .sp-spec{ font-size:.6rem; color:var(--dim); margin:8px 0 2px; line-height:1.5; }
+  .tuning-section{ margin-top:12px; padding-top:12px; border-top:1px solid #1d1f22; }
+  .tuning-label{ font-size:.56rem; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin-bottom:8px; }
+  .tune-row{ display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  .tune-row:last-child{ margin-bottom:0; }
+  .tune-label{ font-size:.52rem; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); min-width:46px; }
+  .icon-btn{ width:30px; height:30px; padding:0; border-radius:8px; border:1px solid #2b2e34; background:#16181c; color:var(--dim); display:flex; align-items:center; justify-content:center; cursor:pointer; margin-left:auto; }
+  .icon-btn:hover{ color:var(--white); border-color:var(--accent); }
+  .icon-btn.active{ color:#7ff0a8; border-color:#33d17a; }
+  .icon-btn svg{ width:15px; height:15px; }
+  .tuning-bar-track{ flex:1; height:6px; border-radius:3px; background:#1a1c20; overflow:hidden; }
+  .tuning-bar-fill{ height:100%; background:linear-gradient(90deg,#33d17a,var(--amber),var(--red)); border-radius:3px; transition:width .3s ease; }
+  .tuning-bar-fill.fill-fuel{ background:linear-gradient(90deg,#c9ced6,#f4f6f8); }
+  .tune-pct{ font-size:.58rem; color:var(--dim); font-family:"Courier New", monospace; min-width:44px; text-align:right; }
+  .led-multi-panel{ margin-top:6px; background:#0b0a06; border:1px solid #2a2310; border-radius:8px; padding:9px 12px; display:grid; grid-template-columns:auto 1fr; gap:5px 10px; align-items:center; }
+  .led-multi-panel .lm-label{ font-family:"Courier New", monospace; font-size:.5rem; letter-spacing:.16em; color:#7a6234; }
+  .led-multi-panel .lm-val{ font-family:"Courier New", monospace; font-weight:800; font-size:.84rem; color:#ffa31a; text-shadow:0 0 8px rgba(255,163,26,.45); text-align:right; }
+</style>
+</head>
+<body>
+<div class="page-layout">
+<div class="rig">
+<!-- cluster -->
+<style>
+.cluster.actros { position: relative; width: 100%; max-width: 1100px; margin: 0 auto; container-type: inline-size; background: #2c2e31; border-radius: 10px; overflow: hidden; }
+.cluster.actros > svg { display: block; width: 100%; height: auto; }
+.cluster.actros > .warning-lights { position: absolute; inset: 0; display: block; pointer-events: none; }
+.cluster.actros .pr { fill: #eef1ef; font-family: Arimo, Arial, Helvetica, sans-serif; }
+.cluster.actros .pr.svc { fill: #dfe3e2; letter-spacing: .02em; }
+.cluster.actros .pr-ticks { stroke: #eef1ef; stroke-linecap: butt; }
+.cluster.actros .pr-ticks.red { stroke: #e0778c; }
+.cluster.actros .pr-sym { fill: none; stroke: #e6e9e8; stroke-width: .9; stroke-linecap: round; stroke-linejoin: round; }
+.cluster.actros .pr-sym .f, .cluster.actros .pr-sym text { fill: #e6e9e8; stroke: none; }
+.cluster.actros .pr-sym text, .cluster.actros .lamp text { font-family: Arimo, Arial, sans-serif; font-weight: 700; text-anchor: middle; }
+.cluster.actros .tb-ring { fill: #a59a8c; opacity: .22; }
+.cluster.actros .tb-green { fill: none; stroke: #39b49b; stroke-width: 1.3; }
+.cluster.actros .tb-white { fill: #dfe5e3; }
+.cluster.actros .tb-red { fill: #ec9fb0; }
+.cluster.actros .tb-stripe { stroke: #b5475d; }
+.cluster.actros .tb-redline { fill: none; stroke: #d8495c; stroke-width: 2.2; }
+.cluster.actros .ndl path { fill: url(#ac-ndl); stroke: #8a4a06; stroke-width: .35; }
+/* dead-front windows: a smoky grey square, the symbol barely there; lit, the square glows its colour with the symbol dark in it */
+.cluster.actros .lamp rect { fill: #6f777c; opacity: .45; }
+.cluster.actros .lamp .sym { fill: none; stroke: #3a4044; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .1; }
+.cluster.actros .lamp .sym .f, .cluster.actros .lamp .sym text { fill: #3a4044; stroke: none; }
+.cluster.actros .lamp text.s { font-size: 9px; } .cluster.actros .lamp text.t { font-size: 5.6px; } .cluster.actros .lamp text.t2 { font-size: 7.4px; letter-spacing: .04em; }
+.cluster.actros .lamp.on rect { opacity: 1; }
+.cluster.actros .lamp.on .sym { opacity: .8; stroke: #2a0a0a; } .cluster.actros .lamp.on .sym .f, .cluster.actros .lamp.on .sym text { fill: #2a0a0a; }
+.cluster.actros .lamp.red.on rect { fill: #ff4a7a; filter: drop-shadow(0 0 2px #ff3060); }
+.cluster.actros .lamp.amber.on rect { fill: #ffb21e; filter: drop-shadow(0 0 2px #ff9a00); }
+.cluster.actros .lamp.green.on rect { fill: #43e06a; filter: drop-shadow(0 0 2px #20c050); }
+.cluster.actros .lamp.blue.on rect { fill: #3f86ff; filter: drop-shadow(0 0 2px #2060ff); }
+.cluster.actros .lamp.blink.on { animation: ac-blink .66s steps(1) infinite; }
+@keyframes ac-blink { 50% { opacity: .25; } }
+.cluster.actros .turn { fill: #6d7479; opacity: .55; }
+.cluster.actros .turn.on-green { fill: #3ef06a; opacity: 1; filter: drop-shadow(0 0 2px #1fd050); }
+.cluster.actros .bar-off { fill: #5d656a; opacity: .8; }
+.cluster.actros .bar-on { fill: #5d656a; opacity: .8; }
+.cluster.actros .bar-gap { stroke: #3b4246; stroke-width: .6; opacity: 0; }
+.cluster.actros.on .bar-on { fill: #ffb72a; opacity: 1; filter: drop-shadow(0 0 1.5px #ff9800); }
+.cluster.actros.on .bar-gap { opacity: 1; }
+.cluster.actros .lcd-bg { fill: #2e3438; stroke: #1c2023; stroke-width: .8; }
+.cluster.actros .lcd-rule { fill: none; stroke: #6e7a80; stroke-width: .5; opacity: .5; }
+.cluster.actros .lcd-on { visibility: hidden; }
+.cluster.actros.on .lcd-on { visibility: visible; }
+.cluster.actros .lt { fill: #ff9a3c; font-family: Arimo, Arial, sans-serif; font-weight: 400; }
+.cluster.actros .lt-big { font-weight: 400; }
+.cluster.actros .lg { fill: none; stroke: #ff9d3a; stroke-width: 1.3; }
+.cluster.actros .lt-arc { fill: none; stroke: #f08c32; stroke-width: 1.4; stroke-linecap: round; }
+/* the headlights on: the printed scales lit from behind */
+.cluster.actros.lit .pr, .cluster.actros.lit .pr-sym { filter: drop-shadow(0 0 1.2px rgba(255, 250, 235, .85)); }
+.cluster.actros.lit .pr-ticks { filter: drop-shadow(0 0 1px rgba(255, 250, 235, .8)); }
+</style>
+<div class="cluster actros">
+<svg viewBox="26 40 510 225" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Instrument cluster">
+<defs>
+  <linearGradient id="ac-visor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b5f63"/><stop offset=".55" stop-color="#3c3f43"/><stop offset="1" stop-color="#2c2e31"/></linearGradient>
+  <linearGradient id="ac-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4e555a"/><stop offset=".25" stop-color="#586066"/><stop offset="1" stop-color="#535a60"/></linearGradient>
+  <radialGradient id="ac-hub" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#7c8388"/><stop offset=".55" stop-color="#454b50"/><stop offset="1" stop-color="#25282b"/></radialGradient>
+  <radialGradient id="ac-hubsh" cx="50%" cy="50%" r="50%"><stop offset=".6" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ac-ndl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c46a08"/><stop offset=".45" stop-color="#ffd27a"/><stop offset="1" stop-color="#d98412"/></linearGradient>
+  <clipPath id="ac-win"><path id="ac-winp" d="M31.5,250 L31.5,84 Q31.5,67.5 48,66.4 L60,64.5 L80,62 L100,59.5 L150,55.5 L200,52.5 L250,51 L283,50.5 L300,50.6 L350,52.5 L400,56 L450,61 L480,65.4 L500,68.2 L516,71 Q530.5,72.5 530.5,86 L530.5,250 Q530.5,259 521.5,259 L40.5,259 Q31.5,259 31.5,250Z"/></clipPath>
+</defs>
+<rect x="26" y="40" width="510" height="225" fill="url(#ac-visor)"/>
+<rect x="26" y="259.6" width="510" height="1.6" fill="#a9adb0"/><rect x="26" y="261.2" width="510" height="3.8000000000000114" fill="#3a3c3f"/>
+<use href="#ac-winp" fill="url(#ac-face)"/>
+<g clip-path="url(#ac-win)">
+<g class="lamp red" data-lamp="air"><title>Reservoir pressure low</title><rect x="167" y="86" width="15.5" height="12.5" rx=".8"/><g class="sym" transform="translate(168.09 87.25) scale(0.56 0.56)"><circle cx="12" cy="9" r="6.2"/><path d="M5 2.8a9 9 0 0 0 0 12.4M19 2.8a9 9 0 0 1 0 12.4"/><text x="12" y="12.2" class="s">!</text></g></g>
+<g class="lamp red" data-lamp="brake"><title>Parking brake</title><rect x="166" y="102" width="16.5" height="15.5" rx=".8"/><g class="sym" transform="translate(167.16 104.43) scale(0.59 0.59)"><circle cx="12" cy="9" r="6.2"/><path d="M5 2.8a9 9 0 0 0 0 12.4M19 2.8a9 9 0 0 1 0 12.4"/><text x="12" y="12.2" class="s">P</text></g></g>
+<g class="lamp blue" data-lamp="highbeam"><title>High beam</title><rect x="377" y="85.5" width="18" height="14.2" rx=".8"/><g class="sym" transform="translate(378.26 86.79) scale(0.65 0.65)"><path d="M12.5 3c5 0 7.5 2.7 7.5 6s-2.5 6-7.5 6z" class="f"/><path d="M3 4.5h7M3 7.5h7M3 10.5h7M3 13.5h7"/></g></g>
+<g class="lamp green" data-lamp="lights"><title>Side lights / dipped beam</title><rect x="377" y="101" width="18" height="15.5" rx=".8"/><g class="sym" transform="translate(378.26 102.94) scale(0.65 0.65)"><path d="M9.5 4.5a4.5 4.5 0 0 0 0 9M14.5 4.5a4.5 4.5 0 0 1 0 9M5 5L2.5 3.5M5 9H2M5 13l-2.5 1.5M19 5l2.5-1.5M19 9h3M19 13l2.5 1.5"/></g></g>
+<g class="lamp amber" data-lamp="abs"><title>ABS (tractor)</title><rect x="95.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(97.05 238.91) scale(0.62 0.62)"><circle cx="12" cy="9" r="6.5"/><path d="M4 3a9 9 0 0 0 0 12M20 3a9 9 0 0 1 0 12"/><text x="12" y="11.3" class="s t">ABS</text></g></g>
+<g class="lamp amber" data-lamp="trailerAbs"><title>ABS (trailer)</title><rect x="117" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(118.55 238.91) scale(0.62 0.62)"><rect x="4" y="3.5" width="16" height="9" rx="1"/><path d="M7 12.5v2.5M17 12.5v2.5"/><text x="12" y="10.6" class="s t">ABS</text></g></g>
+<g class="lamp amber" data-lamp="asr"><title>ASR (traction control)</title><rect x="139.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(141.05 238.91) scale(0.62 0.62)"><path d="M6 8.5l1.8-4.5h8.4L18 8.5M5 8.5h14v4H5zM7 12.5v1.8M17 12.5v1.8"/><path d="M6.5 17c1.5-1.2 0-2.2 1.5-3.6M15.5 17c1.5-1.2 0-2.2 1.5-3.6"/></g></g>
+<g class="lamp amber" data-lamp="retarder"><title>Engine brake</title><rect x="162" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(163.55 238.91) scale(0.62 0.62)"><circle cx="12" cy="9" r="6.5"/><path d="M12 2.5v3M12 12.5v3M5.5 9h3M15.5 9h3"/><circle cx="12" cy="9" r="2" class="f"/></g></g>
+<g class="lamp amber" data-lamp="diff"><title>Differential lock</title><rect x="184" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(185.55 238.91) scale(0.62 0.62)"><path d="M4 4h16M4 14h16M7 4v10M17 4v10"/><circle cx="12" cy="9" r="3"/></g></g>
+<g class="lamp amber" data-lamp="glow"><title>Pre-heat (flame start)</title><rect x="206" y="238" width="18.5" height="13" rx=".8"/><g class="sym" transform="translate(207.8 238.91) scale(0.62 0.62)"><path d="M3 3.5h2v2c0 4 1.4 6 2.4 6S8.8 5.5 10.2 5.5s1.4 6 2.4 6 1.4-6 2.8-6 1.4 6 2.4 6S19 9.5 19 5.5v-2h2"/></g></g>
+<g class="lamp red" data-lamp="stop"><title>STOP</title><rect x="261" y="238" width="39.5" height="13" rx=".8"/><g class="sym" transform="translate(268.82 238.91) scale(0.99 0.62)"><text x="12" y="12.6" class="s t2">STOP</text></g></g>
+<g class="lamp red" data-lamp="battery"><title>Charging</title><rect x="338.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(340.05 238.91) scale(0.62 0.62)"><rect x="4" y="5" width="16" height="9.5"/><path d="M6.5 3.5h3M14.5 3.5h3M7 9.8h4M14 9.8h4M16 7.8v4"/></g></g>
+<g class="lamp red" data-lamp="oil"><title>Engine oil pressure</title><rect x="360" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(361.55 238.91) scale(0.62 0.62)"><path d="M2.5 8h3l2-1.5h6l7-2.5-6.5 7.5H7L2.5 10z"/><path d="M10 6.5V4.5M8.5 4.5h3"/></g></g>
+<g class="lamp red" data-lamp="coolant"><title>Coolant temperature / level</title><rect x="382" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(383.55 238.91) scale(0.62 0.62)"><path d="M12 2.5v8M12 4.5h3M12 7h3"/><circle cx="12" cy="11.5" r="2" class="f"/><path d="M3.5 15.5c2-1.4 3.6 1.4 5.6 0s3.6-1.4 5.6 0 3.6 1.4 5.6 0"/></g></g>
+<g class="lamp amber" data-lamp="engine"><title>Engine diagnosis</title><rect x="403.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(405.05 238.91) scale(0.62 0.62)"><path d="M6 6h5V4H8M11 4h4M13 4v2h3.5l1.8 2h2V6h1.5v8h-1.5v-2h-2l-2 2.5H8L6 12.5H4.5v2H3V7.5h1.5v2H6z"/></g></g>
+<g class="lamp amber" data-lamp="fuel"><title>Fuel reserve</title><rect x="425" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(426.55 238.91) scale(0.62 0.62)"><path d="M6 15V4.5a1.5 1.5 0 0 1 1.5-1.5h4.5a1.5 1.5 0 0 1 1.5 1.5V15M4.5 15h10.5M7.5 5h4.5v3H7.5zM13.5 6.5h1.7a1.2 1.2 0 0 1 1.2 1.2V12a1 1 0 0 0 2 0V7.5l-2-2"/></g></g>
+<g class="lamp amber" data-lamp="fogr"><title>Rear fog light</title><rect x="446.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(448.05 238.91) scale(0.62 0.62)"><path d="M10 3.5C5.5 3.5 3.5 6 3.5 9s2 5.5 6.5 5.5z"/><path d="M13.5 5.5h7M13.5 9h7M13.5 12.5h7"/><path d="M17 2.5c-1 2 1 4.5 0 6.5s1 4.5 0 6.5"/></g></g>
+<g class="turn" data-turn="1"><path d="M99 99l8-5.6v3.3h11v4.6h-11v3.3z"/><rect x="121" y="96" width="10.5" height="6.2" rx=".6"/></g>
+<g class="turn" data-turn="-1"><rect x="431" y="97.6" width="10.5" height="6.2" rx=".6"/><path d="M462 100.7l-8-5.6v3.3h-11v4.6h11v3.3z"/></g>
+<g class="bar"><path class="bar-off" d="M226.7,62.7h60v7.5h-60z M348.9,102h7.6v23.2h-7.6z"/><path class="bar-on" d="M286.7,62.7H350a6.5,6.5 0 0 1 6.5,6.5V102h-7.6V70.2H286.7z"/><path class="bar-gap" d="M308,62.7v7.5M334.8,62.7v7.5"/></g>
+<g class="lcd"><rect x="225" y="76" width="114.4" height="49" rx="1.2" class="lcd-bg"/><path class="lcd-rule" d="M285.8,80V124.5M309,80V102.7H338.9"/><g class="lcd-on"><text id="ac-out" x="241" y="98.4" class="lt" font-size="8.6" textLength="25" lengthAdjust="spacingAndGlyphs">+16°C</text><text id="ac-axle" x="241" y="107.9" class="lt" font-size="8.6" textLength="25" lengthAdjust="spacingAndGlyphs">2,4 t</text><path class="lg" d="M288,81.5v8.2M288,85.6H300.6M300.6,81.5v8.2M294.3,89.7V104.5M287.4,106.5h3.6v6.5h-3.6zM297.6,106.5h3.6v6.5h-3.6zM287.4,114.8h3.6v6.5h-3.6zM297.6,114.8h3.6v6.5h-3.6zM291,110h6.6M291,118h6.6"/><text x="311" y="93.6" class="lt" font-size="11" textLength="19" lengthAdjust="spacingAndGlyphs">I/S</text></g></g>
+<g class="lcd"><rect x="253.1" y="155.5" width="56.3" height="53.75" rx="1.2" class="lcd-bg"/><g class="lcd-on"><text id="ac-gear" x="299.6" y="173" class="lt lt-big" font-size="16.5" text-anchor="end">N</text><path class="lt-arc" d="M257.5,182.6Q276,186.2 297.6,176.6"/><text id="ac-odo" x="298.2" y="194.3" class="lt" font-size="8.6" text-anchor="end">145128 <tspan font-size="6.2">km</tspan></text><text id="ac-trip" x="290.2" y="206.8" class="lt" font-size="13" text-anchor="end">1130</text></g></g>
+<g class="pr-ticks">
+<line x1="123.07" y1="216.57" x2="111.38" y2="223.32" stroke-width="3.1"/>
+<line x1="117.92" y1="202.43" x2="109.6" y2="203.89" stroke-width="2.1"/>
+<line x1="117.92" y1="187.37" x2="104.62" y2="185.03" stroke-width="3.1"/>
+<line x1="123.07" y1="173.22" x2="115.75" y2="169" stroke-width="2.1"/>
+<line x1="132.75" y1="161.69" x2="124.07" y2="151.35" stroke-width="3.1"/>
+<line x1="145.78" y1="154.16" x2="142.89" y2="146.22" stroke-width="2.1"/>
+<line x1="160.61" y1="151.55" x2="160.61" y2="138.05" stroke-width="3.1"/>
+<line x1="175.44" y1="154.16" x2="178.33" y2="146.22" stroke-width="2.1"/>
+<line x1="188.47" y1="161.69" x2="197.15" y2="151.35" stroke-width="3.1"/>
+<line x1="196.63" y1="170.78" x2="203.65" y2="166.08" stroke-width="2.1"/>
+<line x1="201.92" y1="181.76" x2="214.78" y2="177.66" stroke-width="3.1"/>
+<line x1="203.82" y1="191.42" x2="212.24" y2="190.75" stroke-width="2.1"/>
+<line x1="203.49" y1="201.27" x2="216.84" y2="203.25" stroke-width="3.1"/>
+<line x1="201.46" y1="209.41" x2="209.42" y2="212.23" stroke-width="2.1"/>
+<line x1="197.9" y1="217" x2="209.52" y2="223.88" stroke-width="3.1"/>
+</g>
+<path class="tb-ring" d="M366.1,177.97L367,176.31L367.98,174.7L369.03,173.13L370.16,171.62L371.36,170.16L372.63,168.76L373.97,167.43L375.37,166.16L376.83,164.96L378.34,163.83L379.91,162.78L381.53,161.8L383.19,160.91L384.89,160.09L386.64,159.36L388.41,158.72L390.21,158.16L392.04,157.69L393.89,157.31L395.76,157.01L397.64,156.81L399.52,156.7L401.41,156.68L403.3,156.76L405.18,156.92L407.05,157.18L408.91,157.52L410.75,157.96L412.56,158.48L414.35,159.09L416.1,159.79L417.82,160.57L419.5,161.43L421.14,162.37L422.73,163.4L424.27,164.49L425.75,165.66L427.17,166.9L428.54,168.21L429.83,169.58L431.06,171.02L432.22,172.51L433.31,174.06L434.31,175.65L435.24,177.3L436.09,178.98L436.86,180.71L437.54,182.47L430.02,185.18L429.47,183.78L428.86,182.41L428.19,181.07L427.45,179.76L426.65,178.49L425.79,177.26L424.86,176.08L423.89,174.94L422.86,173.85L421.77,172.81L420.64,171.82L419.46,170.89L418.24,170.02L416.98,169.21L415.68,168.46L414.34,167.77L412.98,167.15L411.58,166.6L410.16,166.11L408.72,165.69L407.26,165.35L405.78,165.07L404.29,164.87L402.8,164.74L401.3,164.68L399.8,164.7L398.3,164.79L396.8,164.95L395.32,165.18L393.85,165.48L392.4,165.85L390.96,166.3L389.55,166.81L388.17,167.39L386.81,168.04L385.49,168.75L384.21,169.53L382.96,170.36L381.75,171.26L380.59,172.21L379.48,173.22L378.42,174.28L377.41,175.39L376.46,176.55L375.56,177.76L374.72,179L373.94,180.29L373.23,181.61Z"/>
+<path class="tb-green" d="M365,177.27A40.3,40.3 0 0 1 400.85,155.38"/>
+<path class="tb-white" d="M401.17,154.48L402.22,154.5L403.26,154.55L404.3,154.63L405.34,154.73L406.38,154.85L407.41,155.01L408.44,155.19L409.47,155.39L410.49,155.62L411.5,155.88L412.51,156.16L413.5,156.47L414.49,156.81L415.48,157.16L416.45,157.55L417.41,157.95L418.36,158.39L419.3,158.84L420.23,159.32L421.15,159.83L422.05,160.35L422.94,160.9L423.81,161.47L424.67,162.07L425.52,162.68L426.35,163.32L427.16,163.97L427.95,164.65L428.73,165.35L429.49,166.07L430.23,166.8L430.96,167.56L431.66,168.33L432.34,169.12L433.01,169.93L433.65,170.75L434.27,171.59L434.87,172.44L435.45,173.31L436.01,174.2L436.54,175.1L437.05,176.01L437.54,176.93L438,177.87L438.44,178.82L438.86,179.78L439.25,180.75L439.61,181.72L432.09,184.43L431.79,183.65L431.48,182.86L431.14,182.09L430.79,181.33L430.41,180.57L430.02,179.83L429.61,179.09L429.18,178.37L428.73,177.66L428.27,176.96L427.78,176.27L427.28,175.59L426.76,174.93L426.23,174.28L425.68,173.64L425.17,172.96L424.69,172.25L424.2,171.54L423.68,170.84L423.14,170.16L422.59,169.48L422.01,168.82L421.41,168.17L420.8,167.53L420.16,166.91L419.51,166.3L418.83,165.71L418.14,165.13L417.44,164.57L416.71,164.02L415.97,163.49L415.21,162.98L414.43,162.48L413.64,162.01L412.83,161.55L412.01,161.11L411.17,160.69L410.32,160.3L409.45,159.92L408.58,159.56L407.69,159.23L406.78,158.92L405.87,158.63L404.95,158.36L404.01,158.12L403.07,157.9L402.11,157.7L401.15,157.53Z"/>
+<path class="tb-red" d="M440.37,181.45L440.62,182.17L440.85,182.88L441.08,183.61L441.29,184.33L441.49,185.06L441.67,185.8L441.84,186.53L442,187.27L442.14,188.01L442.28,188.76L442.39,189.5L442.5,190.25L442.59,191L442.67,191.75L442.73,192.51L442.78,193.26L442.82,194.02L442.84,194.77L442.85,195.53L442.85,196.28L442.83,197.04L442.8,197.8L442.75,198.55L442.69,199.3L442.62,200.06L442.54,200.81L442.44,201.56L442.32,202.3L442.2,203.05L442.06,203.79L441.91,204.53L441.74,205.27L441.56,206.01L441.37,206.74L441.16,207.46L440.94,208.19L440.71,208.91L440.47,209.62L440.21,210.33L439.94,211.04L439.66,211.74L439.36,212.44L439.06,213.13L438.73,213.81L438.4,214.49L438.06,215.16L437.7,215.83L437.33,216.49L429.34,211.93L429.63,211.42L429.91,210.9L430.18,210.37L430.44,209.84L430.69,209.3L430.93,208.77L431.16,208.22L431.38,207.67L431.59,207.12L431.79,206.57L431.98,206.01L432.16,205.45L432.33,204.88L432.49,204.31L432.64,203.74L432.78,203.17L432.91,202.59L433.03,202.02L433.14,201.44L433.24,200.85L433.33,200.27L433.4,199.68L433.47,199.1L433.53,198.51L433.57,197.92L433.61,197.33L433.63,196.74L433.65,196.15L433.65,195.56L433.64,194.97L433.62,194.38L433.6,193.79L433.56,193.2L433.51,192.61L433.45,192.03L433.37,191.44L433.29,190.86L433.2,190.27L433.1,189.69L432.99,189.11L432.86,188.54L432.73,187.96L432.58,187.39L432.43,186.82L432.27,186.25L432.09,185.69L431.91,185.13L431.71,184.57Z"/>
+<g class="tb-stripe"><line x1="432.04" y1="185.54" x2="440.79" y2="182.7" stroke-width="0.9"/><line x1="433.25" y1="190.55" x2="442.33" y2="189.11" stroke-width="0.9"/><line x1="433.65" y1="195.68" x2="442.85" y2="195.68" stroke-width="0.9"/></g>
+<g class="pr-ticks">
+<line x1="365.82" y1="221.13" x2="359.75" y2="225.54" stroke-width="1.9"/>
+<line x1="362.27" y1="215.34" x2="355.59" y2="218.74" stroke-width="1.9"/>
+<line x1="359.67" y1="209.06" x2="352.54" y2="211.38" stroke-width="1.9"/>
+<line x1="358.08" y1="202.45" x2="350.68" y2="203.63" stroke-width="1.9"/>
+<line x1="357.55" y1="195.68" x2="345.25" y2="195.68" stroke-width="3"/>
+<line x1="358.08" y1="188.91" x2="350.68" y2="187.73" stroke-width="1.9"/>
+<line x1="359.67" y1="182.3" x2="352.54" y2="179.98" stroke-width="1.9"/>
+<line x1="362.27" y1="176.02" x2="355.59" y2="172.62" stroke-width="1.9"/>
+<line x1="365.82" y1="170.23" x2="359.75" y2="165.82" stroke-width="1.9"/>
+<line x1="370.23" y1="165.06" x2="361.53" y2="156.36" stroke-width="3"/>
+<line x1="375.4" y1="160.65" x2="370.99" y2="154.58" stroke-width="1.9"/>
+<line x1="381.19" y1="157.1" x2="377.79" y2="150.42" stroke-width="1.9"/>
+<line x1="387.47" y1="154.5" x2="385.15" y2="147.37" stroke-width="1.9"/>
+<line x1="394.08" y1="152.91" x2="392.9" y2="145.51" stroke-width="1.9"/>
+<line x1="400.85" y1="152.38" x2="400.85" y2="140.08" stroke-width="3"/>
+<line x1="407.62" y1="152.91" x2="408.8" y2="145.51" stroke-width="1.9"/>
+<line x1="414.23" y1="154.5" x2="416.55" y2="147.37" stroke-width="1.9"/>
+<line x1="420.51" y1="157.1" x2="423.91" y2="150.42" stroke-width="1.9"/>
+<line x1="426.3" y1="160.65" x2="430.71" y2="154.58" stroke-width="1.9"/>
+<line x1="431.47" y1="165.06" x2="440.17" y2="156.36" stroke-width="3"/>
+<line x1="435.88" y1="170.23" x2="441.95" y2="165.82" stroke-width="1.9"/>
+<line x1="439.43" y1="176.02" x2="446.11" y2="172.62" stroke-width="1.9"/>
+<line x1="442.03" y1="182.3" x2="449.16" y2="179.98" stroke-width="1.9"/>
+<line x1="443.62" y1="188.91" x2="451.02" y2="187.73" stroke-width="1.9"/>
+<line x1="444.15" y1="195.68" x2="456.45" y2="195.68" stroke-width="3"/>
+<line x1="443.62" y1="202.45" x2="451.02" y2="203.63" stroke-width="1.9"/>
+<line x1="442.03" y1="209.06" x2="449.16" y2="211.38" stroke-width="1.9"/>
+<line x1="439.43" y1="215.34" x2="446.11" y2="218.74" stroke-width="1.9"/>
+<line x1="435.88" y1="221.13" x2="441.95" y2="225.54" stroke-width="1.9"/>
+</g>
+<g class="pr-ticks">
+<line x1="67.92" y1="165.93" x2="62.54" y2="171.99" stroke-width="2.4"/>
+<line x1="62.68" y1="158.03" x2="57.94" y2="159.63" stroke-width="1.8"/>
+<line x1="62.04" y1="148.57" x2="54.09" y2="147.02" stroke-width="2.4"/>
+<line x1="64.26" y1="142.71" x2="59.95" y2="140.17" stroke-width="1.8"/>
+<line x1="68.31" y1="137.93" x2="63.1" y2="131.72" stroke-width="2.4"/>
+<line x1="66.92" y1="234.83" x2="61.54" y2="240.89" stroke-width="2.4"/>
+<line x1="62.42" y1="228.8" x2="57.89" y2="230.9" stroke-width="1.8"/>
+<line x1="60.71" y1="221.47" x2="52.61" y2="221.67" stroke-width="2.4"/>
+<line x1="62.05" y1="214.06" x2="57.42" y2="212.19" stroke-width="1.8"/>
+<line x1="66.23" y1="207.8" x2="60.56" y2="202.03" stroke-width="2.4"/>
+</g>
+<path class="tb-redline" d="M64.26,237.83A22.5,22.5 0 0 1 61.72,235.16"/>
+<g class="pr-sym" transform="translate(83 123.4)"><path d="M3.5 1v8.2M3.5 3h2.4M3.5 5.2h2.4M3.5 7.4h2.4"/><circle cx="3.5" cy="10" r="1.6" class="f"/><path d="M0 12.6c1.2-.9 2.1.9 3.3 0s2.1-.9 3.3 0 2.1.9 3.3 0"/></g>
+<text x="89.6" y="130.4" class="pr" font-weight="600" font-size="7.4">°C</text>
+<g class="pr-sym" transform="translate(77 236.6) scale(.62)"><path d="M3 20V3.5A1.5 1.5 0 0 1 4.5 2h7A1.5 1.5 0 0 1 13 3.5V20M1.5 20h13M5 4.5h6v5H5zM13 7h2.2a1.5 1.5 0 0 1 1.5 1.5V15a1.4 1.4 0 0 0 2.8 0V8l-2.6-2.6"/></g>
+<g class="pr-ticks"><line x1="489.87" y1="169.03" x2="495.48" y2="174.73" stroke-width="2.1"/><line x1="493.08" y1="164.91" x2="499.98" y2="168.97" stroke-width="2.1"/><line x1="495.13" y1="160.07" x2="502.84" y2="162.2" stroke-width="2.1"/><line x1="495.85" y1="154.86" x2="503.85" y2="154.91" stroke-width="2.1"/><line x1="489.77" y1="140.4" x2="495.34" y2="134.65" stroke-width="1.9"/></g>
+<g class="pr-ticks red"><line x1="496.24" y1="152.62" x2="502.3" y2="151.98" stroke-width="1.4"/><line x1="495.66" y1="149.47" x2="501.55" y2="147.9" stroke-width="1.4"/></g>
+<g class="pr-sym" transform="translate(467.75 127.5)"><circle cx="7.7" cy="5.9" r="4.4"/><path d="M2.6 1.4a6.6 6.6 0 0 0 0 9M12.8 1.4a6.6 6.6 0 0 1 0 9"/><text x="7.7" y="8.15" class="s" font-size="6.2">1</text></g>
+<g class="pr-ticks"><line x1="490.34" y1="235.92" x2="495.95" y2="241.62" stroke-width="2.1"/><line x1="493.55" y1="231.8" x2="500.45" y2="235.86" stroke-width="2.1"/><line x1="495.6" y1="226.96" x2="503.31" y2="229.09" stroke-width="2.1"/><line x1="496.32" y1="221.75" x2="504.32" y2="221.8" stroke-width="2.1"/><line x1="490.24" y1="207.29" x2="495.81" y2="201.54" stroke-width="1.9"/></g>
+<g class="pr-ticks red"><line x1="496.71" y1="219.51" x2="502.77" y2="218.87" stroke-width="1.4"/><line x1="496.13" y1="216.36" x2="502.02" y2="214.79" stroke-width="1.4"/></g>
+<g class="pr-sym" transform="translate(469 237.25)"><circle cx="7.7" cy="5.9" r="4.4"/><path d="M2.6 1.4a6.6 6.6 0 0 0 0 9M12.8 1.4a6.6 6.6 0 0 1 0 9"/><text x="7.7" y="8.15" class="s" font-size="6.2">2</text></g>
+<text class="pr" font-weight="400" font-size="15.18" transform="translate(99.5 228.85) scale(1.068 1)" x="-0.59">0</text>
+<text class="pr" font-weight="400" font-size="15.54" transform="translate(88 188.1) scale(0.928 1)" x="-0.78">20</text>
+<text class="pr" font-weight="400" font-size="14.83" transform="translate(112 149.61) scale(0.963 1)" x="-0.34">40</text>
+<text class="pr" font-weight="400" font-size="14.83" transform="translate(153.75 137.36) scale(0.956 1)" x="-0.75">60</text>
+<text class="pr" font-weight="400" font-size="14.83" transform="translate(195 150.11) scale(0.900 1)" x="-0.64">80</text>
+<text class="pr" font-weight="400" font-size="15.18" transform="translate(215 179.85) scale(0.774 1)" x="-1.16">100</text>
+<text class="pr" font-weight="400" font-size="14.48" transform="translate(218 210.11) scale(0.800 1)" x="-1.1">120</text>
+<text class="pr" font-weight="400" font-size="14.83" transform="translate(213.5 229.11) scale(0.792 1)" x="-1.13">140</text>
+<text class="pr" font-weight="400" font-size="6.81" transform="translate(150.4 227.73) scale(1.234 1)" x="-0.46">km/h</text>
+<text class="pr" font-weight="400" font-size="13.61" transform="translate(337.25 200.37) scale(1.007 1)" x="-0.55">5</text>
+<text class="pr" font-weight="400" font-size="13.77" transform="translate(350.5 155.37) scale(0.783 1)" x="-1.05">10</text>
+<text class="pr" font-weight="400" font-size="13.61" transform="translate(395.75 138.12) scale(0.776 1)" x="-1.04">15</text>
+<text class="pr" font-weight="400" font-size="13.42" transform="translate(441 155.37) scale(0.947 1)" x="-0.67">20</text>
+<text class="pr" font-weight="400" font-size="13.42" transform="translate(458.25 200.37) scale(0.950 1)" x="-0.67">25</text>
+<text class="pr" font-weight="400" font-size="7.59" transform="translate(393.5 227.75) scale(1.046 1)" x="-0.5">min</text>
+<text class="pr" font-weight="400" font-size="8.83" transform="translate(394.25 234.91) scale(0.722 1)" x="-0.1">x100</text>
+<text class="pr" font-weight="400" font-size="7.42" transform="translate(501.5 141.18) scale(0.744 1)" x="-0.56">10</text>
+<text class="pr" font-weight="400" font-size="7.42" transform="translate(505.5 157.93) scale(1.023 1)" x="-0.38">6</text>
+<text class="pr" font-weight="400" font-size="8.12" transform="translate(497.25 180.42) scale(1.030 1)" x="-0.32">0</text>
+<text class="pr" font-weight="400" font-size="8.12" transform="translate(502.25 207.42) scale(0.710 1)" x="-0.62">10</text>
+<text class="pr" font-weight="400" font-size="7.42" transform="translate(506.5 224.18) scale(1.096 1)" x="-0.38">6</text>
+<text class="pr" font-weight="400" font-size="9.18" transform="translate(498.25 247.66) scale(0.968 1)" x="-0.36">0</text>
+<text class="pr" font-weight="400" font-size="6" transform="translate(476.5 186.44) scale(1.052 1)" x="-0.49">P 10.0</text>
+<text class="pr" font-weight="400" font-size="5.79" transform="translate(478.75 194.19) scale(1.330 1)" x="-0.37">bar</text>
+<text class="pr" font-weight="400" font-size="7.77" transform="translate(56 129.92) scale(0.622 1)" x="-0.59">120</text>
+<text class="pr svc" font-weight="700" font-size="5.3" transform="translate(270.75 225.95) scale(0.798 1)" x="-0.15">SERVICES</text>
+<text x="405.9" y="224.4" class="pr" font-weight="600" font-size="4.4">-1</text>
+<g id="ac-n-cool" class="ndl" transform="rotate(0 80.2 152.1)"><path d="M78.95,157.1L79.45,128.1L80.95,128.1L81.45,157.1Z"/></g>
+<circle cx="81.53" cy="153.73" r="9.25" fill="url(#ac-hubsh)"/><circle cx="80.2" cy="152.1" r="7.4" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-fuel" class="ndl" transform="rotate(0 79.2 221)"><path d="M77.95,226L78.45,197L79.95,197L80.45,226Z"/></g>
+<circle cx="80.53" cy="222.63" r="9.25" fill="url(#ac-hubsh)"/><circle cx="79.2" cy="221" r="7.4" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-air1" class="ndl" transform="rotate(0 475.85 154.76)"><path d="M474.65,159.76L475.15,126.86L476.55,126.86L477.05,159.76Z"/></g>
+<circle cx="476.86" cy="155.99" r="7" fill="url(#ac-hubsh)"/><circle cx="475.85" cy="154.76" r="5.6" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-air2" class="ndl" transform="rotate(0 476.32 221.65)"><path d="M475.12,226.65L475.62,193.75L477.02,193.75L477.52,226.65Z"/></g>
+<circle cx="477.33" cy="222.88" r="7" fill="url(#ac-hubsh)"/><circle cx="476.32" cy="221.65" r="5.6" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-speed" class="ndl" transform="rotate(0 160.61 194.9)"><path d="M158.71,200.9L159.31,137.4L161.91,137.4L162.51,200.9Z"/></g>
+<circle cx="162.1" cy="196.73" r="10.38" fill="url(#ac-hubsh)"/><circle cx="160.61" cy="194.9" r="8.3" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-rpm" class="ndl" transform="rotate(0 400.85 195.68)"><path d="M398.95,201.68L399.6,149.28L402.1,149.28L402.75,201.68Z"/></g>
+<circle cx="402.34" cy="197.51" r="10.38" fill="url(#ac-hubsh)"/><circle cx="400.85" cy="195.68" r="8.3" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+</g>
+<use href="#ac-winp" fill="none" stroke="#141618" stroke-width="1.6"/>
+</svg>
+<div class="warning-lights"></div>
+</div>
+<script>
+(function () {
+  // MP1 Actros cluster: ActrosCluster.update(s) once a frame - s = { on, lit, speed (km/h), rpm, coolant (C), fuel (0-1),
+  // air1, air2 (bar), gear ('N', 'R', '1'..'16'), odo, trip (km), outside (C), axle (t), lamps: { id: true | 'blink' | false } }.
+  // Only what changed touches the DOM. Key off: displays dark, needles on their stops, lamps out. ?bulbs or window.__bulbs: every lamp lit
+  const root = document.currentScript ? document.currentScript.previousElementSibling : null;
+  const T = {"SP":[[0,-120],[80,40],[90,56.2],[100,72.35],[110,85.4],[120,98.45],[130,109.55],[140,120.65],[160,142.85]],"TA":[[0,-135],[30,135]],"AIR":[[0,135.5],[2,120.5],[4,105.4],[6,90.3],[7,84],[8,75.05],[10,44.1],[10.6,38]],"COOL":[[30,-146],[40,-138.4],[60,-108.7],[80,-79],[100,-59.5],[120,-40],[130,-32]],"FUEL":[[-0.05,-143],[0,-138.4],[1,-44.5]]};
+  const at = (t, v) => { if (!(v > t[0][0])) return t[0][1]; for (let i = 1; i < t.length; i++) if (v <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (v - t[i - 1][0]) / (t[i][0] - t[i - 1][0]); return t[t.length - 1][1]; };
+  const PIV = {"speed":{"cx":160.61,"cy":194.9},"rpm":{"cx":400.85,"cy":195.68},"cool":{"cx":80.2,"cy":152.1},"fuel":{"cx":79.2,"cy":221},"air1":{"cx":475.85,"cy":154.76},"air2":{"cx":476.32,"cy":221.65}};
+  let el = null, last = {}, txt = {}, cls = {};
+  const find = () => {
+    const c = root && root.classList && root.classList.contains('actros') ? root : document.querySelector('.cluster.actros');
+    if (!c) return null;
+    const q = s => c.querySelector(s);
+    el = { c, n: Object.fromEntries(Object.keys(PIV).map(k => [k, q('#ac-n-' + k)])), out: q('#ac-out'), axle: q('#ac-axle'), gear: q('#ac-gear'), odo: q('#ac-odo'), trip: q('#ac-trip'),
+      lamps: Object.fromEntries([...c.querySelectorAll('[data-lamp]')].map(g => [g.dataset.lamp, g])), turns: [...c.querySelectorAll('[data-turn]')] };
+    return el;
+  };
+  const turn = (k, deg) => { if (Math.abs((last[k] ?? 1e9) - deg) < 0.05) return; last[k] = deg; const p = PIV[k]; el.n[k].setAttribute('transform', 'rotate(' + deg.toFixed(2) + ' ' + p.cx + ' ' + p.cy + ')'); };
+  const text = (node, k, v) => { if (txt[k] === v) return; txt[k] = v; if (k === 'odo') node.firstChild.nodeValue = v + ' '; else node.textContent = v; };
+  const flag = (node, c, on) => { const k = c + (node.dataset.lamp || ''); if (cls[k] === on) return; cls[k] = on; node.classList.toggle(c, on); };
+  const bulbs = () => window.__bulbs || /[?&]bulbs\b/.test(location.search);
+  function update(s) {
+    if (!el && !find()) return;
+    const on = !!s.on, all = bulbs();
+    flag(el.c, 'on', on || all); flag(el.c, 'lit', !!s.lit && on);
+    turn('speed', at(T.SP, on ? s.speed || 0 : 0));
+    turn('rpm', at(T.TA, on ? (s.rpm || 0) / 100 : 0));
+    turn('cool', at(T.COOL, on ? s.coolant ?? 30 : 30));
+    turn('fuel', at(T.FUEL, on ? Math.max(-0.04, s.fuel ?? 0) : -0.04));
+    turn('air1', at(T.AIR, on ? s.air1 || 0 : 0));
+    turn('air2', at(T.AIR, on ? s.air2 || 0 : 0));
+    if (on) {
+      const o = Math.round(s.outside ?? 16);
+      text(el.out, 'out', (o > 0 ? '+' : o < 0 ? '\u2212' : '') + Math.abs(o) + '°C');
+      text(el.axle, 'axle', (s.axle ?? 0).toFixed(1).replace('.', ',') + ' t');
+      text(el.gear, 'gear', String(s.gear ?? 'N'));
+      text(el.odo, 'odo', String(Math.floor(s.odo || 0)));
+      text(el.trip, 'trip', String(Math.floor(s.trip || 0)));
+    }
+    if (all !== last.bulbs) { last.bulbs = all; el.turns.forEach(t => t.classList.toggle('on-green', all)); } // (drive.html flashes them otherwise)
+    const L = s.lamps || {};
+    for (const id in el.lamps) { const v = all ? true : on ? L[id] : false; flag(el.lamps[id], 'on', !!v); flag(el.lamps[id], 'blink', v === 'blink'); }
+  }
+  window.ActrosCluster = { update, LAMPS: [["air","Reservoir pressure low","red"],["brake","Parking brake","red"],["highbeam","High beam","blue"],["lights","Side lights / dipped beam","green"],["abs","ABS (tractor)","amber"],["trailerAbs","ABS (trailer)","amber"],["asr","ASR (traction control)","amber"],["retarder","Engine brake","amber"],["diff","Differential lock","amber"],["glow","Pre-heat (flame start)","amber"],["stop","STOP","red"],["battery","Charging","red"],["oil","Engine oil pressure","red"],["coolant","Coolant temperature / level","red"],["engine","Engine diagnosis","amber"],["fuel","Fuel reserve","amber"],["fogr","Rear fog light","amber"]] };
+})();
+</script>
+
+<!-- /cluster -->
+  <div class="deck">
+    <button class="start-btn" id="power-btn" title="Ignition / start / stop (I)"><span>START</span><span class="sb-mid">ENGINE</span><span>STOP</span></button>
+    <div class="deck-col deck-throttle">
+      <label>Accelerator <span id="throttle-val">0%</span></label>
+      <input type="range" id="throttle" min="0" max="100" value="0" aria-label="Accelerator">
+      <button class="brake-btn" id="brake-btn">Hold to brake</button>
+    </div>
+    <div class="deck-col">
+      <div class="deck-label">Telligent</div>
+      <div class="seg">
+        <button class="active" id="trans-d-btn" title="Automatic / manual (K automatic, M manual)">A</button>
+        <button id="trans-n-btn" title="Neutral (N)">N</button>
+        <button id="shift-down-btn" title="Gear down (Q)">&minus;</button>
+        <button id="shift-up-btn" title="Gear up (E)">&plus;</button>
+      </div>
+    </div>
+    <div class="deck-col">
+      <div class="deck-label">Engine brake</div>
+      <div class="seg" id="eb-seg">
+        <button class="active" data-eb="0" title="Engine brake off (B steps it)">0</button>
+        <button data-eb="1" title="Exhaust flap">1</button>
+        <button data-eb="2" title="Exhaust flap + constant throttle valves">2</button>
+      </div>
+    </div>
+    <div class="deck-col">
+      <div class="deck-label">Lights &middot; ASR</div>
+      <div class="deck-row">
+        <button class="lights-btn" id="lights-btn" title="Headlights (L)">Lights</button>
+        <button class="highbeam-btn" id="highbeam-btn" title="High beam (H)">High</button>
+        <button class="tc-btn" id="tc-btn" title="ASR traction control on / off">ASR</button>
+      </div>
+    </div>
+  </div>
+  <div class="keys">
+    <span><kbd>I</kbd>ignition / start</span><span><kbd>W</kbd>accelerate</span><span><kbd>S</kbd>/<kbd>Space</kbd>brake</span>
+    <span><kbd>K</kbd>automatic</span><span><kbd>M</kbd>manual</span><span><kbd>Q</kbd><kbd>E</kbd>gear down / up</span><span><kbd>N</kbd>neutral</span><span><kbd>R</kbd>reverse</span>
+    <span><kbd>B</kbd>engine brake</span><span><kbd>F</kbd>cruise <kbd>,</kbd><kbd>.</kbd></span><span><kbd>L</kbd><kbd>H</kbd>lights</span>
+  </div>
+  <button class="mute-fab" id="mute-btn" title="Toggle engine sound" aria-label="Toggle engine sound"></button>
+  <button class="dyno-toggle-btn" id="dyno-toggle-btn" title="Servicing &amp; diagnostics" aria-label="Servicing and diagnostics">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg>
+  </button>
+  <div class="dyno-panel dyno-collapsed">
+    <div class="dyno-title-row">
+      <div class="dyno-title">Actros</div>
+      <div class="dyno-title-actions"><button class="dyno-close" id="dyno-close-btn" aria-label="Close">&times;</button></div>
+    </div>
+    <div id="dyno-graph-wrap" class="dyno-hidden">
+      <div class="dyno-content-row"><svg viewBox="0 0 640 260" class="dyno-svg"></svg><div class="telemetry-grid"></div></div>
+      <div class="dyno-readout" id="dyno-readout">Idle</div>
+    </div>
+  </div>
+</div>
+
+<aside class="side-panel">
+  <div class="sp-model">Actros 1848 LS<span class="sub">MP1 &middot; 4x2 tractor &middot; Shell tank semi-trailer</span></div>
+  <div class="sp-spec">OM 502 LA 15.9 V8 &middot; 350 kW (476 PS) at 1,800 &middot; 2,300 Nm at 1,080 &middot; G 240-16 Telligent &middot; axle 4.14 &middot; 315/80 R22.5 &middot; 600 L &middot; 13.9 t empty, no limiter</div>
+  <div class="tuning-section">
+    <div class="tuning-label">Truck</div>
+    <div class="tune-row">
+      <span class="tune-label">Wear</span>
+      <div class="tuning-bar-track"><div class="tuning-bar-fill" id="wear-bar-fill" style="width:0%;"></div></div>
+      <span class="tune-pct" id="wear-pct">0%</span>
+      <button class="icon-btn" id="repair-btn" title="Repair engine" aria-label="Repair engine">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg>
+      </button>
+    </div>
+    <div class="tune-row">
+      <span class="tune-label">Fuel</span>
+      <div class="tuning-bar-track"><div class="tuning-bar-fill fill-fuel" id="fuel-bar-fill" style="width:100%;"></div></div>
+      <span class="tune-pct" id="fuel-pct">600 L</span>
+      <button class="icon-btn" id="refuel-btn" title="Refuel (hold)" aria-label="Refuel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h13"/><rect x="6" y="6" width="6" height="5"/><path d="M14 8h2.5a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="tuning-section">
+    <div class="tuning-label">Live Data</div>
+    <div class="led-multi-panel">
+      <span class="lm-label">AIR 1 / 2</span><span class="lm-val" id="lm-air">0.0 / 0.0 bar</span>
+      <span class="lm-label">BOOST</span><span class="lm-val" id="lm-boost">+0.00 bar</span>
+      <span class="lm-label">COOLANT</span><span class="lm-val" id="lm-cool">20 &deg;C</span>
+      <span class="lm-label">OIL</span><span class="lm-val" id="lm-oil">0.0 bar</span>
+      <span class="lm-label">GEAR</span><span class="lm-val" id="lm-gear">N</span>
+      <span class="lm-label">ENGINE BRAKE</span><span class="lm-val" id="lm-eb">off</span>
+      <span class="lm-label">POWER</span><span class="lm-val" id="lm-kw">0 kW</span>
+      <span class="lm-label">SPEED</span><span class="lm-val"><span id="lm-speed">0</span> km/h</span>
+      <span class="lm-label">RPM</span><span class="lm-val"><span id="lm-rpm">0</span> rpm</span>
+      <span class="lm-label">FUEL</span><span class="lm-val" id="lm-cons">0.0 L/100</span>
+    </div>
+  </div>
+</aside>
+</div>
+
+<script>
+/* Mercedes-Benz Actros 1848 LS (MP1, 1996-2002) pulling an empty tandem-axle tank semi-trailer. Figures (tools/actros/
+   README.md has the sources; KFZ-Anzeiger 1/2002 tested an 1848 LS so built): the OM 502 LA 15.9 V8, 350 kW (476 PS) at
+   1,800, 2,300 Nm at 1,080, governed out by ~2,100; its G 240-16 Telligent box (11.72 ... 0.687, reverse 10.656 / 8.861)
+   driven as an automatic: an automated clutch that slips to pull away, shifts that cut the drive for the clutch and the
+   pneumatic shift (~0.9 s, longer through the range change), a starting gear picked for the load and grade, skip shifts
+   while it pulls hard; the HL 8 rear axle at 4.14 (1,160 rpm at 80 km/h in 16th), 315/80 R22.5 (3.271 m round);
+   13.9 t empty (assumed); no speed limiter. Air brakes:
+   two circuits filled by the compressor (cut-in 8.8 / cut-out 10 bar, assumed), each application drawing on them, the
+   spring brake holding it under 5.5 bar; the EBS brings the engine brake in with the pedal. The Telligent engine brake
+   (exhaust flap, + constant throttle valves) on B. Every part stock: no tuning, dyno or performance tabs. The 320d's
+   loop underneath (per-frame rates, the shift map's tip-in via CarService.tipIn), with the truck's inertia and the
+   road's grade. Sound: an 8-cylinder loop in the OM 502's firing order (1-5-7-2-6-3-4-8, cylinders 1-4 the right bank),
+   twin turbos, the Telligent's pneumatic shifts, air brakes and dryer, the engine brake */
+(function(){
+  const clamp01 = v => Math.max(0, Math.min(1, v)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const savedState = window.__CAR_STATE__ || {};
+
+  /* ================= SOUND ================= */
+  let actx = null, masterGain, soundOn = true;
+  const MASTER_BASE = 0.6;
+  const LOOP_RPM = 1000, LOOP_CYCLES = 48; // the cycle rendered at 1,000 rpm, 5.8 s of it: playbackRate = rpm / LOOP_RPM
+  let SND_HW = { ex:1, exLp:1, intake:1, turbo:1 };
+  let loopSrc, engineBus, combBus, airBus, exhaustGain, exhaustLP, pumpGain, bodyGain, roarGain, roarFilter, tickGain, mechGain, intakeGain, intakeFilter;
+  let turboGain, turboWhistle, turboWhistle2, turboAirFilter, ebGain, ebFilter, ebChuff, boxOsc, boxFilter, boxGain, compGain;
+  let sndRpm = 0, turboSpin = 0, turboIdle = 0;
+  const trims = {};
+  const layerVol = { master:1, tick:0.8, exhaust:1, body:1, roar:1, mech:0.8, intake:1, turbo:1, ebrake:1, air:1, box:1, fan:0.7 };
+  const gainNode = v => { const g = actx.createGain(); g.gain.value = v; return g; };
+  const biquad = (type, f, q, db) => { const b = actx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if(db !== undefined) b.gain.value = db; return b; };
+  const curve = a => { const n = 2048, c = new Float32Array(n), k = Math.tanh(a) || 1; for(let i=0;i<n;i++){ const x = i/(n-1)*2-1; c[i] = Math.tanh(a*x)/k; } return c; };
+  const shaper = a => { const s = actx.createWaveShaper(); s.curve = curve(a); s.oversample = '2x'; return s; };
+  const osc = (type, f) => { const o = actx.createOscillator(); o.type = type; o.frequency.value = f; return o; };
+  function noiseBuffer(sec){ const b = actx.createBuffer(1, Math.floor(actx.sampleRate*sec), actx.sampleRate), d = b.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1; return b; }
+  // the four-stroke cycle of the V8, rendered once: ch0 the exhaust blow-down pulses (each bank through its own manifold
+  // into its own turbo, the left bank's 0.3 ms further and a touch weaker - the burble a cross-plane V8's uneven bank
+  // firing makes), ch1 the unit injectors' ticks, ch2 the valvetrain. Fired every 90 deg in 1-5-7-2-6-3-4-8
+  function renderLoop(){
+    const sr = actx.sampleRate, cycleS = 120/LOOP_RPM, len = Math.round(sr*cycleS*LOOP_CYCLES), ms = sr/1000;
+    const buf = actx.createBuffer(3, len, sr), [PUL, INJ, VLV] = [0,1,2].map(c => buf.getChannelData(c));
+    const add = (ch, i, v) => { ch[((i % len) + len) % len] += v; };
+    const ORDER = [1,5,7,2,6,3,4,8], CYL = [0, 1.0, 0.97, 1.03, 0.98, 0.99, 1.02, 0.96, 1.01];
+    const TAU = 0.019, TAU_A = 0.005, nP = Math.floor(TAU*6*sr), gap = cycleS/8; // a big bore: slower, rounder pulses
+    for(let c=0;c<LOOP_CYCLES;c++) ORDER.forEach((cyl, k) => {
+      const left = cyl > 4, tc = (c + k/8)*cycleS + (Math.random()-0.5)*0.0006 + (left ? 0.0003 : 0);
+      const ic = Math.floor(tc*sr), ie = ic + Math.floor(gap*0.9*sr), amp = CYL[cyl]*(left ? 0.9 : 1)*(0.95 + Math.random()*0.1);
+      const tau = TAU*(0.93 + Math.random()*0.14); let grit = 0;
+      for(let j=0;j<nP;j++){ const t = j/sr; grit += 0.1*((Math.random()*2-1) - grit); add(PUL, ie+j, amp*(Math.exp(-t/tau) - Math.exp(-t/TAU_A) - 0.12*Math.exp(-t/(tau*2.4)) + 0.35*grit*Math.exp(-t/(tau*1.3)))); }
+      [[-1.2, 0.7], [0.4, 0.5]].forEach(([off, a]) => { const s = ic + Math.round(off*ms), v = a*(0.85 + Math.random()*0.3); add(INJ, s, v); add(INJ, s+1, -0.8*v); add(INJ, s+2, 0.25*v); });
+      [0.35, 0.7].forEach(p => { const s = ic + Math.floor(gap*2*p*sr) + Math.round((Math.random()-0.5)*0.4*ms), v = 0.4 + Math.random()*0.2; add(VLV, s, v); add(VLV, s+1, -0.55*v); add(VLV, s+2, 0.2*v); });
+    });
+    [PUL, INJ, VLV].forEach(ch => { let m = 0; for(let i=0;i<len;i++) m += ch[i]; m /= len; let pk = 0; for(let i=0;i<len;i++){ ch[i] -= m; pk = Math.max(pk, Math.abs(ch[i])); } for(let i=0;i<len;i++) ch[i] *= 0.9/pk; });
+    return buf;
+  }
+  function initAudio(){
+    if(actx) return;
+    actx = new (window.AudioContext||window.webkitAudioContext)();
+    masterGain = gainNode(soundOn ? MASTER_BASE*layerVol.master : 0);
+    masterGain.connect(actx.destination);
+    const noise = noiseBuffer(2), loopNoise = off => { const s = actx.createBufferSource(); s.buffer = noise; s.loop = true; s.start(0, off); return s; };
+    const absCurve = new Float32Array(1024); for(let i=0;i<1024;i++) absCurve[i] = Math.abs(i/511.5 - 1);
+    const envOf = (src, lp) => { const s = actx.createWaveShaper(); s.curve = absCurve; const f = biquad('lowpass', lp, 0.7); src.connect(s).connect(f); return f; };
+    const trim = id => { const g = gainNode(layerVol[id]); (trims[id] = trims[id] || []).push(g); return g; };
+    // radiator fan: viscous clutch, on over 95 C
+    fanFilter = biquad('bandpass', 300, 0.6); fanHum = osc('triangle', 30); fanGain = gainNode(0); fanTrim = gainNode(layerVol.fan);
+    loopNoise(0).connect(fanFilter).connect(fanGain); fanHum.connect(gainNode(0.15)).connect(fanGain); fanGain.connect(fanTrim).connect(masterGain); fanHum.start();
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -15; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
+    engineBus = gainNode(1); engineBus.connect(comp).connect(masterGain);
+    combBus = gainNode(0.0001); combBus.connect(engineBus);
+    airBus = trim('air'); airBus.connect(masterGain);
+    loopSrc = actx.createBufferSource(); loopSrc.buffer = renderLoop(); loopSrc.loop = true; loopSrc.playbackRate.value = 0.56;
+    const split = actx.createChannelSplitter(3); loopSrc.connect(split);
+    const [PUL, INJ, VLV] = [0,1,2].map(i => { const g = gainNode(i === 0 ? 1.5 : 1); split.connect(g, i); return g; });
+    loopSrc.start();
+    // exhaust: the pulses through two turbines and a big silencer - mostly gas, a deep tone under it
+    exhaustLP = biquad('lowpass', 250, 0.6); exhaustGain = gainNode(0.0001);
+    const exSum = gainNode(1); PUL.connect(gainNode(0.55)).connect(exSum);
+    const gasGate = gainNode(0); envOf(PUL, 350).connect(gasGate.gain);
+    loopNoise(1.1).connect(biquad('highpass', 30, 0.5)).connect(biquad('lowpass', 380, 0.5)).connect(gasGate).connect(gainNode(1.8)).connect(exSum);
+    const muffler = gainNode(1.5); exSum.connect(muffler);
+    [[0.0068, 0.36], [0.0105, 0.3]].forEach(([d, fb]) => { const dl = actx.createDelay(0.05); dl.delayTime.value = d; const g = gainNode(fb); exSum.connect(dl).connect(biquad('lowpass', 900, 0.7)).connect(g).connect(dl); g.connect(muffler); });
+    muffler.connect(biquad('peaking', 42, 1.0, 7)).connect(biquad('peaking', 95, 1.4, 4)).connect(exhaustLP).connect(shaper(0.8)).connect(exhaustGain).connect(trim('exhaust')).connect(combBus);
+    pumpGain = gainNode(0.0001); PUL.connect(biquad('lowpass', 160, 0.7)).connect(pumpGain).connect(trim('exhaust')).connect(engineBus);
+    bodyGain = gainNode(0.0001); PUL.connect(biquad('lowpass', 85, 0.7)).connect(bodyGain).connect(trim('body')).connect(engineBus);
+    const roarGate = gainNode(0); envOf(PUL, 200).connect(roarGate.gain);
+    roarFilter = biquad('bandpass', 420, 0.9); roarGain = gainNode(0.0001);
+    loopNoise(0.7).connect(roarFilter).connect(roarGate).connect(shaper(1.3)).connect(roarGain).connect(trim('roar')).connect(combBus);
+    tickGain = gainNode(0.0001); // the unit pumps' knock: a lower, harder clatter than a common rail's tick
+    INJ.connect(biquad('highpass', 700, 0.7)).connect(biquad('peaking', 1500, 1.2, 4)).connect(biquad('lowpass', 2800, 0.7)).connect(tickGain).connect(trim('tick')).connect(combBus);
+    mechGain = gainNode(0.0001); VLV.connect(biquad('bandpass', 1200, 1.3)).connect(mechGain).connect(trim('mech')).connect(engineBus);
+    intakeFilter = biquad('bandpass', 500, 0.8); intakeGain = gainNode(0.0001);
+    loopNoise(1.3).connect(intakeFilter).connect(intakeGain).connect(trim('intake')).connect(engineBus);
+    // twin turbos: big, slow wheels - a lower whistle and a lot of air
+    turboGain = gainNode(0.0001); turboGain.connect(trim('turbo')).connect(masterGain);
+    turboAirFilter = biquad('bandpass', 1500, 0.9);
+    loopNoise(0.3).connect(biquad('highpass', 700, 0.7)).connect(turboAirFilter).connect(gainNode(2.4)).connect(turboGain);
+    turboWhistle = osc('sine', 1100); turboWhistle2 = osc('sine', 1180);
+    turboWhistle.connect(gainNode(0.09)).connect(turboGain); turboWhistle2.connect(gainNode(0.05)).connect(turboGain);
+    turboWhistle.start(); turboWhistle2.start();
+    // the engine brake: the exhaust flap shut chokes the pulses into a hollow, throaty roar; the constant throttle
+    // valves bleed each compression stroke into the manifold - a hard chuff on every one
+    ebGain = gainNode(0.0001); ebFilter = biquad('bandpass', 180, 0.9);
+    PUL.connect(ebFilter).connect(shaper(2.2)).connect(biquad('lowpass', 700, 0.7)).connect(ebGain).connect(trim('ebrake')).connect(engineBus);
+    const chuffGate = gainNode(0); envOf(PUL, 260).connect(chuffGate.gain);
+    ebChuff = gainNode(0.0001);
+    loopNoise(1.9).connect(biquad('bandpass', 1100, 1.1)).connect(chuffGate).connect(shaper(1.6)).connect(ebChuff).connect(trim('ebrake')).connect(engineBus);
+    // the compressor while it pumps: a rhythmic chug at crank speed
+    compGain = gainNode(0.0001); VLV.connect(biquad('bandpass', 320, 2)).connect(compGain).connect(trim('air')).connect(engineBus);
+    // the gearbox: a faint whine on the output shaft
+    boxFilter = biquad('bandpass', 900, 1.4); boxGain = gainNode(0.0001); boxOsc = osc('triangle', 400);
+    boxOsc.connect(boxFilter).connect(boxGain).connect(trim('box')).connect(masterGain); boxOsc.start();
+    CarService.attachAudio(actx, masterGain, { randomFaults: true });
+    const setTrim = id => f => { layerVol[id] = f; (trims[id] || []).forEach(g => g.gain.setTargetAtTime(f, actx.currentTime, 0.03)); };
+    if(window.EngineMixer) window.EngineMixer.register({ title: 'OM 502 LA V8', layers: [
+      { id:'master', label:'Master', value:layerVol.master, set:(f)=>{ layerVol.master=f; masterGain.gain.setTargetAtTime(soundOn?MASTER_BASE*f:0, actx.currentTime, 0.03); } },
+      { id:'exhaust', label:'Exhaust', value:layerVol.exhaust, set:setTrim('exhaust') },
+      { id:'body', label:'Engine Body', value:layerVol.body, set:setTrim('body') },
+      { id:'roar', label:'Combustion Roar', value:layerVol.roar, set:setTrim('roar') },
+      { id:'tick', label:'Unit Pumps', value:layerVol.tick, set:setTrim('tick') },
+      { id:'mech', label:'Valvetrain', value:layerVol.mech, set:setTrim('mech') },
+      { id:'intake', label:'Intake', value:layerVol.intake, set:setTrim('intake') },
+      { id:'turbo', label:'Turbos', value:layerVol.turbo, set:setTrim('turbo') },
+      { id:'ebrake', label:'Engine Brake', value:layerVol.ebrake, set:setTrim('ebrake') },
+      { id:'air', label:'Air: Shifts, Brakes, Dryer', value:layerVol.air, set:setTrim('air') },
+      { id:'box', label:'Gearbox', value:layerVol.box, set:setTrim('box') },
+      { id:'fan', label:'Radiator Fan', value:layerVol.fan, set:(f)=>{ layerVol.fan=f; fanTrim.gain.setTargetAtTime(f, actx.currentTime, 0.03); } },
+    ] });
+  }
+  let fanGain, fanTrim, fanFilter, fanHum, fanOn = false;
+  function updateFan(){
+    fanOn = ignition && (coolantC > 95 || (fanOn && coolantC > 92));
+    if(!actx) return;
+    const t = actx.currentTime, tau = fanOn ? 0.9 : 2;
+    fanGain.gain.setTargetAtTime(fanOn ? 0.35 : 0, t, tau); fanFilter.frequency.setTargetAtTime(fanOn ? 900 : 300, t, tau); fanHum.frequency.setTargetAtTime(fanOn ? 90 : 30, t, tau);
+  }
+  // a burst of air: filtered noise, attack a, hold to len, its band sweeping from f0 to f1 - the Telligent's shift
+  // valves, a brake chamber venting, the dryer purging, the spring brake going on
+  function hiss(level, len, f0, f1, q = 0.9, a = 0.008){
+    if(!actx || !soundOn || level <= 0) return;
+    const t = actx.currentTime, src = actx.createBufferSource(); src.buffer = noiseBuffer(len + 0.05);
+    const f = biquad('bandpass', f0, q), g = gainNode(0.0001), hp = biquad('highpass', 500, 0.7);
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + a); g.gain.setTargetAtTime(0.0001, t + len*0.45, len*0.25);
+    src.connect(hp).connect(f).connect(g).connect(airBus); src.start(t); src.stop(t + len + 0.05);
+  }
+  const shiftHiss = range => { hiss(0.09, 0.14, 5200, 3600, 1.2); setTimeout(() => hiss(range ? 0.08 : 0.055, range ? 0.22 : 0.12, 4200, 2800, 1.1), range ? 380 : 230); }; // the split / range valves, then the gate
+  function clunk(k = 1){ // the clutch biting / a gear going in
+    if(!actx || !soundOn) return;
+    const t = actx.currentTime, o = osc('sine', 70), g = gainNode(0.0001);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.1);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12*k, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+    o.connect(g).connect(engineBus); o.start(t); o.stop(t + 0.15);
+  }
+  function playShutdown(){
+    if(!actx || !soundOn) return;
+    const t = actx.currentTime, o = osc('sine', 38), g = gainNode(0.0001);
+    o.frequency.exponentialRampToValueAtTime(24, t + 0.3);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35*layerVol.body, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    o.connect(g).connect(engineBus); o.start(t); o.stop(t + 0.45);
+  }
+  // s: { running, fuel, load 0-1, thr, cold 0-1, eb 0-1 (the engine brake's grip), comp (the compressor pumping) }
+  function updateSound(rpm, s){
+    if(!actx) return;
+    const t = actx.currentTime;
+    if(s.running) sndRpm = rpm;
+    else if(sndRpm > 0){ sndRpm *= 0.94; if(sndRpm < 120){ sndRpm = 0; playShutdown(); } }
+    const silent = [exhaustGain, pumpGain, bodyGain, roarGain, tickGain, mechGain, intakeGain, ebGain, ebChuff, compGain, boxGain];
+    if(sndRpm < 40 || !soundOn){ silent.forEach(g => g.gain.setTargetAtTime(0.0001, t, 0.08)); combBus.gain.setTargetAtTime(0.0001, t, 0.05); return; }
+    const r = Math.max(60, sndRpm), rev = clamp01((r - 560)/1600), fired = s.running && s.fuel > 0, load = fired ? s.load : 0, hw = SND_HW;
+    loopSrc.playbackRate.setTargetAtTime(r/LOOP_RPM, t, 0.03);
+    combBus.gain.setTargetAtTime(fired ? 1 : 0.0001, t, fired ? 0.05 : 0.04);
+    exhaustLP.frequency.setTargetAtTime((130 + rev*520 + load*420)*hw.exLp, t, 0.08);
+    exhaustGain.gain.setTargetAtTime((0.16 + load*0.6 + rev*0.22)*hw.ex, t, 0.06);
+    pumpGain.gain.setTargetAtTime(fired ? 0.0001 : (0.1 + rev*0.14)*(1 - 0.6*s.eb), t, 0.06);
+    bodyGain.gain.setTargetAtTime(fired ? 0.22 + load*0.4 : 0.18, t, 0.06);
+    roarFilter.frequency.setTargetAtTime(320 + r*0.3, t, 0.06);
+    roarGain.gain.setTargetAtTime(load*load*0.65*(0.4 + rev*0.6), t, 0.05);
+    tickGain.gain.setTargetAtTime(0.42*(1 - 0.5*rev)*(1 + 0.5*s.cold), t, 0.08);
+    mechGain.gain.setTargetAtTime(0.14 + rev*0.3, t, 0.08);
+    const airflow = (0.1 + s.thr*0.9)*(0.2 + rev*0.8)*(fired ? 1 : 0.5);
+    intakeFilter.frequency.setTargetAtTime(380 + airflow*1100, t, 0.1);
+    intakeGain.gain.setTargetAtTime((0.006 + airflow*0.05 + airflow*airflow*0.16)*hw.intake, t, 0.08);
+    ebFilter.frequency.setTargetAtTime(120 + rev*220, t, 0.1);
+    ebGain.gain.setTargetAtTime(s.eb > 0.01 ? s.eb*(0.12 + rev*0.3) : 0.0001, t, 0.12);
+    ebChuff.gain.setTargetAtTime(s.eb > 0.5 ? (s.eb - 0.4)*(0.05 + rev*0.16) : 0.0001, t, 0.1); // stage 2: the valves
+    compGain.gain.setTargetAtTime(s.comp ? 0.03 + rev*0.03 : 0.0001, t, 0.3);
+    const mesh = 250 + speed*6.5;
+    boxOsc.frequency.setTargetAtTime(mesh, t, 0.06); boxFilter.frequency.setTargetAtTime(Math.min(3500, mesh*1.3), t, 0.08);
+    boxGain.gain.setTargetAtTime(gear >= 0 && clutch > 0.5 && speed > 3 ? 0.01 + 0.02*s.thr : 0.0001, t, 0.1);
+  }
+  function updateTurboSound(boostBar, running, dt){
+    if(!actx) return;
+    const t = actx.currentTime, raw = clamp01((boostBar + 0.2)/2.4);
+    turboSpin += (raw - turboSpin)*(1 - Math.exp(-dt/(raw > turboSpin ? 0.5 : 3.5))); // big wheels: slow up, slower down
+    turboIdle += ((running ? 1 : 0) - turboIdle)*(1 - Math.exp(-dt/(running ? 1.5 : 4)));
+    const shaft = turboSpin*turboIdle, f = (900 + shaft*2600)*(0.05 + 0.95*turboIdle);
+    turboWhistle.frequency.setTargetAtTime(f, t, 0.06); turboWhistle2.frequency.setTargetAtTime(f*1.07, t, 0.06); // two wheels, a beat apart
+    turboAirFilter.frequency.setTargetAtTime((1000 + shaft*2600)*(0.05 + 0.95*turboIdle), t, 0.1);
+    turboGain.gain.setTargetAtTime(soundOn && shaft > 0.01 ? Math.min(0.12, 0.004 + shaft*0.03 + shaft*shaft*0.08)*SND_HW.turbo : 0.0001, t, 0.1);
+  }
+
+  /* ================= THE TRUCK ================= */
+  const MASS = 13900; // kg, the rig empty: the V8 tractor fuelled with its driver ~7,600, the empty tank semi ~6,300 (assumed) - its load goes here
+  const TRACTOR_KG = 7600, DRIVE_AXLE_T = 2.4; // the tractor's own drive-axle load (t, the photo's LCD); the trailer puts ~45% of itself on the fifth wheel
+  const WHEEL_R = 3.271/(2*Math.PI); // 315/80 R22.5: 3,271 mm round (0.521 m)
+  const GEAR_RATIOS = [11.72, 9.747, 7.918, 6.583, 5.291, 4.4, 3.636, 3.023, 2.654, 2.215, 1.799, 1.496, 1.203, 1.0, 0.826, 0.687]; // G 240-16
+  const REVERSE = [10.656, 8.861]; // R1, R2
+  const FINAL_DRIVE = 4.14; // the 1848 LS's HL 8 rear axle (KFZ-Anzeiger 1/2002: 1,160 rpm at 80 km/h in 16th)
+  const RANGE = 7; // 8th to 9th crosses the range group
+  const DRIVELINE_EFF = 0.92, ROLL_RES = 0.006*9.81, DRAG_CDA = 6.0, AIR_RHO = 1.225; // truck tyres' Crr; a tractor + tank's Cd x area (assumed)
+  const I_ENGINE = 4.0, I_WHEELS = 224; // kg m2: crank, flywheel, clutch and input shaft (through the gearing); 14 wheels (assumed)
+  const BRAKE_DECEL = 6.5; // m/s2, full service braking empty: EBS, discs all round (assumed)
+  const IDLE_RPM = 560, GOV_RPM = 2100, OVERRUN_RPM = 2600; // idle; the governor's run-out (no-load top); what it may be pushed to downhill
+  const TANK_SIZE_L = 600, RESERVE_L = 60, REFUEL_LPS = 10; // L (assumed); a truck pump's pair of nozzles
+  // full-load torque (Nm): 2,300 from 1,080 to 1,300, 350 kW at 1,800, the governor's droop past 1,900 (assumed curve, sourced points)
+  const RPM_TORQUE_TABLE = [[0,0],[400,800],[560,1300],[700,1650],[900,2050],[1080,2300],[1300,2300],[1400,2240],[1500,2170],[1600,2080],[1700,1965],[1800,1857],[1900,1640],[2000,1050],[2100,0]];
+  const engineTorqueAt = rpm => { const t = RPM_TORQUE_TABLE; for(let i=1;i<t.length;i++) if(rpm <= t[i][0]) return t[i-1][1] + (t[i][1]-t[i-1][1])*(rpm-t[i-1][0])/(t[i][0]-t[i-1][0]); return 0; };
+  const engineFrictionNm = rpm => 90 + rpm*0.06; // what it drags unfuelled
+  // the Telligent engine brake (Nm at the crank): flap + constant throttle valves ~400 kW at 2,500 (scaled from the OM 501's
+  // 330 kW - assumed), the valves holding most of it down to ~1,500, fading out under ~800; stage 1 (the flap) ~half
+  const ebrakeNm = (rpm, stage) => stage ? [0, 0.5, 1][stage]*1530*Math.pow(clamp01((rpm - 700)/1300), 0.6) : 0;
+  const NA_TORQUE_FRAC = 0.45; // what it makes before the turbos push
+  const TC_GRIP = 3.1; // m/s2 over the whole rig: ~5.5 t on the drive axle (its own + the fifth wheel's), mu 0.78
+  const CREEP_KMH = 6, CREEP_A = 0.6;
+  const AIR = { cutIn: 8.8, cutOut: 10.0, low: 5.5, perStop: 0.45 }; // bar: the governor; the warning / spring brake; a full application's draw (assumed)
+
+  const gearKmh = g => 3.6*WHEEL_R*2*Math.PI/60/(GEAR_RATIOS[g]*FINAL_DRIVE); // km/h per rpm in gear g
+  const rpmIn = (g, kmh) => kmh/gearKmh(g);
+  const lambda = ratio => 1 + (I_ENGINE*(ratio*FINAL_DRIVE)**2*DRIVELINE_EFF + I_WHEELS)/(MASS*WHEEL_R*WHEEL_R); // rotating mass, as a share of the rig's
+
+  const powerBtn = document.getElementById('power-btn'), throttleSlider = document.getElementById('throttle'), throttleVal = document.getElementById('throttle-val');
+  const brakeBtn = document.getElementById('brake-btn'), muteBtn = document.getElementById('mute-btn'), refuelBtn = document.getElementById('refuel-btn');
+  const transDBtn = document.getElementById('trans-d-btn'), transNBtn = document.getElementById('trans-n-btn'), shiftUpBtn = document.getElementById('shift-up-btn'), shiftDownBtn = document.getElementById('shift-down-btn');
+  const tcBtn = document.getElementById('tc-btn'), lightsBtn = document.getElementById('lights-btn'), highBeamBtn = document.getElementById('highbeam-btn');
+  const fuelBarFill = document.getElementById('fuel-bar-fill'), fuelPctTxt = document.getElementById('fuel-pct'), wearPctTxt = document.getElementById('wear-pct'), wearBarFill = document.getElementById('wear-bar-fill');
+  const lm = Object.fromEntries(['air', 'boost', 'cool', 'oil', 'gear', 'eb', 'kw', 'speed', 'rpm', 'cons'].map(k => [k, document.getElementById('lm-' + k)]));
+  const put = (el, text) => { if(el.textContent !== text) el.textContent = text; };
+
+  let ignition = false, keyOn = false, keyT = 0, engineOnTime = 0, braking = 0, speed = 0;
+  let parked = true; // the spring brake: on until it's driven off (throttle with the air up), back on at key-off
+  let odometer = savedState.odometer ?? 146408, trip = 0, tripFuelUsedL = 0, fuelFrac = savedState.fuelLevel ?? 0.62;
+  let wearPct = savedState.wearPct ?? 0, coolantC = 20, oilBar = 0, boostBar = -0.2, boostOpen = 0, egtC = 23, rpm = 0;
+  let gear = 4, mode = 'A', shift = null, clutch = 0, reverseHigh = false; // gear: 0-15 (the one in or going in); clutch 0 open - 1 closed
+  let ebStage = 0, ebNow = 0, airBrake = 0, lastBrake = 0, air1 = 7.2, air2 = 6.9, compOn = false, dumpT = 0;
+  let throttleTrend = 0, zeroThrottleT = 0, shiftCooldown = 0, tcOn = true, tcIntervening = false, wheelspin = 0, tyreSlip = 0, absMoved = false;
+  let lightsOn = false, highBeamOn = false, cruiseActive = false, cruiseTarget = 0, cruiseI = 0, refueling = false, dispCons = 0, consWin = [0, 0];
+  const setLights = (on, high) => { lightsOn = on; highBeamOn = on && high; lightsBtn.classList.toggle('active', lightsOn); highBeamBtn.classList.toggle('active', highBeamOn); };
+  lightsBtn.addEventListener('click', () => { setLights(!lightsOn, highBeamOn); lightsBtn.blur(); });
+  highBeamBtn.addEventListener('click', () => { setLights(highBeamOn ? lightsOn : true, !highBeamOn); highBeamBtn.blur(); });
+  tcBtn.addEventListener('click', () => { tcOn = !tcOn; tcBtn.classList.toggle('off', !tcOn); tcBtn.textContent = tcOn ? 'ASR' : 'ASR OFF'; tcBtn.blur(); });
+  const ebBtns = [...document.querySelectorAll('#eb-seg button')];
+  const setEb = n => { ebStage = n; ebBtns.forEach(b => b.classList.toggle('active', +b.dataset.eb === n)); };
+  ebBtns.forEach(b => b.addEventListener('click', () => { setEb(+b.dataset.eb); b.blur(); }));
+  const updateWear = () => { wearPctTxt.textContent = Math.round(wearPct) + '%'; wearBarFill.style.width = Math.min(100, wearPct) + '%'; };
+  document.getElementById('repair-btn').addEventListener('click', () => { wearPct = 0; updateWear(); });
+  updateWear();
+  const setRefueling = on => { refueling = on && fuelFrac < 1; refuelBtn.classList.toggle('active', refueling); };
+  refuelBtn.style.touchAction = 'none';
+  refuelBtn.addEventListener('contextmenu', e => e.preventDefault());
+  refuelBtn.addEventListener('pointerdown', e => { refuelBtn.setPointerCapture(e.pointerId); setRefueling(true); });
+  ['pointerup','pointercancel','lostpointercapture','blur'].forEach(ev => refuelBtn.addEventListener(ev, () => setRefueling(false)));
+  refuelBtn.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); if(!e.repeat) setRefueling(true); } });
+  refuelBtn.addEventListener('keyup', e => { if(e.key === 'Enter') setRefueling(false); });
+  const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z"/><path d="M17 8a5 5 0 0 1 0 8"/><path d="M19.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>';
+  muteBtn.innerHTML = SND_ON;
+  muteBtn.addEventListener('click', () => { soundOn = !soundOn; muteBtn.classList.toggle('muted', !soundOn); muteBtn.innerHTML = soundOn ? SND_ON : SND_OFF; muteBtn.blur();
+    if(masterGain) masterGain.gain.setTargetAtTime(soundOn ? MASTER_BASE*layerVol.master : 0, actx.currentTime, 0.05); });
+  const dynoPanel = document.querySelector('.dyno-panel'), dynoToggleBtn = document.getElementById('dyno-toggle-btn');
+  const setDynoOpen = open => { dynoPanel.classList.toggle('dyno-collapsed', !open); dynoToggleBtn.classList.toggle('active', open); if(open) document.getElementById('dyno-graph-wrap').classList.remove('dyno-hidden'); };
+  dynoToggleBtn.addEventListener('click', () => setDynoOpen(dynoPanel.classList.contains('dyno-collapsed')));
+  document.getElementById('dyno-close-btn').addEventListener('click', () => setDynoOpen(false));
+  window.addEventListener('keydown', e => { if(e.key === 'Escape' && !dynoPanel.classList.contains('dyno-collapsed')) setDynoOpen(false); });
+
+  // the Telligent selector: A (automatic) / M (manual gear choice), N, R; the stick's up / down a gear at a time
+  const gearLabel = () => mode === 'N' ? 'N' : mode === 'R' ? (reverseHigh ? 'R2' : 'R1') : String(gear + 1);
+  function setMode(m){
+    if(m === 'R' && speed > 2) return;
+    mode = m;
+    transDBtn.textContent = m === 'M' ? 'M' : 'A';
+    transDBtn.classList.toggle('active', m === 'A' || m === 'M');
+    transNBtn.classList.toggle('active', m === 'N');
+    if(m === 'R') reverseHigh = false;
+    if(m !== 'N') shiftHiss(false);
+  }
+  transDBtn.addEventListener('click', () => { setMode(mode === 'A' ? 'M' : 'A'); transDBtn.blur(); });
+  transNBtn.addEventListener('click', () => { setMode(mode === 'N' ? 'A' : 'N'); transNBtn.blur(); });
+  const refuse = () => { if(!matchMedia('(prefers-reduced-motion: reduce)').matches) transDBtn.animate([{ opacity:1 }, { opacity:.2 }, { opacity:1 }], { duration: 400 }); };
+  function stick(dir){ // the driver's gear choice: in A at a standstill the starting gear, otherwise manual
+    if(mode === 'R'){ reverseHigh = dir > 0; shiftHiss(false); return; }
+    if(mode === 'N') return;
+    if(mode === 'A' && speed > 1) setMode('M');
+    const to = clamp(gear + dir, 0, 15);
+    if(to === gear) return refuse();
+    if(dir < 0 && speed > 1 && rpmIn(to, speed) > 2150) return refuse(); // over-revving it: the box won't take it
+    startShift(to);
+  }
+  shiftUpBtn.addEventListener('click', () => { stick(1); shiftUpBtn.blur(); });
+  shiftDownBtn.addEventListener('click', () => { stick(-1); shiftDownBtn.blur(); });
+  brakeBtn.addEventListener('mousedown', () => { if(cruiseActive) setCruise(false); mouseBrakeDown = true; startBrakeLoop(); });
+  brakeBtn.addEventListener('mouseup', () => mouseBrakeDown = false);
+  brakeBtn.addEventListener('mouseleave', () => mouseBrakeDown = false);
+  brakeBtn.addEventListener('touchstart', () => { if(cruiseActive) setCruise(false); mouseBrakeDown = true; startBrakeLoop(); });
+  brakeBtn.addEventListener('touchend', () => mouseBrakeDown = false);
+  throttleSlider.addEventListener('input', () => { throttleVal.textContent = throttleSlider.value + '%'; throttleSlider.style.setProperty('--pct', throttleSlider.value + '%'); });
+
+  // a shift: the clutch opens, the box moves (pneumatically: ~0.9 s, ~1.2 s through the range change, a little longer
+  // for a skip), the engine is brought to the new gear's revs, the clutch closes again
+  function startShift(to){
+    if(to === gear && !shift) return;
+    const range = (gear <= RANGE) !== (to <= RANGE), t = 0.9 + (range ? 0.3 : 0) + 0.12*Math.max(0, Math.abs(to - gear) - 1);
+    shift = { from: gear, to, t, T: t };
+    gear = to;
+    shiftHiss(range);
+  }
+  const resistA = () => (speed > 0.3 ? ROLL_RES : 0) + 0.5*AIR_RHO*DRAG_CDA*(speed/3.6)**2/MASS + 9.81*(window.roadGrade || 0); // m/s2 against it (uphill +)
+  const pullA = (g, r, p) => engineTorqueAt(r)*p*GEAR_RATIOS[g]*FINAL_DRIVE*DRIVELINE_EFF/WHEEL_R/(MASS*lambda(GEAR_RATIOS[g])) - resistA(); // what gear g pulls at r rpm, pedal p
+  // the gear to pull away in: the tallest of the first five that still gets the rig going briskly on this grade - an
+  // empty rig on the flat takes 5th, a hill or a load less
+  const startGear = () => { for(let g = 4; g > 0; g--) if(pullA(g, 1100, 0.9) > 0.9) return g; return 0; };
+
+  // START / I: ignition (the bulb check), again or held to start (CarService.startButton); off sets the spring brake
+  CarService.startButton({ button: powerBtn, brake: () => sDown || spaceDown || mouseBrakeDown,
+    state: () => ignition ? 'running' : keyOn ? 'on' : 'off',
+    on(){ keyOn = true; keyT = 0; initAudio(); if(actx.state === 'suspended') actx.resume(); },
+    start(){ keyOn = false; ignition = true; engineOnTime = 0; powerBtn.classList.add('active'); absMoved = false; },
+    stop(){ ignition = false; keyOn = false; powerBtn.classList.remove('active'); throttleSlider.value = 0; throttleVal.textContent = '0%'; setCruise(false);
+      if(!parked){ parked = true; hiss(0.12, 0.5, 2600, 1600, 0.8); } } });
+
+  CarDyno.init({ fuel:'diesel', turbo:true, rpmMax:2300, hpMax:500, tqMax:2400 });
+  let tcGrip = TC_GRIP;
+  CarTune.init({ engine:'OM502', torque:RPM_TORQUE_TABLE, rev:2100, shift:1850, launch:1100, vmax:0, finalDrive:4.14, gears:GEAR_RATIOS.slice(), wheelR:WHEEL_R, // (literals: tools/tune/check.mjs reads them)
+    slots:['stock', 'stock'], setMap: () => {}, onChange(T){ tcGrip = TC_GRIP*T.grip; SND_HW = T.sound; } });
+  CarTune.setSlot(1);
+
+  // needles: tracking filters (the 320d's), a stiffer one on the tach
+  function needleTrack(k, springDown = false){ let x = 0, v = 0, prev = 0; const c = 2*Math.sqrt(k);
+    return (target, dt) => { if(dt <= 0) return x; let tv = (target - prev)/dt; prev = target; if(springDown && tv < 0) tv = 0; v += (k*(target - x) + c*(tv - v))*dt; x += v*dt; return Math.max(0, x); }; }
+  const speedTrack = needleTrack(25), tachTrack = needleTrack(60, true);
+  const lampsOn = {}, LAMP_IDS = ActrosCluster.LAMPS.map(l => l[0]);
+  const pFault = () => { for(const c of CarService.codes.values()) if(c.status === 'active' && c.code[0] === 'P') return true; return false; };
+  const bulbsForced = () => window.__bulbs || /[?&]bulbs\b/.test(location.search);
+  const engineDead = () => CarTune.blown() || !!CarTune.ch.blown;
+
+  let lastT = performance.now();
+  function frame(now){
+    const dt = Math.min(0.05, (now - lastT)/1000); lastT = now;
+    if(cruiseActive){
+      if(!ignition || braking || mode === 'N' || mode === 'R') setCruise(false);
+      else { const err = cruiseTarget - speed; cruiseI = clamp(cruiseI + err*dt, -100, 100); throttleSlider.value = Math.round(clamp01(err*0.05 + cruiseI*0.012)*100); throttleSlider.dispatchEvent(new Event('input')); }
+    }
+    const raw = ignition ? parseInt(throttleSlider.value, 10)/100 : 0, pedal = Math.pow(raw, 1.15);
+    if(ignition) engineOnTime += dt;
+    if(ignition || keyOn) keyT += dt;
+    shiftCooldown = Math.max(0, shiftCooldown - dt);
+    zeroThrottleT = pedal < 0.02 ? zeroThrottleT + dt : 0;
+    throttleTrend += (pedal - throttleTrend)*Math.min(1, dt/0.4);
+
+    // ---- air: the compressor fills both circuits (faster with revs) between the governor's cut-in and cut-out, then
+    // the dryer purges; the brakes draw on them as they apply ----
+    if(ignition && (air1 < AIR.cutIn || air2 < AIR.cutIn)) compOn = true;
+    if(compOn){
+      const fill = 0.042*rpm/1000*dt; // bar/s with the revs: ~4 min from empty at a fast idle, ~3 min from 6 to 10 bar at idle, ~1 min at 1,500
+      air1 = Math.min(AIR.cutOut, air1 + fill); air2 = Math.min(AIR.cutOut, air2 + fill*0.96);
+      if(!ignition) compOn = false;
+      else if(air1 >= AIR.cutOut && air2 >= AIR.cutOut - 0.01){ compOn = false; air2 = air1; hiss(0.16, 1.1, 2200, 900, 0.7, 0.02); } // the dryer's purge
+    }
+    const want = braking/100;
+    airBrake += (want - airBrake)*Math.min(1, dt/0.22); // the EBS's valves: ~0.2 s to the pedal's pressure
+    if(airBrake > lastBrake){ const d = (airBrake - lastBrake)*AIR.perStop; air1 = Math.max(0, air1 - d); air2 = Math.max(0, air2 - d*1.08); }
+    if(lastBrake > 0.08 && want < 0.02 && airBrake < lastBrake - 0.01 && lastBrake - airBrake > 0.5*lastBrake) { hiss(0.03 + 0.11*lastBrake, 0.25 + 0.35*lastBrake, 3800, 2400, 1); lastBrake = 0; } // the chambers vent as it lets go
+    if(airBrake < lastBrake - 0.05 || airBrake > lastBrake) lastBrake = airBrake;
+    air1 = Math.max(0, air1 - 0.0004*dt); air2 = Math.max(0, air2 - 0.0005*dt); // (a leak)
+    const airOk = Math.min(air1, air2) >= AIR.low;
+    if(ignition && parked && airOk && (pedal > 0.05 || (mode === 'R' && pedal > 0.02))){ parked = false; hiss(0.07, 0.3, 3000, 2000); } // the spring brake off: a throttle with the air up
+    const spring = parked || !airOk; // (short of air, the spring brake drags it to a stop)
+
+    // ---- turbo boost: the map's at this rpm, lagging (big wheels) ----
+    const boostFull = ignition ? CarTune.boostAt(rpm/1000) : -0.2;
+    boostOpen = pedal > 0.01 ? Math.min(1.5, boostOpen + dt) : Math.max(0, boostOpen - dt*2);
+    const lag = clamp01((boostOpen - 0.1)/0.6);
+    const boostWant = ignition ? -0.2 + pedal*lag*(boostFull + 0.2) : -0.2;
+    boostBar += (boostWant - boostBar)*Math.min(1, dt/(boostWant > boostBar ? 0.9 : 0.5));
+    updateTurboSound(boostBar, ignition, dt);
+    const boostDemand = pedal*Math.max(0, boostFull + 0.2), boost01 = boostDemand < 0.05 ? 1 : clamp01((boostBar + 0.2)/boostDemand);
+    const warmShift = CarTune.tstat() - 83;
+    const cold = clamp01((60 + warmShift - coolantC)/45), powerMul = (1 - wearPct/100*0.1)*(0.75 + 0.25*(1 - cold));
+    const idle = IDLE_RPM + 140*clamp01((70 + warmShift - coolantC)/50); // a raised idle while it's cold
+
+    // ---- the gearbox: what to be in ----
+    const v = speed, dir = mode === 'R' ? -1 : 1;
+    if(shift){ shift.t -= dt; if(shift.t <= 0){ shift = null; clunk(0.6); shiftCooldown = 0.15; } } // (the clutch closing: a short settle before the next)
+    if(!ignition){ shift = null; }
+    else if(mode === 'A' && !shift && shiftCooldown <= 0){
+      const r = rpmIn(gear, v), lock = clutch > 0.9;
+      if(v < 2.5 && pedal < 0.05){ const s = startGear(); if(s !== gear && !lock) gear = s; } // standing: the starting gear for this load and grade
+      else if(lock && pedal > 0.02){
+        // down, asked for more than this gear has (the shift map's tip-in, CarService.tipIn; floored, the detent: the lowest
+        // gear under the full-pedal shift line), or lugging
+        const floored = raw >= 0.97, upAt = p => 1250 + 600*p; // the upshift line: ~1,300 rpm on a light pedal, 1,850 floored
+        const tipFrom = g => CarService.tipIn({ g, pedal, lead: pedal - throttleTrend, gap: 0.25, floored, rpm: c => rpmIn(c, v)/1000, tq: engineTorqueAt,
+          ratio: c => GEAR_RATIOS[c], up: (c, p) => upAt(p)/1000, max: (upAt(1) - 30)/1000 }); // (max just under the floored line: an upshift's gear left can't kick straight back)
+        const tip = tipFrom(gear), lugAt = 850 + 250*pedal, lug = r < lugAt && gear > 0; // (lugging: under the clutch's bite, so a gear just taken up isn't)
+        // up: past the line for this pedal - one gear floored (the Telligent's ~300 rpm steps); on a part pedal as far as
+        // still pulls well (skipping one or two in the low gears empty), never to a gear the tip-in would leave again
+        let up = gear;
+        if(r >= upAt(pedal) && gear < 15) for(let k = gear + 1; k <= Math.min(15, gear + (floored ? 1 : 3)); k++){
+          const after = rpmIn(k, v);
+          const ok = k === gear + 1 ? after >= Math.max(900, 1000 + 350*pedal) : after >= lugAt + 150 && pullA(k, after, pedal) > 0.6;
+          if(ok && tipFrom(k) === k) up = k;
+        }
+        if(tip < gear) startShift(tip);
+        else if(lug){ let k = gear - 1; while(k > 0 && rpmIn(k, v) < 1150) k--; startShift(k); }
+        else if(up > gear) startShift(up);
+      } else if(lock){
+        // off the pedal: hold the gear (the engine brake works in it); drop one before the revs sag under ~900 (with the
+        // engine brake on, under 1,400: it brakes harder high), never past the governor
+        // (the engine brake's stage set: down to hold 1,650-2,250, where it brakes hardest short of the governor; the brake
+        // pedal's blended engine brake: under 1,400)
+        const low = ebStage > 0 ? 1650 : airBrake > 0.1 ? 1400 : 900, top = ebStage > 0 ? 2250 : airBrake > 0.1 ? 2050 : 1500;
+        if(r < low && gear > 0 && rpmIn(gear - 1, v) < top && v > 4) startShift(gear - 1);
+        else if(r > 2250 && gear < 15) startShift(gear + 1); // pushed downhill past the governor
+      }
+    }
+    if(mode === 'M' && v < 0.5 && !shift && pedal < 0.05 && gear > 6) gear = 4; // (stopped in a high gear: back to a starting one)
+
+    // ---- the clutch, the revs and the torque through it ----
+    const ratio = mode === 'R' ? REVERSE[reverseHigh ? 1 : 0] : GEAR_RATIOS[gear];
+    const wheelRpm = v/3.6/(2*Math.PI*WHEEL_R)*60, inRpm = wheelRpm*ratio*FINAL_DRIVE; // the box's input at this speed
+    const drive = ignition && (mode === 'A' || mode === 'M' || mode === 'R') && !shift && !spring;
+    const bite = idle + 250 + 450*pedal; // the revs the automated clutch holds while it slips (pulling away): ~1,000 on half a pedal, ~1,260 floored
+    let clutchTarget = !drive ? 0 : inRpm >= bite - 40 ? 1 : pedal > 0.02 || (v < CREEP_KMH && !braking) ? 0.6 : 0; // 0.6: slipping
+    if(drive && inRpm >= idle*0.97 && clutch > 0.9) clutchTarget = 1; // (rolling at or over idle in gear: stays shut)
+    clutch += (clutchTarget - clutch)*Math.min(1, dt/(clutchTarget > clutch ? (inRpm >= bite - 40 ? 0.12 : 0.25) : 0.08)); // (closing on matched revs after a shift: quick; pulling away: gently)
+    const locked = clutch > 0.95 && drive, slipping = drive && !locked && clutchTarget > 0;
+    let rpmTarget;
+    if(!ignition) rpmTarget = 0;
+    else if(shift) rpmTarget = Math.max(idle, rpmIn(shift.to, v)); // brought to the new gear's revs while the box moves
+    else if(locked) rpmTarget = inRpm;
+    else if(slipping) rpmTarget = Math.max(bite, inRpm);
+    else rpmTarget = idle + pedal*(GOV_RPM - idle); // free: N, or held on the spring brake
+    if(ignition && engineOnTime < 0.6 && v < 2) rpmTarget = Math.max(rpmTarget, idle + 220*(1 - engineOnTime/0.6)); // it catches and settles
+    const rise = shift ? 1 - Math.exp(-dt/0.18) : locked ? 1 - Math.exp(-dt/0.04) : rpmTarget > rpm ? 1 - Math.exp(-dt/0.25) : 1 - Math.exp(-dt/0.5);
+    rpm += (rpmTarget - rpm)*rise;
+    rpm = ignition ? clamp(rpm, 0, OVERRUN_RPM) : 0;
+
+    // engine torque: the curve x the turbos x the pedal (the tune's stock model on top); unfuelled it drags, and the
+    // engine brake holds it back - in its stage, or with the brake pedal (the EBS blends it in)
+    const tune = CarTune.tick({ dt, ignition, rpm: Math.max(rpm, idle), pedal, boost: boostBar, speed: v, gear, coolant: coolantC,
+      fuelCut: pedal < 0.02 && rpm > idle + 300 && locked && v > 5 });
+    const tqFrac = ignition && rpm < GOV_RPM ? pedal*(NA_TORQUE_FRAC + (1 - NA_TORQUE_FRAC)*boost01)*tune.cut : 0;
+    const ebWant = pedal < 0.02 && locked && rpm > 900 ? Math.max(ebStage, airBrake > 0.15 ? 2 : 0) : 0;
+    ebNow += (ebWant/2 - ebNow)*Math.min(1, dt/0.35); // (the flap's and valves' air cylinders)
+    const fuelTq = ignition ? engineTorqueAt(rpm)*tune.tqMul*tqFrac*powerMul : 0;
+    const dragTq = ignition ? engineFrictionNm(rpm)*Math.max(0, 1 - tqFrac/0.05) + ebrakeNm(rpm, 2)*ebNow : 0;
+    const engineTq = fuelTq - dragTq;
+
+    // ---- the rig moving: the wheel force over its mass (and what spins with it, through this gear), against rolling,
+    // the air and the grade; the brakes; the spring brake ----
+    let a = -resistA()*dir;
+    let wheelF = 0;
+    if(locked) wheelF = engineTq*ratio*FINAL_DRIVE*(engineTq > 0 ? DRIVELINE_EFF : 1/DRIVELINE_EFF)/WHEEL_R;
+    else if(slipping) wheelF = Math.max(0, engineTorqueAt(Math.max(rpm, bite))*tqFrac*powerMul*tune.tqMul)*ratio*FINAL_DRIVE*DRIVELINE_EFF/WHEEL_R; // the clutch passes the engine's torque
+    let driveA = wheelF/(MASS*(locked ? lambda(ratio) : lambda(0)));
+    if(drive && pedal < 0.02 && v < CREEP_KMH && !braking && slipping) driveA = Math.max(driveA, CREEP_A*(1 - v/CREEP_KMH)); // idle creep
+    // ASR: drive past the drive axle's grip is trimmed (lamp flashing); off, the wheels spin up
+    tcIntervening = false; wheelspin = 0; tyreSlip = 0;
+    const grip = tcGrip*(window.surfaceGrip || 1);
+    if(driveA > grip){ if(tcOn){ tcIntervening = true; driveA = grip*0.97; tyreSlip = 0.3; } else { wheelspin = Math.min(1.5, (driveA - grip)/grip*3); tyreSlip = 0.35 + wheelspin; driveA = grip*0.93; } }
+    else tyreSlip = clamp01((driveA/grip - 0.85)/0.15)*0.25;
+    a += driveA;
+    const brakeA = BRAKE_DECEL*airBrake*CarService.brakeMul() + (spring ? 3 : 0) + (ignition ? 0 : 2);
+    if(v > 0.01 || a > brakeA) { let sv = v/3.6 + (a - Math.sign(v || 1)*brakeA)*dt; if(v > 0.01 && sv < 0) sv = 0; speed = Math.max(0, sv*3.6); }
+    if(a <= brakeA && v <= 0.01) speed = 0;
+    speed = Math.min(speed, 200);
+    if(window.crashSpeed != null){ speed = Math.min(speed, window.crashSpeed); window.crashSpeed = null; }
+    if(window.speedLoss){ speed = Math.max(0, speed - window.speedLoss); window.speedLoss = 0; }
+    if(speed > 7) absMoved = true;
+
+    // ---- coolant: the tune's cooling model (its heat from the fuel burned), the thermostat at 83 ----
+    if(tune.coolant != null) coolantC = tune.coolant;
+    else if(ignition) coolantC += ((88 + warmShift) - coolantC)*0.0006*(1 + rpm/1500);
+    else coolantC += (20 - coolantC)*0.0006;
+    coolantC = clamp(coolantC, 15, 170);
+    updateFan();
+    oilBar += ((ignition ? (0.9 + rpm/1000*1.45 + Math.max(0, 60 - coolantC)*0.015)*(1 - wearPct/100*0.3)*tune.oilPress : 0) - oilBar)*Math.min(1, dt*6);
+    egtC += ((ignition ? tune.egt : 23) - egtC)*Math.min(1, dt*1.5);
+    if(ignition){
+      const wearRate = Math.max(0, rpm - 2400)*0.00002 + Math.max(0, coolantC - 105)*0.01 + tune.wear;
+      if(wearRate > 0){ wearPct = Math.min(100, wearPct + wearRate*CarService.oilMul()*dt); updateWear(); }
+    }
+
+    // ---- fuel: ~196 g/kWh at full load (a truck diesel's BSFC), idle ~2.5 L/h ----
+    const powerKw = ignition ? Math.max(0, fuelTq)*rpm*Math.PI/30/1000 : 0;
+    const flowLph = ignition ? (2.5 + powerKw*0.235*(1 + Math.max(0, rpm - 1500)/2000)*tune.fuelMul)*(1 + wearPct/100*0.06) : 0;
+    if(ignition){ odometer += v*dt/3600; trip += v*dt/3600; const l = flowLph*dt/3600; fuelFrac = Math.max(0, fuelFrac - l/TANK_SIZE_L); tripFuelUsedL += l; }
+    if(refueling){ fuelFrac = Math.min(1, fuelFrac + REFUEL_LPS/TANK_SIZE_L*dt); if(fuelFrac >= 1) setRefueling(false); }
+    if(ignition && fuelFrac <= 0){ ignition = false; powerBtn.classList.remove('active'); setCruise(false); }
+    fuelBarFill.style.width = (fuelFrac*100) + '%'; put(fuelPctTxt, Math.round(fuelFrac*TANK_SIZE_L) + ' L');
+    consWin = [consWin[0]*Math.exp(-v*dt/3600/2) + flowLph*dt/3600, consWin[1]*Math.exp(-v*dt/3600/2) + v*dt/3600];
+    dispCons = consWin[1] > 0.05 ? consWin[0]/consWin[1]*100 : 0;
+
+    CarService.tick({ dt, speed, braking: airBrake*100, slip: speed > 0.5 || wheelspin > 0 ? tyreSlip : 0, engineWear: wearPct, ignition: ignition || keyOn, lowFuel: fuelFrac*TANK_SIZE_L <= RESERVE_L });
+    const fired = ignition && !(pedal < 0.02 && rpm > idle + 300 && locked && v > 5);
+    const label = mode === 'N' ? 'N' : mode === 'R' ? 'R' : `${mode === 'M' ? 'M' : 'D'}${gear + 1}`; // (R / N / D8, M8: the driving page and its probes read it)
+    CarDyno.tick({ dt, tc: tcIntervening, spin: wheelspin, ignition, rpm, throttle: pedal, hp: powerKw/0.7355, tq: Math.max(0, fuelTq), gear, gearLabel: label, speed, coolant: coolantC, boost: boostBar, egt: egtC });
+
+    // ---- the cluster ----
+    const kl15 = ignition || keyOn, bulbs = bulbsForced(), all = bulbs || (kl15 && keyT < 3), run = ignition && !engineDead();
+    for(const id of LAMP_IDS) lampsOn[id] = false;
+    if(kl15 || bulbs){
+      Object.assign(lampsOn, {
+        air: all || (kl15 && Math.min(air1, air2) < AIR.low), brake: all || spring, highbeam: all || highBeamOn, lights: all || lightsOn,
+        abs: all || (ignition && !absMoved) || (keyOn && !ignition), trailerAbs: all || (ignition && !absMoved) || (keyOn && !ignition),
+        asr: all || !tcOn || (tcIntervening ? 'blink' : false), retarder: all || ebNow > 0.1, diff: all, glow: all || (keyOn && coolantC < 10), fogr: all,
+        battery: all || !run, oil: all || !run || (engineOnTime > 2 && oilBar < 0.5), coolant: all || coolantC > 105,
+        engine: all || !run || wearPct > 50 || CarTune.warnLight() || pFault(), fuel: all || fuelFrac*TANK_SIZE_L <= RESERVE_L,
+      });
+      lampsOn.stop = all || (run && (Math.min(air1, air2) < AIR.low || oilBar < 0.5 || coolantC > 105)); // the central STOP with any red warning while it runs
+    }
+    ActrosCluster.update({ on: kl15, lit: kl15 && lightsOn, speed: speedTrack(speed, dt), rpm: tachTrack(rpm, dt), coolant: coolantC, fuel: fuelFrac,
+      air1, air2, gear: shift ? String(shift.to + 1) : gearLabel(), odo: odometer, trip, outside: CarDyno.ch.ambient, axle: DRIVE_AXLE_T + 0.45*(MASS - TRACTOR_KG)/1000, lamps: lampsOn });
+    put(lm.air, `${air1.toFixed(1)} / ${air2.toFixed(1)} bar`); put(lm.boost, `${boostBar >= 0 ? '+' : ''}${boostBar.toFixed(2)} bar`); put(lm.cool, `${Math.round(coolantC)} °C`);
+    put(lm.oil, `${oilBar.toFixed(1)} bar`); put(lm.gear, shift ? `${shift.from + 1} → ${shift.to + 1}` : gearLabel()); put(lm.eb, ebNow > 0.1 ? `stage ${ebWant || ebStage}` : ebStage ? `stage ${ebStage} set` : 'off');
+    put(lm.kw, Math.round(powerKw) + ' kW'); put(lm.speed, String(Math.round(speed))); put(lm.rpm, String(Math.round(rpm))); put(lm.cons, dispCons.toFixed(1) + ' L/100');
+    updateSound(rpm, { running: ignition, fuel: fired ? 1 : 0, load: fired ? clamp01(fuelTq/Math.max(1, engineTorqueAt(Math.max(rpm, idle))*powerMul)) : 0, thr: pedal, cold, eb: ebNow, comp: compOn });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* ================= KEYS ================= */
+  let wDown = false, sDown = false, spaceDown = false, mouseBrakeDown = false, throttleRAF = null, throttleLastT = null, brakeRAF = null, brakeLastT = null;
+  function throttleStep(now){
+    if(throttleLastT === null) throttleLastT = now;
+    const dt = (now - throttleLastT)/1000; throttleLastT = now;
+    const target = wDown ? 100 : 0; let cur = parseFloat(throttleSlider.value);
+    cur = cur < target ? Math.min(target, cur + 100*dt) : Math.max(target, cur - 100*dt);
+    throttleSlider.value = cur; throttleSlider.dispatchEvent(new Event('input'));
+    if(wDown || cur !== target) throttleRAF = requestAnimationFrame(throttleStep); else { throttleRAF = null; throttleLastT = null; }
+  }
+  const startThrottleLoop = () => { if(throttleRAF === null){ throttleLastT = null; throttleRAF = requestAnimationFrame(throttleStep); } };
+  function brakeStep(now){
+    if(brakeLastT === null) brakeLastT = now;
+    const dt = (now - brakeLastT)/1000; brakeLastT = now;
+    const on = sDown || spaceDown || mouseBrakeDown, target = on ? 100 : 0;
+    braking = braking < target ? Math.min(target, braking + 250*dt) : Math.max(target, braking - 250*dt);
+    if(on || braking !== target) brakeRAF = requestAnimationFrame(brakeStep); else { brakeRAF = null; brakeLastT = null; }
+  }
+  const startBrakeLoop = () => { if(brakeRAF === null){ brakeLastT = null; brakeRAF = requestAnimationFrame(brakeStep); } };
+  function setCruise(on){ cruiseActive = on; cruiseI = 0; if(on) cruiseTarget = speed; }
+  window.addEventListener('keydown', e => {
+    if(e.key === ' ' || e.code === 'Space') e.preventDefault();
+    if(e.repeat) return;
+    switch(e.key){
+      case 'm': case 'M': setMode('M'); break;
+      case 'k': case 'K': setMode('A'); break;
+      case 'n': case 'N': setMode('N'); break;
+      case 'r': case 'R': if(!ignition) break; if(mode === 'R') setMode('A'); else if(speed < 2){ setCruise(false); setMode('R'); } break;
+      case 'q': case 'Q': case '-': case '_': stick(-1); break;
+      case 'e': case 'E': case '=': case '+': stick(1); break;
+      case 'b': case 'B': setEb((ebStage + 1) % 3); break;
+      case 'l': case 'L': setLights(!lightsOn, highBeamOn); break;
+      case 'h': case 'H': setLights(highBeamOn ? lightsOn : true, !highBeamOn); break;
+      case 'f': case 'F': if(!ignition) break; if(cruiseActive) setCruise(false); else if(speed > 5 && mode !== 'R') setCruise(true); break;
+      case ',': case '<': if(cruiseActive) cruiseTarget = Math.max(5, cruiseTarget - 5); break;
+      case '.': case '>': if(cruiseActive) cruiseTarget = Math.min(140, cruiseTarget + 5); break;
+      case 'w': case 'W': if(cruiseActive) setCruise(false); wDown = true; startThrottleLoop(); break;
+      case 's': case 'S': if(cruiseActive) setCruise(false); sDown = true; startBrakeLoop(); break;
+      case ' ': if(cruiseActive) setCruise(false); spaceDown = true; startBrakeLoop(); break;
+    }
+  });
+  window.addEventListener('keyup', e => {
+    switch(e.key){
+      case 'w': case 'W': wDown = false; throttleSlider.value = 0; throttleSlider.dispatchEvent(new Event('input')); break;
+      case 's': case 'S': sDown = false; break;
+      case ' ': spaceDown = false; break;
+    }
+  });
+
+  // autosave: periodically and on the way out
+  const currentSaveData = () => ({ odometer, fuel_level: fuelFrac, engine_wear_pct: wearPct, engine_map: 1 });
+  setInterval(() => CarAPI.save(currentSaveData()), 10000);
+  window.addEventListener('pagehide', () => CarAPI.save(currentSaveData()));
+  window.saveCarState = () => CarAPI.save(currentSaveData());
+})();
+</script>
+</body>
+</html>

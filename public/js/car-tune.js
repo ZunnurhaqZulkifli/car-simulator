@@ -659,6 +659,88 @@
             soi: e.axis.map((r) => (r < 2000 ? 1 : 2)), rail: s.rail.map((r) => Math.min(2950, r + 400)), smoke: 1.04, tq: 2400, egr: false, dpf: false }) },
       ],
     },
+    // Mercedes-AMG A 45 S (W177): the M139, the most powerful series 2.0 four - one twin-scroll turbo with roller-bearing
+    // compressor and turbine (up to 169,000 rpm) on 2.1 bar, 9.0:1, 421 PS at 6,750 / 500 Nm at 5,000-5,250, the torque
+    // shaped to climb with the revs like an NA engine, a 7,200 cut. 2.1 bar on 9.0:1 leaves little knock margin on RON 98.
+    // The AMG SPEEDSHIFT DCT 8G's wet clutches are what hold a big tune back
+    M139: {
+      fuel: 'petrol', name: 'M139 2.0 turbo I4', cyl: 4, maxRpm: 7600, tstat: 92,
+      axis: [1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000],
+      boost: [0.35, 0.85, 1.25, 1.55, 1.75, 1.85, 1.95, 2.05, 2.1, 2.1, 2.05, 1.95, 1.85],
+      afr: [12.8, 12.6, 12.4, 12.3, 12.2, 12.1, 12.0, 11.9, 11.8, 11.7, 11.6, 11.6, 11.5],
+      margin: [1.4, 0.9, 0.9, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.5, 2.6],
+      cylMargin: [0, -0.2, -0.3, 0.1], // the middle two run hottest
+      turboLabel: 'Turbocharger',
+      turboOpts: [['stock', 'Stock twin-scroll', 'One twin-scroll turbo on roller bearings, 2.1 bar from the factory: ~2.65 bar before it runs out of breath.'],
+        ['hybrid', 'Hybrid', 'Billet compressor wheel and a reworked turbine in the stock housing: ~2.95 bar, a touch more lag.', { sound: { turbo: 1.25 } }],
+        ['big', 'Big single', 'Big-turbo upgrade: ~3.2 bar and a huge top end, softer below 3,500 rpm.', { sound: { turbo: 1.45 } }],
+        ['race', 'Race single', 'Ball-bearing race turbo on a tubular manifold: ~3.5 bar and a savage top end, little below 4,000 rpm.', { sound: { turbo: 1.7 } }]],
+      turbos: {
+        stock: [0.55, 1.25, 1.75, 2.1, 2.35, 2.5, 2.6, 2.65, 2.65, 2.6, 2.5, 2.4, 2.3],
+        hybrid: [0.35, 0.95, 1.5, 1.95, 2.35, 2.6, 2.8, 2.9, 2.95, 2.9, 2.85, 2.75, 2.65],
+        big: [0.15, 0.45, 0.9, 1.4, 1.95, 2.45, 2.85, 3.1, 3.2, 3.2, 3.15, 3.05, 2.9],
+        race: [0.05, 0.2, 0.5, 0.95, 1.45, 2.05, 2.6, 3.0, 3.35, 3.5, 3.5, 3.4, 3.25],
+      },
+      krpm: { stock: 169, hybrid: 158, big: 145, race: 130 },
+      tq: 500, rod: 700, trans: { name: 'AMG SPEEDSHIFT DCT 8G', cap: 620, uprated: 760, built: 900, fly: true }, // fly: clutches, not a converter
+      presets: [
+        { id: 'stock', name: 'Stock', desc: 'Factory A 45 S calibration: 421 PS / 500 Nm on 2.1 bar, 270 km/h limiter.', needs: {}, make: (e, s) => s },
+        { id: 'stage1', name: 'Stage 1', desc: 'ECU + TCU flash on RON 98: ~2.35 bar, more timing, quicker shifts. ~465 PS / 550 Nm on the stock turbo and clutches.',
+          needs: { fuel: ['98', '102', 'e85'] },
+          make: (e, s) => ({ ...s, boost: e.boost.map((b, i) => +Math.min(b + 0.25, e.turbos.stock[i] * 0.92).toFixed(2)), timing: e.axis.map((r) => (r < 3000 ? 0.5 : 1)),
+            afr: add(s.afr, -0.15), tq: 580, shiftSpeed: 1 }) },
+        { id: 'stage2', name: 'Stage 2', desc: 'Downpipe, intake, alloy charge pipes and uprated clutches, ~2.45 bar on RON 102: ~500 PS / 590 Nm.',
+          needs: { downpipe: ['sport', 'catless'], intake: ['open'], chargepipe: ['alu'], diverter: ['piston'], trans: ['uprated', 'built'], fuel: ['102', 'e85'] },
+          make: (e, s) => ({ ...s, boost: e.boost.map((b, i) => +Math.min(b + 0.35, e.turbos.stock[i] * 0.98).toFixed(2)), timing: e.axis.map((r) => (r < 3000 ? 0.5 : r < 5000 ? 1.5 : 2)),
+            afr: add(s.afr, -0.25), tq: 640, vmax: 0, shiftSpeed: 2 }) },
+      ],
+    },
+    // Mercedes-Benz S 400 d (W222 facelift): the OM656 D29 R, a 2,925 cc diesel I6 - two-stage turbocharging (a small VTG
+    // turbo for the low end, a bigger one over it), piezo injectors on 2,500 bar, steel pistons, 340 PS at 3,600-4,400 /
+    // 700 Nm at 1,200-3,200, the cut at 5,200. The 9G-TRONIC (725.0) is rated 1,000 Nm
+    OM656: {
+      fuel: 'diesel', name: 'OM656 2.9 twin-turbo diesel I6', cyl: 6, maxRpm: 5600, pcpLimit: 250, tstat: 88,
+      axis: [1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000],
+      boost: [0.9, 1.9, 2.2, 2.25, 2.25, 2.2, 2.1, 1.95, 1.75],
+      rail: [900, 1600, 2100, 2400, 2500, 2500, 2500, 2450, 2400],
+      lambda: [1.45, 1.32, 1.28, 1.28, 1.3, 1.32, 1.35, 1.38, 1.42],
+      turboLabel: 'Turbochargers',
+      turboOpts: [['stock', 'Stock two-stage', 'A small VTG turbo for the low end and a bigger one over it: boost from just off idle, ~2.6 bar.'],
+        ['hybrid', 'Hybrid pair', 'Bigger compressor wheels in the stock housings: ~3 bar, a touch more lag.', { sound: { turbo: 1.25 } }],
+        ['big', 'Big pair', 'A larger low-pressure turbo: ~3.5 bar and a big top end, lazier below 2,000 rpm.', { sound: { turbo: 1.45 } }]],
+      turbos: {
+        stock: [1.1, 2.1, 2.5, 2.6, 2.6, 2.55, 2.45, 2.3, 2.1],
+        hybrid: [0.9, 1.8, 2.5, 2.9, 3.0, 3.0, 2.9, 2.75, 2.55],
+        big: [0.5, 1.2, 2.0, 2.7, 3.2, 3.5, 3.5, 3.4, 3.2],
+      },
+      krpm: { stock: 230, hybrid: 210, big: 180 },
+      tq: 700, rod: 950, trans: { name: '9G-TRONIC (725.0)', cap: 1000, uprated: 1250, built: 1500 },
+      presets: [
+        { id: 'stock', name: 'Stock', desc: 'Factory S 400 d calibration: 340 PS / 700 Nm, 250 km/h limiter.', needs: {}, make: (e, s) => s },
+        { id: 'stage1', name: 'Stage 1', desc: 'ECU + TCU flash on the stock turbos: more fuel, boost and advance. ~400 PS / 820 Nm.', needs: {},
+          make: (e, s) => ({ ...s, iq: [104, 112, 116, 117, 117, 116, 114, 112, 110], boost: e.boost.map((b, i) => +Math.min(b * 1.1, e.turbos.stock[i] * 0.9).toFixed(2)),
+            soi: e.axis.map((r) => (r < 1500 ? 0.5 : 1.5)), rail: s.rail.map((r) => Math.min(2600, r + 100)), smoke: 1.1, tq: 820, shiftSpeed: 1 }) },
+      ],
+    },
+    // Actros 1848 LS (the truck): Mercedes-Benz's OM 502 LA 15.9 V8 (130 x 150 mm, 90°, 1-5-7-2-6-3-4-8, a turbocharger each
+    // bank, PLD unit pumps) as the MP1 1848 has it: 350 kW (476 PS) at 1,800, 2,300 Nm at 1,080 (KFZ-Anzeiger 1/2002), the
+    // governor run-out to ~2,100. Its thermostat opens at 83 °C (MB OM 501/502 workshop manual). The G 240-16 behind it
+    // takes 2,400 Nm. Stock only: the truck's page shows no tuning (its other tunable parts stay as delivered)
+    OM502: {
+      fuel: 'diesel', name: 'OM 502 LA 15.9 V8 diesel', cyl: 8, maxRpm: 2300, pcpLimit: 190, tstat: 83,
+      axis: [500, 700, 900, 1100, 1300, 1500, 1700, 1900, 2100],
+      boost: [0.25, 0.7, 1.3, 1.75, 1.95, 2.0, 2.0, 1.95, 1.85],
+      rail: [700, 1000, 1300, 1550, 1650, 1750, 1800, 1800, 1800],
+      lambda: [1.6, 1.45, 1.35, 1.3, 1.32, 1.36, 1.4, 1.45, 1.5],
+      turboLabel: 'Turbochargers',
+      turboOpts: [['stock', 'Stock pair', 'A turbocharger on each bank, ~2 bar.']],
+      turbos: { stock: [0.4, 0.95, 1.6, 2.05, 2.2, 2.25, 2.25, 2.2, 2.1] },
+      krpm: { stock: 105 },
+      tq: 2300, rod: 3400, trans: { name: 'G 240-16', cap: 2400, uprated: 2700, built: 3200 },
+      presets: [
+        { id: 'stock', name: 'Stock', desc: 'Factory 1848 calibration: 476 PS / 2,300 Nm, no speed limiter.', needs: {}, make: (e, s) => s },
+      ],
+    },
     // Proton Iriz 1.6: Proton's 1.6 VVT four (a Campro descendant) - port injection, 10.5:1, 110 hp / 150 Nm and a 6,800
     // cut through a 5-speed manual. NA: the boost map does nothing until a turbo conversion goes on (the factory 1.6 CFE's
     // turbo, then a bigger one). The page's old Stage 2 (215 hp / 250 Nm, a 9,400 cut) is the big-turbo, race-block build

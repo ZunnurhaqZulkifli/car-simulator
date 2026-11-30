@@ -12,7 +12,11 @@ const QUERIES = {
   // the Genting Highlands road up from Genting Sempah, Gohtong Jaya, and the resort's roads and buildings at the top
   'top.json': '(way["highway"~"^(secondary|tertiary|tertiary_link|unclassified|secondary_link)$"](3.340,101.760,3.435,101.810);way["building"](3.380,101.760,3.430,101.805);way["amenity"="fuel"](3.34,101.76,3.44,101.81););out geom;',
   // toll plazas, rest areas and fuel stations along the way
-  'poi.json': '(node["barrier"="toll_booth"](3.20,101.68,3.90,103.40);node["highway"~"services|rest_area"](3.20,101.68,3.90,103.40);way["highway"~"services|rest_area"](3.20,101.68,3.90,103.40);node["amenity"="fuel"](3.20,101.68,3.56,102.08);way["amenity"="fuel"](3.20,101.68,3.56,102.08););out center tags;',
+  // Kuantan's town centre: its streets, Sungai Kuantan, the coast and beaches, parks and buildings (town.mjs)
+  'kuantan.json': '(way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)(_link)?$"](3.785,103.300,3.830,103.385);way["natural"~"^(coastline|beach)$"](3.70,103.30,3.90,103.40);relation["natural"="water"]["water"="river"](3.78,103.30,3.83,103.36);way["leisure"~"^(park|pitch|stadium)$"](3.792,103.305,3.826,103.380);way["building"](3.790,103.305,3.826,103.380););out geom;',
+  // Kuantan's fuel stations, workshops, car parks, rest areas and viewpoints (town.mjs's places)
+  'kuantan-poi.json': '(nwr["amenity"~"^(fuel|car_repair|parking)$"](3.72,103.20,3.86,103.40);nwr["shop"="car_repair"](3.72,103.20,3.86,103.40);nwr["highway"~"^(services|rest_area)$"](3.60,103.00,3.90,103.40);nwr["tourism"="viewpoint"](3.72,103.20,3.86,103.40););out center tags;',
+  'poi.json':'(node["barrier"="toll_booth"](3.20,101.68,3.90,103.40);node["highway"~"services|rest_area"](3.20,101.68,3.90,103.40);way["highway"~"services|rest_area"](3.20,101.68,3.90,103.40);node["amenity"="fuel"](3.20,101.68,3.56,102.08);way["amenity"="fuel"](3.20,101.68,3.56,102.08););out center tags;',
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (const [file, q] of Object.entries(QUERIES)) {

@@ -17,7 +17,7 @@ after step 6 if you only want to drive with the keyboard.
 | A desktop browser with **WebGL** (Chrome or Safari) | the drive page | |
 | An internet connection | three.js and fonts load from CDNs, and Live weather comes from Open-Meteo | |
 | **MySQL** *(optional)* | only if you'd rather not use the default SQLite | |
-| **[Tailscale](https://tailscale.com)** on the Mac and the phone *(optional)* | the phone pad (step 7) | `tailscale status` |
+| **[Tailscale](https://tailscale.com)** on the Mac and the phone *(optional)* | the phone pad away from home Wi-Fi, and its fallback (step 7) | `tailscale status` |
 | A phone with motion sensors *(optional)* | tilt steering. Built and tested on iPhone Safari | |
 
 Without PHP or Composer, the quickest route is `/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"`, then
@@ -76,12 +76,12 @@ php artisan storage:link   # public/storage -> storage/app/public, so the car fi
 php artisan db:seed        # BMW 550D, Proton Iriz, BMW 320D, M140i xDrive, 530e xDrive
 ```
 
-Then register the other twelve, all of them drivable in 3D. This copies each page into storage only if it isn't
+Then register the other fifteen, all of them drivable in 3D. This copies each page into storage only if it isn't
 there yet, and adds the car only if it's missing, so it's safe to run again:
 
 ```sh
 php artisan tinker --execute '
-$cars = ["bmw-x1-xdrive20d" => "BMW X1 xDrive20d", "bmw-m3-touring" => "BMW M3 Touring", "bmw-m5-cs" => "BMW M5 CS", "bmw-550d-mk2" => "BMW M550d xDrive", "bmw-m5-e60" => "BMW M5 E60", "porsche-911-gt3-rs" => "Porsche 911 GT3 RS", "bmw-335i-e90" => "BMW 335i", "honda-nsx-r" => "Honda NSX-R", "nissan-gt-r-nismo" => "Nissan GT-R NISMO", "audi-rs6-avant" => "Audi RS 6 Avant performance", "bmw-m3-f80" => "BMW M3 F80", "bmw-x3-m40i" => "BMW X3 M40i"];
+$cars = ["bmw-x1-xdrive20d" => "BMW X1 xDrive20d", "bmw-m3-touring" => "BMW M3 Touring", "bmw-m5-cs" => "BMW M5 CS", "bmw-550d-mk2" => "BMW M550d xDrive", "bmw-m5-e60" => "BMW M5 E60", "porsche-911-gt3-rs" => "Porsche 911 GT3 RS", "bmw-335i-e90" => "BMW 335i", "honda-nsx-r" => "Honda NSX-R", "nissan-gt-r-nismo" => "Nissan GT-R NISMO", "audi-rs6-avant" => "Audi RS 6 Avant performance", "bmw-m3-f80" => "BMW M3 F80", "bmw-x3-m40i" => "BMW X3 M40i", "mercedes-amg-a45s" => "Mercedes-AMG A 45 S", "mercedes-s400d" => "Mercedes-Benz S 400 d", "mercedes-actros-1848" => "Mercedes-Benz Actros 1848 LS"];
 foreach ($cars as $slug => $name) {
     $path = "cars/$slug.html";
     Storage::disk("public")->exists($path) || Storage::disk("public")->put($path, file_get_contents(resource_path($path)));
@@ -92,7 +92,8 @@ foreach ($cars as $slug => $name) {
 > [!WARNING]
 > Run `db:seed` only on a fresh install. It copies the five seeded cars' pages over whatever is in storage.
 
-Rename, nickname, reorder or add a photo to any car at `/manage`. To add your own car, upload its `.html` at
+Rename, nickname, reorder or add a photo to any car at `/manage`. drive.html's garage menus show small copies of the photos; after adding or changing one, remake them
+with `for f in storage/app/public/car-photos/*.jpg; do sips -Z 320 -s formatOptions 75 "$f" --out public/img/car-thumbs/; done`. To add your own car, upload its `.html` at
 `/upload`; the README's *Add your own car* section has the details.
 
 ---
@@ -148,8 +149,14 @@ Each car's own keys (xDrive, DSC, M modes, maps, Drivelogic…) are listed on it
 
 - **Places:**
   - **The mechanic:** stop in the workshop by home. Servicing and engine repairs happen only there.
-  - **Fuel:** stop at a pump with the engine off to refuel.
-  - **Swapping cars:** drive into the home garage, a car park bay or a pit garage.
+  - **Fuel:** stop at a pump with the engine off to refuel. In the home garage and the basement's bays the fuel comes
+    from the house's own 1,500 L tank, kept in the database and shared by every car (the HUD, in the garage and anywhere
+    in the basement, and the home menu show the litres left; run `php artisan migrate` after updating, for its
+    `home_tank` table).
+  - **The home garage:** stop in it for servicing, tuning, handling and the dyno. A basement bay with the engine off
+    has the same menu, plus the car list.
+  - **Swapping cars:** drive through the home garage and down the ramp to the basement, stop in a bay and switch the
+    engine off; or stop in a car park bay, the Westhaven home's garage or a pit garage.
 - **Teleport** (`` ` ``): the racetrack and the Nordschleife (each with its pits), the mountain viewpoint, the
   autobahn, the airfield, home, the city, Midtown, Southgate, the car park roof, the village, the mechanic.
 - **Time & weather** (`\`):
@@ -174,8 +181,8 @@ Each car's own keys (xDrive, DSC, M modes, maps, Drivelogic…) are listed on it
   and worn parts. The car menu's Dyno and Performance tabs run pulls and timed runs on rollers.
 
 URL options for `public/drive.html`:
-- `?car={slug}`
-- `&at=pits`, `&at=ring`, `&at=bay<n>`, `&at=home2`, `&at=home3` or `&at=home4` to start in a pit garage, at the Nordschleife, in a car park bay, at the Westhaven home, the Kuantan home or the Genting safe house
+- `?car={slug}` (starts in the car's own bay under home; `&at=home1` on home's drive)
+- `&at=pits`, `&at=ring`, `&at=bay<n>`, `&at=basement`, `&at=home2`, `&at=home3` or `&at=home4` to start in a pit garage, at the Nordschleife, in a car park bay, in the car's own bay under home, at the Westhaven home, the Kuantan home or the Genting safe house
 - `&hour=0-3&season=…&sky=…` to set the time and weather
 - `&test_drive=1` to drive without saving
 
@@ -183,16 +190,36 @@ URL options for `public/drive.html`:
 
 ## 7. The phone as the wheel *(optional)*
 
-The phone talks to the drive page through a small relay on the Mac (`scripts/pad-relay.mjs`, port 8765). The phone
-reaches the relay over Tailscale, because iOS only allows tilt steering on an https page, and Tailscale provides the
-https.
+The phone talks to the drive page through a small relay on the Mac (`scripts/pad-relay.mjs`). iOS only allows tilt
+steering on an https page, so the phone reaches the relay in one of two ways. Set up either, or both:
+- **Straight over home Wi-Fi** (port 8766). This has the least lag. The relay brings its own https, with a
+  certificate from a small local CA that you install on the iPhone once.
+- **Over Tailscale** (port 8765, through `tailscale serve`). This also works away from home, and it's the fallback
+  when the Wi-Fi way won't connect.
 
-1. **Tailscale:**
+1. **Home Wi-Fi:**
+   - Make the certificate:
+     ```sh
+     npm run pad:cert
+     ```
+     It writes a local CA, a certificate for the Mac's `.local` name, and the secret token in the phone's link to
+     `storage/app/private/pad/` (git-ignored). Running it again keeps the CA and the token and renews the certificate.
+     Run it again after renaming the Mac, then restart the relay (step 3).
+   - Install the CA on the iPhone, once:
+     - AirDrop `storage/app/private/pad/ca.pem` to the iPhone (in Finder: right-click › Share › AirDrop) and tap
+       **Close**.
+     - Settings › General › VPN & Device Management: tap **sim-app pad CA** and **Install**.
+     - Settings › General › About › Certificate Trust Settings: turn on full trust for **sim-app pad CA**.
+
+     The CA can only vouch for `.local` names. To remove it, go to VPN & Device Management.
+   - Anything on the Wi-Fi can reach port 8766, so the relay only answers at the link's secret path. Keep the link to
+     yourself.
+2. **Tailscale:**
    - Install it on the Mac and the phone and sign both in to the same tailnet.
    - In the Tailscale admin console's **DNS** page, turn on **MagicDNS** and **HTTPS Certificates**.
    - On the Mac, run `tailscale serve --bg 8765` once. If Serve isn't enabled for the tailnet yet, it prints a link
      to enable it. After that the relay runs it on its own.
-2. **Start the relay.** Either as a login agent that starts at login and restarts if it stops:
+3. **Start the relay.** Either as a login agent that starts at login and restarts if it stops:
    ```sh
    npm run pad:install
    ```
@@ -201,10 +228,14 @@ https.
    npm run pad
    ```
    The login agent keeps the `node` it was installed with. Run `npm run pad:install` again after switching Node
-   versions or moving the project.
-3. **Open the drive page on the Mac.** The relay copies the phone's link (`https://<your-mac>.<tailnet>.ts.net/`) to
-   the clipboard, and Universal Clipboard hands it to the iPhone. The drive page shows the link too.
-4. **On the phone,** paste the link into Safari, hold the phone sideways like a wheel, tap **Start driving**, and allow
+   versions or moving the project. The relay reads the certificate when it starts, so restart it after
+   `npm run pad:cert` (see the commands below).
+4. **Open the drive page on the Mac.** The relay copies the phone's link to the clipboard, and Universal Clipboard
+   hands it to the iPhone. The drive page shows the link too. Once there's a certificate, it's the Wi-Fi link
+   (`https://<your-mac>.local:8766/<token>`); without one, it's the Tailscale link
+   (`https://<your-mac>.<tailnet>.ts.net/`). While Tailscale is up, the relay keeps serving the Tailscale link as well,
+   so keep both on the Home Screen and use the Tailscale one away from home. `tailscale status` shows the Mac's name.
+5. **On the phone,** paste the link into Safari, hold the phone sideways like a wheel, tap **Start driving**, and allow
    **Motion & Orientation** access. Add it to the Home Screen to get rid of Safari's bars.
 
 The relay log is `storage/logs/pad-relay.log` (timestamped: connects, drops with close code and idle time, heartbeat
@@ -246,12 +277,16 @@ phone, the relay and the drive page. Useful commands:
 | Drive page stays black | It loads three.js from jsDelivr: check the connection, and that WebGL is on |
 | A car opens its gauges but **Drive** isn't offered | It isn't registered as drivable: step 4's command, or its slug in `$drivable` in `resources/views/menu.blade.php` |
 | Progress "doesn't save" | Only the latest-opened page of a car may save, so an old tab can't overwrite newer progress. Close the others and reload |
-| Pad: *Can't reach the Mac* | The relay isn't running (`npm run pad:install`), or Tailscale is off on one side |
+| Pad: *Can't reach the Mac* | The relay isn't running (`npm run pad:install`). On the Wi-Fi link: the phone isn't on the Mac's Wi-Fi, or the network keeps devices apart (guest Wi-Fi, client isolation). On the Tailscale link: Tailscale is off on one side |
+| Wi-Fi link: Safari says *This Connection Is Not Private*, or the page opens but never connects | The CA isn't installed, or full trust isn't on for it (step 7.1). Safari lets you tap past the warning for the page, but not for its connection. Renamed the Mac? Run `npm run pad:cert`, restart the relay and use the new link |
+| Wi-Fi link: *Not Found*, or no Wi-Fi link on the clipboard | The link is old or mistyped: open the drive page for a fresh one. Without a certificate the relay offers the Tailscale link only. `storage/logs/pad-relay.log` says `wi-fi link on :8766` when the Wi-Fi way is up, or `no wi-fi link: <why>` when it couldn't start |
 | Pad: *Open the drive page on the Mac* | The relay is up, but no drive page is open at `http://sim-app.test` |
 | Pad drops mid-drive | `]` › **Pad** on the drive page: the log shows whether the phone went to the background (`hidden`), lost the network (`offline`, `ws-close` 1006), went silent (`stale`, `client-timeout`) or the drive page did. The ms readout beside the pad's status dot shows the link's lag live |
 | Pad: *Tilt steering is off* | Open the https link (not http), and allow Motion & Orientation for Safari in Settings |
 | *Couldn't save this car* after updating | Run `php artisan migrate` (new columns, such as `handling`) and reload the car |
 | Self-check failures | The drive page and the shared scripts check themselves on load; failures show in the browser's console |
+| Console: *a street should end on another, not in an L* or *nothing built on a street* | A town's plan or bend in `public/drive.html` (`townOf`: its `jog` / `drop` tables, pins) was changed so a street ends at a corner, or the bend squeezed a landmark onto a street. `node tools/towns/design.mjs public/drive.html` shows each town's strain and bends; `tools/towns/README.md` has the rules |
+| Traffic queuing at a junction, or running a light | `node tools/traffic/behave-probe.mjs public/drive.html 600` (headless, ~10 min; run one probe at a time) lists the queues still over 30 s and what the first car of each waits for. `SCEN=signals` (on its own, ~5 min) counts NPCs crossing a stop line on amber or red that could have stopped, each junction's greens and green crossings, and any NPC touching your car parked in a signalled junction. `SCEN=shots OUT=<dir>` (add `HOUR=23` for night) saves chase, in-car and top-down views of signalled junctions. The lights are built from the road data (`SIGNALS` in `public/drive.html`) |
 | The Genting / Kuantan run is bare (no hills or roads past Gombak) | Its land and roads come from `public/js/karak.js` and `karak-terrain.bin`: hard-reload. Rebuilding them from OpenStreetMap is optional (`tools/karak/README.md`: Node, curl and ImageMagick) |
 
 Run the test suite with `composer test`.

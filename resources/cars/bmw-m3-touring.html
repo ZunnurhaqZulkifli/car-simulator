@@ -1507,13 +1507,13 @@
   // M Brake: brake-by-wire pedal feel - Sport bites harder for the same travel
   const BRAKE_RAMP = { comfort:250, sport:400 };
 
-  // ---- Drivelogic. D gate: when the box upshifts (light -> full pedal), where it coasts down, where it kicks
-  // down for a part-throttle squeeze, the kickdown detent, and whether it short-shifts on a lift.
+  // ---- Drivelogic. D gate: when the box upshifts (light -> full pedal; the tip-in / kickdown downshifts work off the
+  // same line, CarService.tipIn), where it coasts down, and whether it short-shifts on a lift.
   // M gate: shift speed and how hard torque is cut during the shift (S3 = near-full cut, a proper kick). ----
   const DL_D = [
-    { up0:1.7, up1:5.4, coast:1.05, part:1.9, kd:0.94, liftUp:true,  dur:0.45, depth:0.45, name:'D1 Efficient' },
-    { up0:2.2, up1:6.6, coast:1.35, part:2.5, kd:0.88, liftUp:true,  dur:0.30, depth:0.6,  name:'D2 Comfort' },
-    { up0:3.1, up1:7.1, coast:2.4,  part:3.6, kd:0.78, liftUp:false, dur:0.18, depth:0.75, name:'D3 Sport' },
+    { up0:1.7, up1:5.4, coast:1.05, liftUp:true,  dur:0.45, depth:0.45, name:'D1 Efficient' },
+    { up0:2.2, up1:6.6, coast:1.35, liftUp:true,  dur:0.30, depth:0.6,  name:'D2 Comfort' },
+    { up0:3.1, up1:7.1, coast:2.4,  liftUp:false, dur:0.18, depth:0.75, name:'D3 Sport' },
   ];
   const DL_M = [
     { dur:0.30, depth:0.55, name:'S1 Comfort' },
@@ -2033,15 +2033,15 @@
     let g = gearIdx < 0 ? pickGearForSpeed(speed) : gearIdx;
     if(shift || shiftCooldown > 0 || CarDyno.hold) return g; // dyno run armed: hold the gear for the pull
     const cur = Math.max(gearRpm(g, speed), rpmK); // engine speed, so wheelspin still triggers the upshift
-    // kickdown: through the detent it drops straight to the lowest gear that won't over-rev
-    if(!CarDyno.on && pedalRaw >= dl.kd && pedalRaw - throttleTrend > 0.15 && g > 0){
-      for(let c=0; c<g; c++) if(gearRpm(c, speed) <= sp - 0.5) return c;
-    }
     const kick = pedalRaw >= 0.97; // floored: hold every gear to the shift point
-    const upThr = Math.min(sp, kick ? sp : dl.up0 + torqueReq*(dl.up1 - dl.up0) + UP_ADD);
+    const upK = (c, p = torqueReq) => { const s = Math.min(REDLINE - 0.15, SHIFT_K[c] ?? 9); return Math.min(s, kick ? s : dl.up0 + p*(dl.up1 - dl.up0) + UP_ADD); };
+    // tip-in / kickdown (CarService.tipIn): asked for more than this gear can give, it drops one or several at once;
+    // through the detent (floored) to the lowest gear that won't over-rev
+    const tipG = CarDyno.on ? g : CarService.tipIn({ g, pedal: torqueReq, lead: pedalRaw - throttleTrend, gap: 0.15, floored: kick,
+      rpm: c => gearRpm(c, speed), tq: torqueAt, ratio: c => GEAR_RATIOS[c], up: upK, max: sp - 0.5 });
+    if(tipG !== g) return tipG;
+    const upThr = upK(g);
     if(torqueReq > 0.02 && cur >= upThr && g < 7) return g+1;
-    // part-throttle squeeze below the gear's comfortable range: one down, if it lands under the upshift point
-    if(torqueReq > 0.55 && cur < dl.part && g > 0 && gearRpm(g-1, speed) < upThr - 0.3) return g-1;
     // short-shift on a lift (D1/D2) - only while the next gear stays clear of the coast-down point
     if(dl.liftUp && zeroThrottleTime > 0.6 && !braking && g < 7 && gearRpm(g+1, speed) >= dl.coast + 0.6) return g+1;
     // coasting / braking: step down as revs sag; D3 keeps it on the boil under braking, blipping each one

@@ -790,11 +790,11 @@ function gotPong(p) {
 }
 
 // the link to the Mac, again a second after it closes. connect() also lets go of one gone quiet or still trying
-// (its close is ignored), so there's only ever the one
+// (its close is ignored), so there's only ever the one. Its path is the page's: the Wi-Fi link's token, Tailscale's /
 function connect() {
   clearTimeout(retry);
   ws?.close();
-  const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${location.pathname}`);
   let openAt = 0;
   s.onopen = () => {
     openAt = heard = Date.now();

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<!-- the two finalists at the photo's ink height (photo digits 22 px -> x4 = 88 px), Exo 2 stretched to the photo's widths -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,400;1,500&family=Saira:ital,wdth,wght@1,75..125,300..700&display=block">
+<style>body{margin:0;background:#0e1518;color:#f5b21e;padding:10px;font:14px Arial}.r{display:flex;align-items:center;gap:30px;height:120px}
+.l{width:200px;color:#8a9}img{height:120px}svg{overflow:visible}</style></head><body>
+<div class="r"><span class="l">photo</span><img src="ref_300.png"><img src="ref_120.png"><img src="ref_237.png"></div>
+<div class="r" id="a"></div><div class="r" id="b"></div><div class="r" id="c"></div>
+<script>
+document.fonts.load('italic 500 40px Saira').then(()=>document.fonts.load('italic 400 40px "Exo 2"')).then(()=>{
+ const rows=[['a','Saira 500 italic','Saira',500,1],['b','Exo 2 400 italic x1.15','Exo 2',400,1.15],['c','Exo 2 500 italic x1.13','Exo 2',500,1.13]];
+ const cx=document.createElement('canvas').getContext('2d');
+ for(const [id,lab,f,w,sx] of rows){ const d=document.getElementById(id); d.innerHTML=`<span class="l">${lab}</span>`;
+  for(const t of ['300','120','2 3 7']){ cx.font=`italic ${w} 100px "${f}"`; const m0=cx.measureText('0'), H=m0.actualBoundingBoxAscent+m0.actualBoundingBoxDescent, F=88/H*100;
+   const s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('width',260); s.setAttribute('height',120);
+   s.innerHTML=`<text x="6" y="104" font-family="${f}" font-style="italic" font-weight="${w}" font-size="${F}" fill="#f5b21e" stroke="#c96a10" stroke-width="2.4" paint-order="stroke" transform="scale(${sx},1)">${t}</text>`; d.appendChild(s);} }
+});
+</script></body></html>

@@ -22,7 +22,7 @@ await new Promise(r => ws.on('open', r));
 let id = 0;
 const pending = new Map(), send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 // the page: the staged copy (or the live one), with a hook for the probe
-const hook = ['renderer.setAnimationLoop(() => {', 'window.__dbg = { THREE, state, onRoad, surfaceAt, terrainAt, teleport, TELEPORTS, renderer, camera, scene, keys, solids, kBuilt: typeof kBuilt === \'object\' ? kBuilt : new Map(), run: typeof KK === \'object\' ? { KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, JR, RR, GRR, KU, KP, X5, Z5, kTo, HOMES } : {} }; renderer.setAnimationLoop(() => {'];
+const hook = ['renderer.setAnimationLoop(() => {', 'window.__dbg = { THREE, state, onRoad, surfaceAt, terrainAt, teleport, TELEPORTS, renderer, camera, scene, keys, solids, kBuilt: typeof kBuilt === \'object\' ? kBuilt : new Map(), run: typeof KK === \'object\' ? { KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, JR, RR, GRR, KU, KP, KQ, KUANTAN_STREETS, kTo, HOMES } : {} }; renderer.setAnimationLoop(() => {'];
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }
@@ -58,7 +58,7 @@ console.log('loaded in', ((Date.now() - t0) / 1000).toFixed(1), 's');
 await sleep(6000);
 const shot = async name => fs.writeFileSync(`${out}/${name}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 const key = async code => { await send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: code.replace('Key', '').toLowerCase(), windowsVirtualKeyCode: code.charCodeAt(3) }); await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: code.replace('Key', '').toLowerCase(), windowsVirtualKeyCode: code.charCodeAt(3) }); };
-if (process.env.EVAL) console.log('eval', JSON.stringify(await ev(`(() => { const { ${'KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, JR, RR, GRR, KU, KP, X5, Z5, kTo, HOMES'} } = __dbg.run, THREE = __dbg.THREE; return ${process.env.EVAL}; })()`)));
+if (process.env.EVAL) console.log('eval', JSON.stringify(await ev(`(() => { const { ${'KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, JR, RR, GRR, KU, KP, KQ, KUANTAN_STREETS, kTo, HOMES'} } = __dbg.run, THREE = __dbg.THREE; return ${process.env.EVAL}; })()`)));
 const names = await ev(`__dbg.TELEPORTS.map(t => t[0])`);
 // SPOTS: a JSON file of [name, spot expression] - evaluated in the page, with the run's roads in scope (KK, GA, kTo...)
 const spots = process.env.SPOTS ? JSON.parse(fs.readFileSync(process.env.SPOTS, 'utf8')) : null;
@@ -66,7 +66,7 @@ const want = spots ? spots.map(s => s[0]) : only ? only.split(',') : names.slice
 const fps = `new Promise(r => { let n = 0; const t = performance.now(); const f = () => { n++; if (performance.now() - t < (+'${process.env.FPSMS || 1500}')) requestAnimationFrame(f); else r(Math.round(n / (performance.now() - t) * 1000)); }; requestAnimationFrame(f); })`;
 for (const name of want) {
   const n = names.indexOf(name), at = spots?.find(s => s[0] === name)?.[1];
-  if (at) { const r = await ev(`(() => { const { ${'KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, JR, RR, GRR, KU, KP, X5, Z5, kTo, HOMES'} } = __dbg.run; __dbg.teleport(${at}); return 0; })()`); if (r) console.log(name, r); }
+  if (at) { const r = await ev(`(() => { const { ${'KK, LP, GB, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, JR, RR, GRR, KU, KP, KQ, KUANTAN_STREETS, kTo, HOMES'} } = __dbg.run; __dbg.teleport(${at}); return 0; })()`); if (r) console.log(name, r); }
   else if (n < 0) { console.log('no place', name); continue; }
   else await ev(`__dbg.teleport(__dbg.TELEPORTS[${n}][2]), 0`);
   await sleep(+(process.env.WAIT || 2500));

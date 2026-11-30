@@ -1409,11 +1409,11 @@
   // ---- the set-up switches (centre console): TRANS R / Normal / Save, SUSP R / Normal / Comfort, VDC R / Normal / Off ----
   // TRANS: the pedal map, where A shifts, how quickly (x the tune's shift time) and how it blips its downshifts.
   // shiftBaseK / shiftFullK: the A upshift rpm at light / full throttle; coastDownshiftDelay / K: how long and how low
-  // before a coasting downshift; kickdownThrottle / Gap: how hard and how sudden a stab must be to kick down
+  // before a coasting downshift; kickdownGap: the stab (pedal lead) that counts double toward the tip-in demand
   const TRANS = {
-    r:      { pedal:1.0,  shiftBaseK:3.4, shiftFullK:7.0, coastDownshiftDelay:0.5, coastDownshiftK:3.0, kickdownThrottle:0.55, kickdownGap:0.12, cut:0.6, fx:1,   startGear:0, msg:'TRANS R' },
-    normal: { pedal:1.15, shiftBaseK:1.8, shiftFullK:6.8, coastDownshiftDelay:2.0, coastDownshiftK:1.5, kickdownThrottle:0.8,  kickdownGap:0.25, cut:1,   fx:0.6, startGear:0, msg:'' },
-    save:   { pedal:1.6,  shiftBaseK:1.5, shiftFullK:4.0, coastDownshiftDelay:3.5, coastDownshiftK:1.3, kickdownThrottle:0.95, kickdownGap:0.4,  cut:1.3, fx:0.3, startGear:1, msg:'SAVE' },
+    r:      { pedal:1.0,  shiftBaseK:3.4, shiftFullK:7.0, coastDownshiftDelay:0.5, coastDownshiftK:3.0, kickdownGap:0.12, cut:0.6, fx:1,   startGear:0, msg:'TRANS R' },
+    normal: { pedal:1.15, shiftBaseK:1.8, shiftFullK:6.8, coastDownshiftDelay:2.0, coastDownshiftK:1.5, kickdownGap:0.25, cut:1,   fx:0.6, startGear:0, msg:'' },
+    save:   { pedal:1.6,  shiftBaseK:1.5, shiftFullK:4.0, coastDownshiftDelay:3.5, coastDownshiftK:1.3, kickdownGap:0.4,  cut:1.3, fx:0.3, startGear:1, msg:'SAVE' },
   };
   const SUSP_GRIP = { r:1.03, normal:1, comfort:0.98 };
   let transSw = 'normal', suspSw = 'normal';
@@ -1786,9 +1786,8 @@
     if(shiftCooldown > 0) shiftCooldown = Math.max(0, shiftCooldown - dt);
     if(throttlePct < 0.02) zeroThrottleTime += dt; else zeroThrottleTime = 0;
     const coastDownshiftReady = zeroThrottleTime >= cfg.coastDownshiftDelay;
-    // kickdown: the pedal against a slow trailing average (~0.4 s), so a hard stab counts even when W ramps it
+    // the pedal's slow trailing average (~0.4 s): its lead is how sudden a stab is (the tip-in demand), even when W ramps it
     throttleTrendForKickdown += (throttlePct - throttleTrendForKickdown)*Math.min(1, dt/0.4);
-    const kickdownTriggered = !CarDyno.on && throttlePct > cfg.kickdownThrottle && (throttlePct - throttleTrendForKickdown) > cfg.kickdownGap;
     const GEARS = GEAR_SPAN.length;
     let newGearIdx;
     if(!running || transmissionMode !== 'D'){
@@ -1802,13 +1801,16 @@
       // A: light throttle shifts early, a floored pedal holds each gear to the shift point; a coasting downshift only
       // after the pedal has been shut a while, so a brief lift doesn't trigger it. Stopped, it waits in its start gear
       let g = gearIdx === -1 ? Math.max(cfg.startGear, pickGearForSpeed(speed)) : gearIdx;
+      const upK = (c, p = throttlePct) => throttleRaw >= 0.97 ? SHIFT_K[c] : cfg.shiftBaseK + p*(cfg.shiftFullK - cfg.shiftBaseK); // floored: any mode holds to the shift point
+      // tip-in / kickdown (CarService.tipIn): asked for more than this gear can give, it drops one or several at once;
+      // through the detent (floored) to the lowest gear that won't over-rev
+      const tipG = shiftCooldown <= 0 && !CarDyno.on ? CarService.tipIn({ g, pedal: throttlePct, lead: throttlePct - throttleTrendForKickdown, gap: cfg.kickdownGap,
+        floored: throttleRaw >= 0.97, rpm: c => computeGearRpm(c, speed), tq: engineTorqueAt, ratio: c => GEAR_RATIOS[c], up: upK, max: AUTO_SHIFT_RPM_MAX }) : g;
       if(speed <= 0.4 && throttlePct < 0.02) g = cfg.startGear;
-      else if(shiftCooldown <= 0 && kickdownTriggered && g > 0){
-        // kickdown: straight to the lowest gear that's still safe, not one at a time
-        for(let cand = 0; cand < g; cand++) if(computeGearRpm(cand, speed) <= AUTO_SHIFT_RPM_MAX){ g = cand; shiftCooldown = 0.3; break; }
-      } else if(shiftCooldown <= 0 && !CarDyno.hold){ // dyno run armed: hold the gear for the pull
+      else if(tipG !== g){ g = tipG; shiftCooldown = 0.3; }
+      else if(shiftCooldown <= 0 && !CarDyno.hold){ // dyno run armed: hold the gear for the pull
         const curRpm = Math.max(computeGearRpm(g, speed), idleK);
-        const upshiftThreshold = throttleRaw >= 0.97 ? SHIFT_K[g] : cfg.shiftBaseK + throttlePct*(cfg.shiftFullK - cfg.shiftBaseK); // floored: any mode holds to the shift point
+        const upshiftThreshold = upK(g);
         if(throttlePct > 0.02 && curRpm >= upshiftThreshold && g < GEARS-1){ g++; shiftCooldown = 0.25; }
         // lift-off upshift for economy (Normal / Save) while the revs stay clear of the coast-downshift point
         else if(transSw !== 'r' && throttlePct <= 0.02 && zeroThrottleTime >= 0.5 && !braking && g < GEARS-1 && computeGearRpm(g+1, speed) >= cfg.coastDownshiftK + 0.35){ g++; shiftCooldown = 0.25; }

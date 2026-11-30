@@ -20,7 +20,8 @@ const bin = mkdtempSync(join(tmpdir(), 'pad-test-'));
 // Tailscale on, as this Mac on its tailnet (`serve` does nothing), and a clipboard that's a file
 writeFileSync(join(bin, 'tailscale'), `#!/bin/sh\n[ "$1" = status ] && echo '{"BackendState":"Running","Self":{"DNSName":"${new URL(PHONE).host}."}}'\nexit 0\n`, { mode: 0o755 });
 writeFileSync(join(bin, 'pbcopy'), `#!/bin/sh\ncat > '${join(bin, 'clipboard')}'\n`, { mode: 0o755 });
-const relay = spawn(process.execPath, [RELAY], { env: { ...process.env, PAD_PORT: port, PATH: `${bin}:${process.env.PATH}` } });
+// (PAD_CERT_DIR: a dir with no cert, so no Wi-Fi way in, whatever npm run pad:cert has made - lan-test.mjs has that)
+const relay = spawn(process.execPath, [RELAY], { env: { ...process.env, PAD_PORT: port, PAD_CERT_DIR: bin, PATH: `${bin}:${process.env.PATH}` } });
 let log = '';
 relay.stdout.on('data', d => log += d);
 relay.stderr.on('data', d => log += d);
@@ -72,6 +73,7 @@ try {
   }
   await until('phone link', () => drive.got.some(g => g.m.phone === `${PHONE}/`));
   await until('the link on the (fake) clipboard', () => { try { return readFileSync(join(bin, 'clipboard'), 'utf8') === `${PHONE}/`; } catch { return false; } }); // (pbcopy runs beside the send)
+  assert.ok(!/wi-fi/.test(log), 'no cert: no Wi-Fi side, and the link is Tailscale\'s');
   ok('another tailnet, plain http and other sites are refused; the phone link is this Mac\'s');
 
   // ping / pong straight through

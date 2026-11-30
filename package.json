@@ -6,7 +6,8 @@
         "build": "vite build",
         "dev": "vite",
         "pad": "node scripts/pad-relay.mjs",
-        "pad:install": "sh scripts/pad-agent.sh"
+        "pad:install": "sh scripts/pad-agent.sh",
+        "pad:cert": "sh scripts/pad-cert.sh"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

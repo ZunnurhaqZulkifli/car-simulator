@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Barlow:wght@400;500;600&family=Heebo:wght@400;500;600&family=Archivo:wdth,wght@100..125,400..600&family=Inter:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=PT+Sans:wght@400;700&family=Encode+Sans:wdth,wght@100..125,400..600&family=Saira:wdth,wght@100..125,400..600&family=Rubik:wght@400;500&family=Hind:wght@400;500;600&family=Nunito+Sans:wght@400;600&family=Source+Sans+3:wght@400;600&family=Work+Sans:wght@400;500&display=block">
+</head><body><canvas id=c width=1600 height=400></canvas><script>
+const L = ['60','40','80','20','100','140','0','5','25'], photo = [1.381,1.429,1.310,1.341,1.698,1.738,0.721,0.684,1.405];
+const F = [['Arimo',400],['Arimo',500],['Arimo',600],['Roboto',400],['Roboto',500],['Barlow',500],['Heebo',500],['Archivo',500,100],['Archivo',500,112],['Archivo',500,125],['Inter',500],['IBM Plex Sans',500],['PT Sans',400],['Encode Sans',500,100],['Encode Sans',500,112],['Encode Sans',500,125],['Saira',500,100],['Saira',500,112],['Saira',500,125],['Rubik',400],['Hind',500],['Nunito Sans',600],['Source Sans 3',600],['Work Sans',500]];
+document.fonts.ready.then(async () => {
+  const c = document.getElementById('c'), g = c.getContext('2d', { willReadFrequently: true }), out = [];
+  for (const [f, w, wd] of F) {
+    if (wd) c.style.fontStretch = wd + '%';
+    await document.fonts.load(`${w} 200px "${f}"`);
+    const r = L.map(t => { g.clearRect(0, 0, 1600, 400); g.font = `${wd ? (wd === 100 ? 'normal' : wd === 112 ? 'semi-expanded' : 'expanded') + ' ' : ''}${w} 200px "${f}"`; g.fontStretch = wd ? (wd === 100 ? 'normal' : wd === 112 ? 'semi-expanded' : 'expanded') : 'normal'; g.fillStyle = '#fff'; g.fillText(t, 50, 300);
+      const d = g.getImageData(0, 0, 1600, 400).data; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+      for (let y = 0; y < 400; y++) for (let x = 0; x < 1600; x++) if (d[(y * 1600 + x) * 4 + 3] > 127) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      return (x1 - x0 + 1) / (y1 - y0 + 1); });
+    const err = Math.sqrt(r.reduce((s, v, i) => s + (v / photo[i] - 1) ** 2, 0) / r.length);
+    out.push([f + ' ' + w + (wd ? ' w' + wd : ''), +err.toFixed(4), r.map(v => +v.toFixed(3)).join(' ')]);
+  }
+  window.__res = out.sort((a, b) => a[1] - b[1]); window.__done = true;
+});
+</script></body></html>

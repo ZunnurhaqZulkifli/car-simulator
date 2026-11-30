@@ -542,7 +542,7 @@
     svg.addEventListener('mouseleave', () => { hover = null; draw(); });
 
     const keys = document.querySelector('.keys, .hint');
-    if (keys) keys.insertAdjacentHTML('beforeend', ' <span><kbd>Space</kbd>arm / finish a dyno run (dyno mode)</span>');
+    if (keys && !(document.documentElement.dataset.tabsOff || '').split(' ').includes('dyno')) keys.insertAdjacentHTML('beforeend', ' <span><kbd>Space</kbd>arm / finish a dyno run (dyno mode)</span>'); // (not on a page without the dyno)
 
     // Space runs the dyno instead of braking: capture on window gets it before the car's own key handlers
     const typing = (e) => e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');

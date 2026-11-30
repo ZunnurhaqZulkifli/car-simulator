@@ -179,7 +179,7 @@ for (const key of ENGINE_KEYS) {
   // the light pulley: ~1% more; the flywheel only where there's a clutch
   { const L = make(); fit(L.T, 'pulley', 'light'); const a = T.model(1, 5000).tqRaw, b = L.T.model(1, 5000).tqRaw;
     ok(b > a * 1.008, `${key}: light pulley adds nothing (${a} vs ${b})`); }
-  ok(P.some((x) => x.k === 'flywheel') === !!['S55', 'GT3', 'C30A', 'S85', 'VR38', 'VVT16'].includes(key), `${key}: flywheel only on a clutch car`);
+  ok(P.some((x) => x.k === 'flywheel') === !!['S55', 'GT3', 'C30A', 'S85', 'VR38', 'VVT16', 'M139'].includes(key), `${key}: flywheel only on a clutch car`);
 
   // presets: finite, real parts, and nothing critical once their hardware is on
   for (const pr of T.presets()) {

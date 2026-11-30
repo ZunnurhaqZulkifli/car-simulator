@@ -1084,7 +1084,7 @@
       const [x,y]=polar(cx,cy,78,ang(f));
       const t=el('text',{x,y:y+6,'text-anchor':'middle',class:'scale-num',style:'font-size:17px;'}); t.textContent=txt; g.appendChild(t);
     });
-    const ic = el('g',{transform:`translate(${mirror?1200-92:92},${262})`, fill:'none', stroke:'#dfe3e8','stroke-width':1.6,'stroke-linecap':'round','stroke-linejoin':'round'});
+    const ic = el('g',{transform:`translate(${mirror?1200-80:80},${240})`, fill:'none', stroke:'#dfe3e8','stroke-width':1.6,'stroke-linecap':'round','stroke-linejoin':'round'});
     ic.innerHTML = icon; g.appendChild(ic);
     const needle = el('g',{class:'needle-g'});
     needle.appendChild(el('line',{x1:cx,y1:cy-102,x2:cx,y2:cy-58,class:'acc-stroke','stroke-width':3.2,'stroke-linecap':'round'}));
@@ -1904,9 +1904,9 @@
     ['hazL', 29, 181, 'green', 'turnL', 30, 1], ['abs', 29, 234, 'yellow', 'abs', 30, 1], ['side', 29, 338, 'green', 'side', 30, 1],
     ['hazR', 1171, 181, 'green', 'turnR', 30, 1], ['park', 1171, 234, 'red', 'park', 30, 1], ['dscoff', 1171, 338, 'yellow', 'dscoff', 30, 1],
     ['mil', 110, 486, 'yellow', 'mil', 30, 1], ['tpms', 145, 486, 'yellow', 'tpms', 30, 1], ['dsc', 1055, 486, 'yellow', 'dsc', 30, 1], ['brake', 1090, 486, 'yellow', 'brake', 30, 1],
-    ['lane', 147, 129, 'green', 'lane', 22], ['belt', 116, 178, 'red', 'belt', 20], ['airbag', 147, 178, 'red', 'airbag', 22], ['rbelt', 121, 229, 'red', 'rbelt', 24],
-    ['eps', 1090, 183, 'yellow', 'eps', 26], ['autoh', 1104, 234, 'green', 'autoh', 36], ['fuel', 92, 262, 'yellow', 'fuel', 24],
-    ['oil', 555, 232, 'red', 'oil', 26], ['coolant', 585, 232, 'red', 'coolant', 26], ['hv', 615, 232, 'yellow', 'hv', 26], ['plug', 645, 232, 'green', 'plug', 26]];
+    ['lane', 122, 112, 'green', 'lane', 22], ['belt', 72, 160, 'red', 'belt', 20], ['airbag', 100, 160, 'red', 'airbag', 22], ['rbelt', 78, 205, 'red', 'rbelt', 24],
+    ['eps', 1100, 160, 'yellow', 'eps', 26], ['autoh', 1116, 205, 'green', 'autoh', 36], ['fuel', 80, 240, 'yellow', 'fuel', 24],
+    ['oil', 585, 222, 'red', 'oil', 26], ['coolant', 615, 222, 'red', 'coolant', 26], ['hv', 585, 252, 'yellow', 'hv', 26], ['plug', 615, 252, 'green', 'plug', 26]];
   const lamp = {};
   { const g = document.getElementById('tt-lamps');
     LAMPS.forEach(([k, x, y, col, icon, size, led]) => {
@@ -2208,13 +2208,12 @@
   // ~1.5 though: a freshly-landed gear's rpm formula already sits around 1.2-1.5k at a dead stop, so
   // going lower causes an unrealistic instant upshift the moment you touch the throttle from rest.
   // coastDownshiftDelay: how long the throttle must stay closed before a coast-downshift is allowed -
-  // longer means fewer, lazier downshifts instead of hunting. kickdownThrottle/kickdownGap: how hard/
-  // suddenly you have to floor it to trigger a kickdown at all - raising these makes downshifts far
-  // less trigger-happy overall.
+  // longer means fewer, lazier downshifts instead of hunting. kickdownGap: the pedal stab (its lead over the
+  // 0.4 s trend) that counts double toward the tip-in demand (CarService.tipIn) - bigger = less eager on a stab.
   const modeCfg = {
-    comfort: {powerMul:1.0,  accelFeel:1.0,  label:'COMFORT', shiftBaseK:1.6, shiftFullK:4.5, coastDownshiftDelay:3.2, coastDownshiftK:1.3, kickdownThrottle:0.85, kickdownGap:0.3},
-    sport:   {powerMul:1.0,  accelFeel:1.15, label:'SPORT',   shiftBaseK:1.7, shiftFullK:6.3, coastDownshiftDelay:2.0, coastDownshiftK:2.2, kickdownThrottle:0.75, kickdownGap:0.2},
-    eco:     {powerMul:0.74, accelFeel:0.72, label:'ECO PRO', shiftBaseK:1.5, shiftFullK:3.4, coastDownshiftDelay:4.0, coastDownshiftK:1.2, kickdownThrottle:0.93, kickdownGap:0.4}
+    comfort: {powerMul:1.0,  accelFeel:1.0,  label:'COMFORT', shiftBaseK:1.6, shiftFullK:4.5, coastDownshiftDelay:3.2, coastDownshiftK:1.3, kickdownGap:0.3},
+    sport:   {powerMul:1.0,  accelFeel:1.15, label:'SPORT',   shiftBaseK:1.7, shiftFullK:6.3, coastDownshiftDelay:2.0, coastDownshiftK:2.2, kickdownGap:0.2},
+    eco:     {powerMul:0.74, accelFeel:0.72, label:'ECO PRO', shiftBaseK:1.5, shiftFullK:3.4, coastDownshiftDelay:4.0, coastDownshiftK:1.2, kickdownGap:0.4}
   };
   let currentMode='comfort';
   // engineOnTime of the last mode switch / engine start - drive short needle sweeps in the render loop
@@ -2670,7 +2669,6 @@
     const coastDownshiftReady = zeroThrottleTime >= (sBox ? 0.8 : cfg.coastDownshiftDelay);
     const KICKDOWN_TREND_TAU = 0.4;
     throttleTrendForKickdown += (throttlePct - throttleTrendForKickdown) * Math.min(1, dt/KICKDOWN_TREND_TAU);
-    const kickdownTriggered = !CarDyno.on && throttlePct > (sBox ? 0.6 : cfg.kickdownThrottle) && (throttlePct - throttleTrendForKickdown) > (sBox ? 0.12 : cfg.kickdownGap);
     let newGearIdx;
     if(!ignition){
       newGearIdx = -1;
@@ -2692,20 +2690,22 @@
       newGearIdx = -1;
     } else {
       let g = gearIdx===-1 ? pickGearForSpeed(speed) : gearIdx;
-      if(shiftCooldown <= 0 && kickdownTriggered && g > 0){
-        let target = g;
-        for(let cand = 0; cand < g; cand++){
-          if(computeGearRpm(cand, speed, throttlePct) <= AUTO_SHIFT_RPM_MAX){ target = cand; break; }
-        }
-        if(target !== g){ g = target; shiftCooldown = 0.3; }
-      } else if(shiftCooldown <= 0 && !CarDyno.hold){ // dyno run armed: hold the gear for the pull
+      // with the engine asleep the box short-shifts - the motor has its torque from zero rpm
+      let fullK = engineRunning ? cfg.shiftFullK + (AUTO_SHIFT_RPM_MAX - 6.3) : Math.min(cfg.shiftFullK, 3.2);
+      // S, or a floored pedal in any mode: wind each gear out to just short of the limiter before shifting
+      if(engineRunning && (sBox || throttleRaw >= 0.99)) fullK = REV_LIMIT_K - 0.25;
+      const baseK = sBox ? 2.6 : cfg.shiftBaseK;
+      const upK = (c, p = throttlePct) => throttleRaw >= 0.97 ? SHIFT_K[c] : baseK + p*(fullK-baseK); // floored: any mode holds to the shift point
+      // the gearbox input's full-load torque: the motor's (250 Nm until its kW run out) + the B48's once awake, under the system cap
+      const sysTqAt = r => Math.min(SYS_TQ, sysW*30/(Math.PI*r), (engineRunning ? iceTorqueAt(r) : 0) + Math.min(ELEC_TORQUE_NM, ELEC_W*30/(Math.PI*r)));
+      // tip-in / kickdown (CarService.tipIn): asked for more than this gear can give, it drops one or several at once;
+      // through the detent (floored) to the lowest gear that won't over-rev
+      const tipG = shiftCooldown <= 0 && !CarDyno.on ? CarService.tipIn({ g, pedal: throttlePct, lead: throttlePct - throttleTrendForKickdown, gap: sBox ? 0.12 : cfg.kickdownGap,
+        floored: throttleRaw >= 0.97, rpm: c => computeGearRpm(c, speed, throttlePct), tq: sysTqAt, ratio: c => GEAR_RATIO[c], up: upK, max: AUTO_SHIFT_RPM_MAX }) : g;
+      if(tipG !== g){ g = tipG; shiftCooldown = 0.3; }
+      else if(shiftCooldown <= 0 && !CarDyno.hold){ // dyno run armed: hold the gear for the pull
         const curRpm = computeGearRpm(g, speed, throttlePct);
-        // with the engine asleep the box short-shifts - the motor has its torque from zero rpm
-        let fullK = engineRunning ? cfg.shiftFullK + (AUTO_SHIFT_RPM_MAX - 6.3) : Math.min(cfg.shiftFullK, 3.2);
-        // S, or a floored pedal in any mode: wind each gear out to just short of the limiter before shifting
-        if(engineRunning && (sBox || throttleRaw >= 0.99)) fullK = REV_LIMIT_K - 0.25;
-        const baseK = sBox ? 2.6 : cfg.shiftBaseK;
-        const upshiftThreshold = throttleRaw >= 0.97 ? SHIFT_K[g] : baseK + throttlePct*(fullK-baseK); // floored: any mode holds to the shift point
+        const upshiftThreshold = upK(g);
         if(throttlePct > 0.02 && curRpm >= upshiftThreshold && g < GEAR_COUNT-1){
           g = g+1; shiftCooldown = 0.25;
         } else if(!sBox && currentMode !== 'sport' && throttlePct <= 0.02 && zeroThrottleTime >= 0.5 && !braking && g < GEAR_COUNT-1 && computeGearRpm(g+1, speed, throttlePct) >= cfg.coastDownshiftK + 0.35){

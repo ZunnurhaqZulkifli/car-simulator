@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#777}</style>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/" } }</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search), L = 4.995;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1512, 982); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x777777);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(70, 1512 / 982, 0.01, 100);
+const { scene: g } = await new GLTFLoader().loadAsync(q.get('m'));
+g.updateMatrixWorld(true);
+const b = new THREE.Box3().setFromObject(g, true), k = L / (b.max.z - b.min.z);
+const root = new THREE.Group(); root.add(g); scene.add(root);
+g.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); root.scale.setScalar(k);
+window.__mats = []; g.traverse(o => o.isMesh && __mats.push(o));
+// views in car metres (x left, y up, z forward); E = drive.html's EYE for the rs6 (wheel + [0, 0.3, -0.55])
+const E = [0.381, 1.213, -0.085];
+const V = { driver: [E, [0.381, 1.06, 0.9]], dash: [E, [0.1, 0.95, 0.7]], left: [E, [1.4, 1.0, 0.1]], right: [E, [-1.4, 0.95, 0.3]],
+  console: [E, [0.0, 0.55, 0.45]], rear: [E, [-0.2, 0.9, -1.6]], pass: [[-0.38, 1.2, -0.1], [0.5, 0.95, 0.45]],
+  wheel: [[0.381, 1.05, 0.05], [0.381, 0.92, 0.47]] };
+window.view = (name, fov = 70) => { const [p, t] = V[name]; camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...t); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); };
+window.__done = true;
+</script></body></html>

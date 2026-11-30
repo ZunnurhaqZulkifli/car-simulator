@@ -1208,15 +1208,15 @@
   const PEDAL_EXP = { comfort:1.2, sport:1.0, eco:1.5 };
 
   // shiftBaseK/shiftFullK: the D upshift rpm at light / full throttle; coastDownshiftDelay/K: how long and how low
-  // before a coasting downshift; kickdownThrottle/Gap: how hard and how sudden a stab must be to kick down
+  // before a coasting downshift; kickdownGap: the stab (pedal lead over its 0.4 s trend) that counts double toward the tip-in demand
   const modeCfg = {
-    comfort: {label:'',        shiftBaseK:1.45, shiftFullK:3.3,  coastDownshiftDelay:3.2, coastDownshiftK:1.1,  kickdownThrottle:0.85, kickdownGap:0.3},
-    sport:   {label:'SPORT',   shiftBaseK:1.7,  shiftFullK:4.45, coastDownshiftDelay:2.0, coastDownshiftK:1.5,  kickdownThrottle:0.75, kickdownGap:0.2},
-    eco:     {label:'ECO PRO', shiftBaseK:1.35, shiftFullK:2.6,  coastDownshiftDelay:4.0, coastDownshiftK:1.05, kickdownThrottle:0.93, kickdownGap:0.4}
+    comfort: {label:'',        shiftBaseK:1.45, shiftFullK:3.3,  coastDownshiftDelay:3.2, coastDownshiftK:1.1,  kickdownGap:0.3},
+    sport:   {label:'SPORT',   shiftBaseK:1.7,  shiftFullK:4.45, coastDownshiftDelay:2.0, coastDownshiftK:1.5,  kickdownGap:0.2},
+    eco:     {label:'ECO PRO', shiftBaseK:1.35, shiftFullK:2.6,  coastDownshiftDelay:4.0, coastDownshiftK:1.05, kickdownGap:0.4}
   };
   const MODE_MSG = { comfort:'COMFORT', sport:'SPORT', eco:'ECO PRO' };
   // DS (the lever's sport gate): holds revs, drops a gear sooner when coasting, kicks down on a lighter stab
-  const SPORT_GEAR_CFG = {shiftBaseK:2.3, shiftFullK:4.45, coastDownshiftDelay:0.8, coastDownshiftK:1.9, kickdownThrottle:0.6, kickdownGap:0.12};
+  const SPORT_GEAR_CFG = {shiftBaseK:2.3, shiftFullK:4.45, coastDownshiftDelay:0.8, coastDownshiftK:1.9, kickdownGap:0.12};
   let currentMode = 'comfort';
 
   const clusterEl = document.querySelector('.cluster');
@@ -1648,7 +1648,6 @@
     const shiftCfg = transmissionMode === 'S' ? SPORT_GEAR_CFG : cfg;
     const coastDownshiftReady = zeroThrottleTime >= shiftCfg.coastDownshiftDelay;
     throttleTrendForKickdown += (throttlePct - throttleTrendForKickdown)*Math.min(1, dt/0.4);
-    const kickdownTriggered = !CarDyno.on && throttlePct > shiftCfg.kickdownThrottle && (throttlePct - throttleTrendForKickdown) > shiftCfg.kickdownGap;
     let newGearIdx;
     if(!running || transmissionMode === 'N' || transmissionMode === 'R'){
       newGearIdx = -1;
@@ -1662,11 +1661,15 @@
       newGearIdx = -1;
     } else {
       let g = gearIdx===-1 ? pickGearForSpeed(speed) : gearIdx;
-      if(shiftCooldown <= 0 && kickdownTriggered && g > 0){
-        for(let cand = 0; cand < g; cand++) if(computeGearRpm(cand, speed, throttlePct) <= AUTO_SHIFT_RPM_MAX){ g = cand; shiftCooldown = 0.35; break; }
-      } else if(shiftCooldown <= 0 && !CarDyno.hold){ // dyno run armed: hold the gear for the pull
+      const upK = (c, p = throttlePct) => throttleRaw >= 0.97 ? SHIFT_K[c] : shiftCfg.shiftBaseK + p*(Math.min(shiftCfg.shiftFullK, AUTO_SHIFT_RPM_MAX)-shiftCfg.shiftBaseK);
+      // tip-in / kickdown (CarService.tipIn): asked for more than this gear can give, it drops one or several at once;
+      // through the detent (floored) to the lowest gear that won't over-rev
+      const tipG = shiftCooldown <= 0 && !CarDyno.on ? CarService.tipIn({ g, pedal: throttlePct, lead: throttlePct - throttleTrendForKickdown, gap: shiftCfg.kickdownGap,
+        floored: throttleRaw >= 0.97, rpm: c => computeGearRpm(c, speed, throttlePct), tq: engineTorqueAt, ratio: c => GEAR_RATIOS[c], up: upK, max: AUTO_SHIFT_RPM_MAX }) : g;
+      if(tipG !== g){ g = tipG; shiftCooldown = 0.35; }
+      else if(shiftCooldown <= 0 && !CarDyno.hold){ // dyno run armed: hold the gear for the pull
         const curRpm = computeGearRpm(g, speed, throttlePct);
-        const upshiftThreshold = throttleRaw >= 0.97 ? SHIFT_K[g] : shiftCfg.shiftBaseK + throttlePct*(Math.min(shiftCfg.shiftFullK, AUTO_SHIFT_RPM_MAX)-shiftCfg.shiftBaseK);
+        const upshiftThreshold = upK(g);
         const holdGears = currentMode === 'sport' || transmissionMode === 'S';
         if(throttlePct > 0.02 && curRpm >= upshiftThreshold && g < GEARS-1){ g++; shiftCooldown = 0.3; }
         else if(!holdGears && throttlePct <= 0.02 && zeroThrottleTime >= 0.5 && !braking && g < GEARS-1 && computeGearRpm(g+1, speed, throttlePct) >= shiftCfg.coastDownshiftK + 0.35){ g++; shiftCooldown = 0.3; }
