@@ -18,7 +18,7 @@ import { alongOf, trafficN } from './npcs.js';
 // starts part-way through, so a town's lights aren't in step. Two signalled junctions under 45 m apart on one road
 // (a staggered pair) are one, their stop lines out before both. Cars: in trafficTick
 export const SIG_AMBER = 3, SIG_RED = 2, SIGNALS = [];
-export let sigDirty = true;
+export let sigDirty = true; export const setSigDirty = v => (sigDirty = v); // (every head's lamps set again: world/stream.js, a piece's lights back)
 {
   const NORTH = STREETS.find(r => r.P[r.N].z > 1000), town = r => STREETS.includes(r), big = r => !town(r);
   const between = r => big(r) || [AV, BR, BV, AR, NORTH].includes(r) || (TOWN_STREETS.includes(r) && r.N * 3 > 1700);
@@ -81,7 +81,7 @@ export const sigLamps = [3.36, 3.05, 2.74]; // each lamp's height: red, amber, g
 // a junction's lights and stop lines are the piece's it stands in (its first way in's road's piece; a run's: its place
 // there): poles, housings, lamps and glows a mesh a piece (world/build: byPiece), the lines' 6 km squares a mesh a piece
 // (squares). sigLit: each piece's three lamp meshes, sigGlow: each piece's glows, sigWhere[k]: head k's [that piece's
-// number in them, its index there]
+// number in them, its index there] - a dropped piece's null in both (world/stream.js), the others' numbers kept
 export const sigPiece = SIGNALS.map(J => pieceHere(J.x, J.z, J.legs[0].r.piece));
 export let sigPoles, sigHousings, sigLit, sigGlow, sigWhere;
 setPiece(null);
@@ -164,19 +164,20 @@ export function signalsTick(dt, lit) { // each junction's phases on; the lamps (
     const was = J.st[0] * 3 + J.st[1];
     sigStep(J, dt, trafficN);
     if (sigDirty || was !== J.st[0] * 3 + J.st[1]) for (const k of J.heads) { // (its heads' lamps, and where their glow is)
-      const [x, y, z, yaw, , p] = sigHeads[k], on = 2 - J.st[p], [s, h] = sigWhere[k], gp = sigGlow[s].geometry.attributes.position; // (the lamp lit: 0 red, 1 amber, 2 green)
+      const [x, y, z, yaw, , p] = sigHeads[k], on = 2 - J.st[p], [s, h] = sigWhere[k], gp = sigGlow[s]?.geometry.attributes.position; // (the lamp lit: 0 red, 1 amber, 2 green)
+      if (!gp) continue; // (its piece dropped)
       sigLit[s].forEach((im, n) => { im.setColorAt(h, n === on ? SIG_LAMP[n] : SIG_OFF[n]); im.instanceColor.needsUpdate = true; });
       gp.setXYZ(h, x + Math.sin(yaw) * 0.25, y + sigLamps[on], z + Math.cos(yaw) * 0.25);
       gp.needsUpdate = true;
     }
   }
   sigDirty = false;
-  for (const g of sigGlow) g.visible = lit;
+  for (const g of sigGlow) if (g) g.visible = lit;
   if (lit) {
     sigHeads.forEach(([x, , z, yaw, J, p], k) => {
       const dx = cam.x - x, dz = cam.z - z, d = Math.hypot(dx, dz) || 1, f = THREE.MathUtils.smoothstep((Math.sin(yaw) * dx + Math.cos(yaw) * dz) / d, 0.05, 0.5), c = SIG_LAMP[2 - J.st[p]], [s, h] = sigWhere[k];
-      sigGlow[s].geometry.attributes.color.setXYZ(h, c.r * f, c.g * f, c.b * f);
+      sigGlow[s]?.geometry.attributes.color.setXYZ(h, c.r * f, c.g * f, c.b * f);
     });
-    for (const g of sigGlow) g.geometry.attributes.color.needsUpdate = true;
+    for (const g of sigGlow) if (g) g.geometry.attributes.color.needsUpdate = true;
   }
 }

@@ -12,7 +12,7 @@
 // SIDE=right (or left): every road with traffic set to keep to that side (road.side, patched in before traffic/lanes.js
 // builds its tables) - in Malaysia, right flips the world: two-way roads' halves swapped, one-way roads (slips,
 // roundabouts, U-turns) run backwards; wrong side and wrong way are judged by each road's side
-// A step that throws (the result is its error): exit 1
+// A step that throws (the result is its error): exit 1. QUERY='&stream=0': more of the page's query
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -59,7 +59,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const W = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
 ` });
 await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }, { urlPattern: '*/js/johor*', requestStage: 'Response' }, ...(process.env.DATA ? [{ urlPattern: '*karak*', requestStage: 'Request' }] : [])] });
-await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=m5&test_drive=1&hour=13&sky=clear` });
+await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=m5&test_drive=1&hour=13&sky=clear${process.env.QUERY ?? ''}` });
 for (let k = 0; k < 300; k++) { await sleep(100); const r = await send('Runtime.evaluate', { expression: '!!window.__dbg', returnByValue: true }); if (r.result?.value) break; }
 await sleep(4000);
 const js = async expr => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return r.result?.value ?? r.exceptionDetails?.exception?.description; };

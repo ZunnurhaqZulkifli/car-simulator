@@ -1,7 +1,7 @@
 // world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). Uses: config, roads, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR } from '../config.js';
+import { CAR, STREAM } from '../config.js';
 import { scene } from '../render.js';
 import { CELL, A_STATIONS, PIECES, RUNS, pieceAt } from '../roads/index.js';
 // The pieces (roads/pieces.js) and what each built, PIECE[id]: while setPiece(id) is in force everything built is that
@@ -11,8 +11,11 @@ import { CELL, A_STATIONS, PIECES, RUNS, pieceAt } from '../roads/index.js';
 // by its box once the warm-up has them all (placeObject, loop.js) - one bigger than a square stays the run's. Something
 // built for several pieces at once is split, a piece each (byPiece, squares); 'shared' stays empty (what must stay built
 // whichever pieces are is core's, or no piece's: tools/stream/pieces-check.mjs). setPiece(null) ends it: the car, the
-// traffic, the sky
-export const PIECE = Object.fromEntries([...PIECES.map(p => p.id), 'shared'].map(id => [id, { solids: [], scene: new Set(), poles: [], pools: [], glows: [], trees: [] }]));
+// traffic, the sky. Streamed (world/stream.js: STREAMED, the run to Johor's towns and squares) a piece also keeps its
+// solids themselves (vals: cell -> its capsules there), to take them out again when it's dropped; UNBUILT the streamed
+// pieces not built now
+export const STREAMED = new Set(STREAM ? PIECES.filter(p => p.run === 'johor').map(p => p.id) : []), UNBUILT = new Set();
+export const PIECE = Object.fromEntries([...PIECES.map(p => p.id), 'shared'].map(id => [id, { solids: [], scene: new Set(), poles: [], pools: [], glows: [], trees: [], ...(STREAMED.has(id) ? { vals: new Map() } : {}) }]));
 export let piece = null;
 export const OWNER = new WeakMap(), RECORDED = {}, BATCHED = new WeakMap(); // an object's piece; the lists recordList keeps; a batched strip's piece
 export const ownerOf = o => OWNER.get(o) ?? null;
@@ -27,10 +30,11 @@ export function setPiece(id) {
   }
   return (piece = id);
 }
+export let collect = null; export const setCollect = v => (collect = v); // (a Set: every object claimed goes there too - world/stream.js, what a build made)
 export function claim(o, id) { // object o handed to piece id (null: to none)
   const was = OWNER.get(o);
   if (was) PIECE[was].scene.delete(o);
-  if (id) PIECE[id].scene.add(o), OWNER.set(o, id); else OWNER.delete(o);
+  if (id) PIECE[id].scene.add(o), OWNER.set(o, id), collect?.add(o); else OWNER.delete(o);
 }
 export function placeObject(o, box) { // a run's object to its place, by its box's middle - or where it stands, drawing nothing - unless it's bigger than a square
   const run = OWNER.get(o);
@@ -45,6 +49,24 @@ export function placeObject(o, box) { // a run's object to its place, by its box
 export let ownDraw = 0x2545f491;
 const ownRandom = () => (ownDraw = (Math.imul(ownDraw, 1664525) + 1013904223) >>> 0) / 4294967296;
 export function extra(make) { const random = Math.random; Math.random = ownRandom; try { return make(); } finally { Math.random = random; } }
+// a build in slices (world/stream.js): a generator that yields once it's past due (performance.now()), so it's run a
+// slice a frame; drained at once (drain) as the page loads, when due is Infinity and nothing yields
+export let due = Infinity; export const setDue = v => (due = v);
+export const tired = () => due < Infinity && performance.now() > due;
+export const drain = g => { let r; while (!(r = g.next()).done); return r.value; };
+// an unindexed geometry's computeVertexNormals() in slices: three r182's own arithmetic, so the same normals to the bit
+export function* normalsOf(geo) {
+  const p = geo.attributes.position, n = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3), pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), cb = new THREE.Vector3(), ab = new THREE.Vector3();
+  geo.setAttribute('normal', n);
+  for (let i = 0; i < p.count; i += 3) {
+    pA.fromBufferAttribute(p, i); pB.fromBufferAttribute(p, i + 1); pC.fromBufferAttribute(p, i + 2);
+    cb.subVectors(pC, pB); ab.subVectors(pA, pB); cb.cross(ab);
+    n.setXYZ(i, cb.x, cb.y, cb.z); n.setXYZ(i + 1, cb.x, cb.y, cb.z); n.setXYZ(i + 2, cb.x, cb.y, cb.z);
+    if (i % 3000 === 0 && tired()) yield;
+  }
+  for (let i = 0; i < n.count; i++) { pA.fromBufferAttribute(n, i).normalize(); n.setXYZ(i, pA.x, pA.y, pA.z); if (i % 3000 === 0 && tired()) yield; } // (normalizeNormals)
+  n.needsUpdate = true;
+}
 // o, an InstancedMesh or Points built for several pieces, split into one per piece by of[n] (its n-th instance's or
 // point's): the first piece keeps o, each other gets a copy (o's geometry - a Points' its own, of the same attributes -
 // and o's material: no new shader) made aside (extra). Each in the scene, its piece's. [[piece, object, its n's], ...]
@@ -70,13 +92,15 @@ export let solidBend = null; export const setSolidBend = v => (solidBend = v); e
 export function solid(ax, az, bx, bz, r = 0, y0 = -Infinity, y1 = Infinity) {
   if (solidBend) { [ax, az] = solidBend(ax, az); [bx, bz] = solidBend(bx, bz); bentSolids.push(ax, az, bx, bz, r); }
   const m = r + CAR_R, cell = v => Math.floor(v / CELL), i0 = cell(Math.min(ax, bx) - m), i1 = cell(Math.max(ax, bx) + m), j0 = cell(Math.min(az, bz) - m), j1 = cell(Math.max(az, bz) + m);
+  const P = piece && PIECE[pieceHere((ax + bx) / 2, (az + bz) / 2)], vals = P?.vals;
   for (let i = i0; i <= i1; i++)
     for (let j = j0; j <= j1; j++) {
       const k = i + ',' + j;
       if (!solids.has(k)) solids.set(k, []);
       solids.get(k).push(ax, az, bx, bz, r, y0, y1);
+      if (vals) (vals.get(k) ?? vals.set(k, []).get(k)).push(ax, az, bx, bz, r, y0, y1);
     }
-  if (piece) PIECE[pieceHere((ax + bx) / 2, (az + bz) / 2)].solids.push(i0, i1, j0, j1);
+  if (P) P.solids.push(i0, i1, j0, j1);
 }
 
 // ribbon along a road between two (offset, height) edges; flat for paint, upright for walls (solid if they stand

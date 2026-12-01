@@ -11,7 +11,7 @@
 //           INDOORS) from its own camera
 // NIGHT=1 the views again at 21:00 (lamps, pools, halos, glints, the lights' glows lit). ROOT=<public dir> serves
 // drive.html and js/drive/** from there (default: this checkout's public/), the rest from http://sim-app.test. MS (4000),
-// SETTLE (5000) ms per view. ONLY=home,ring: those views.
+// SETTLE (5000) ms per view. ONLY=home,ring: those views. QUERY='&stream=0': more of the page's query.
 // node tools/stream/views.mjs compare <a dir> <b dir> - what differs: built (exactly), each shot's pixels (how many
 // differ, by how much), frame time and draw calls side by side.
 // SAFE: ?test_drive=1; Math.random seeded; every non-GET answered here (never sent); sendBeacon and the pad relay
@@ -121,7 +121,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   if (window === window.top) { const raf = window.requestAnimationFrame; window.requestAnimationFrame = function (cb) { return raf.call(this, t => { if (!window.__built && window.__dbg) { try { window.__built = (${BUILT.toString()})(window.__dbg); } catch (e) { window.__built = { error: String(e) }; } } cb(t); }); }; }
 ` });
 await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
-await send('Page.navigate', { url: 'http://sim-app.test/drive.html?car=x1&test_drive=1&hour=12&season=summer&sky=clear' });
+await send('Page.navigate', { url: 'http://sim-app.test/drive.html?car=x1&test_drive=1&hour=12&season=summer&sky=clear' + (process.env.QUERY ?? '') });
 const ev = async (expr, wait = true) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: wait }); if (r.exceptionDetails) throw new Error(expr.slice(0, 80) + ': ' + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)); return r.result?.value; };
 let ready = false;
 for (let i = 0; i < 160 && !ready; i++) { await sleep(500); ready = await ev('!!window.__dbg && !!window.__built').catch(() => false); }
