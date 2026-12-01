@@ -14,7 +14,7 @@ const [out, stepsFile, extra = ''] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const DBG = process.env.DBG || 'THREE,state,car,scene,renderer,camera,frame,carPage,keys,pad,onRoad,surfaceAt,terrainAt,teleport,setView,CARS,CAR,trailer,TANKER_DEPOT,TD,NA,NU,NU_TURN,naAt,K1,k1At,drift,solids,CELL,CAR_R,HITCH,MAX_STEER,trailerPen,dashAnchor,steeringWheel,EYE,PITCH';
 const hook = ['renderer.setAnimationLoop(() => {', `window.__dbg = { ${DBG.split(',').map(n => `get ${n}() { return ${n}; }`).join(', ')}, get inCar() { return inCar; }, get rig() { return rig; } }; renderer.setAnimationLoop(() => { window.__ap?.();`];
-const CAM = ['renderer.render(scene, camera);\n  cssRenderer.render(', '(window.__cam?.(camera), renderer.render(scene, camera));\n  cssRenderer.render('];
+const CAM = ['drawWorld();\n  cssRenderer.render(', '(window.__cam?.(camera), drawWorld());\n  cssRenderer.render('];
 const port = 9300 + Math.floor(Math.random() * 500), dir = fs.mkdtempSync('/Users/zunnur/Development/projects/sim-app/storage/framework/testing/actros-chrome-');
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
   '--use-angle=metal', '--enable-gpu', '--window-size=1512,982', '--force-device-scale-factor=2', ...(process.env.UNCAPPED ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
