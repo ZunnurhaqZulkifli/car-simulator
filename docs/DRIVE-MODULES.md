@@ -243,7 +243,8 @@ their files hold their shape and the data that goes with it (stations, bays, pla
 
 A teleport is one line in `TELEPORTS` (`ui/map.js`): `[name, where, spot, region, kind]`. `region` is a key of
 `REGIONS` (the teleport menu's tabs, in order; a new run gets its key there), `kind` a key of `TP_KINDS` (home, fuel,
-mech, sight, start, village, fun, road, town: the card's icon tile, coloured as the mini map's legend). The menu groups
+mech, sight, start, village, fun, road, town: the card's icon tile, coloured as the mini map's legend); a sixth, its
+piece ([Pieces](#pieces)), is filled in below the list from the nearest road (`pieceNear`). The menu groups
 them by region when it draws, so add a road's lines anywhere in the array - but keep the existing ones where they are:
 the phone pad teleports by index (`{ teleport: n }`), and gets `[name, where, region name, kind]` plus `regions` in
 `mapOverview()`'s `to`. The menu opens on the region of the teleport nearest the car; its search box finds a place in
