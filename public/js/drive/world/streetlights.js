@@ -5,17 +5,18 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { RW } from '../roads/index.js';
 import { POLES, POOLS, GLOWS } from './lamps.js';
-import { SQ, setPiece, piece, claim, owners } from './build.js';
+import { SQ, setPiece, piece, owners, byPiece } from './build.js';
 import { blob, car } from '../car/body.js';
 // the street lamps: their posts, and at night each head lit (warm sodium, or LED white) and the pools of their light.
-// The run to Johor Bahru's (south of z -5200: FAR) in 6 km squares of their own, children of these, so they're left out
-// of a frame when out of sight; the rest all in one, as ever
+// The run to Johor Bahru's (south of z -5200: FAR) in 6 km squares of their own, so they're left out of a frame when
+// out of sight; the rest in these. Each then split a mesh a piece (world/build: byPiece) - these the first piece's
 export const FAR = ([at]) => at.elements[14] < -5200, NEAR_POLES = POLES.filter(p => !FAR(p)), NEAR_POOLS = POOLS.filter(p => !FAR(p));
 export const streetLamps = new THREE.InstancedMesh(mergeGeometries([new THREE.CylinderGeometry(0.09, 0.12, 8, 6).translate(0, 4, 0), new THREE.BoxGeometry(0.35, 0.18, 1.4).translate(0, 8, 0.6)]),
   new THREE.MeshLambertMaterial({ color: 0x50555b }), NEAR_POLES.length);
 export const lampHeads = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.3, 1.2).rotateX(Math.PI / 2).translate(0, 7.9, 0.6), new THREE.MeshBasicMaterial(), NEAR_POLES.length);
 export const lampPools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ map: blob('rgba(255,205,140,0.6)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), NEAR_POOLS.length);
+export const SPLIT = []; // [mesh or points, its lamps, lit at night] - each split a piece each, below
 export const lampSquares = list => list.reduce((m, it) => { const e = it[0].elements, k = Math.floor(e[12] / SQ) + ',' + Math.floor(e[14] / SQ); if (!m.has(k)) m.set(k, []); m.get(k).push(it); return m; }, new Map());
 {
   const c = new THREE.Color(), head = (k, white) => c.setHex(white ? 0xf4f8ff : 0xffe0a0).multiplyScalar(Math.sqrt(k)), pool = (k, white) => c.setRGB(...(white ? [0.9, 1.1, 1.6] : [1, 1, 1])).multiplyScalar(k); // (the map's warm: LEDs cool it)
@@ -26,8 +27,9 @@ export const lampSquares = list => list.reduce((m, it) => { const e = it[0].elem
     m.position.set((i + 0.5) * SQ, 0, (j + 0.5) * SQ);
     m.updateMatrix(); m.matrixAutoUpdate = false; // (static)
     list.forEach(([at, kk, white], n) => { m.setMatrixAt(n, to.clone().multiply(at)); if (colour) m.setColorAt(n, colour(kk, white)); });
-    parent.add(m);
+    SPLIT.push([m, list, parent !== streetLamps]);
   };
+  SPLIT.push([streetLamps, NEAR_POLES], [lampHeads, NEAR_POLES, true], [lampPools, NEAR_POOLS, true]);
   for (const [k, list] of lampSquares(POLES.filter(FAR))) { square(k, streetLamps, list); square(k, lampHeads, list, head); }
   for (const [k, list] of lampSquares(POOLS.filter(FAR))) square(k, lampPools, list, pool);
   const poleOf = owners('poles'); // (each head's glow its post's piece: world/build)
@@ -102,9 +104,21 @@ for (const [k, list] of lampSquares(POLES.filter(FAR))) { // (the far ones' halo
   const [i, j] = k.split(',').map(Number), g = new THREE.Points(glowsOf(list, (i + 0.5) * SQ, (j + 0.5) * SQ), lampGlows.material);
   g.position.set((i + 0.5) * SQ, 0, (j + 0.5) * SQ);
   g.updateMatrix(); g.matrixAutoUpdate = false;
-  lampGlows.add(g);
+  SPLIT.push([g, list, true]);
 }
-setPiece('shared'); // (every piece's lamps in these meshes, the far ones' squares their children: to split when they stream)
-scene.add(streetLamps, lampHeads, lampPools, runwayLights, lampGlows);
-claim(runwayLights, 'core');
-setPiece(null);
+SPLIT.push([lampGlows, NEAR_POLES, true]);
+// each split a piece each (a lamp's piece: its post's or pool's), so a piece's lamps go with it; nightLamps the heads,
+// pools and halos of them all and the runway's lights, on at night (weather/sky.js); poolMeshes the pools (loop.js:
+// lit in the basement too)
+export const nightLamps = [runwayLights], poolMeshes = [];
+{
+  const of = (list, ids) => { const at = new Map(list.map((it, n) => [it, ids[n]])); return lamps => lamps.map(it => at.get(it)); }, poleAt = of(POLES, owners('poles')), poolAt = of(POOLS, owners('pools'));
+  for (const [o, lamps, lit] of SPLIT) {
+    const pools = o.material === lampPools.material;
+    for (const [, m] of byPiece(o, (pools ? poolAt : poleAt)(lamps))) { if (lit) nightLamps.push(m); if (pools) poolMeshes.push(m); }
+  }
+  setPiece('core');
+  scene.add(runwayLights);
+  setPiece(null);
+  SPLIT.length = 0; // (done: each is its piece's now)
+}

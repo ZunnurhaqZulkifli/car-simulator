@@ -107,7 +107,7 @@ const r = await send('Runtime.evaluate', { returnByValue: true, awaitPromise: tr
   if (off) bad(off + ' solid entries in ' + offCells + ' cells not owned by exactly one piece');
   out.solids = { cells: g.solids.size, entries, notOwnedOnce: off };
   // POLES, POOLS, GLOWS, the terrain's trees: each index in exactly one piece's ranges
-  for (const [name, n] of [['poles', g.POLES.length], ['pools', g.POOLS.length], ['glows', g.GLOWS.length], ['trees', g.trees.count]]) {
+  for (const [name, n] of [['poles', g.POLES.length], ['pools', g.POOLS.length], ['glows', g.GLOWS.length], ['trees', g.TREES]]) {
     const hit = new Uint8Array(n); for (const id of ids) for (const [a, b] of REC[id][name]) for (let k = a; k < b; k++) hit[k]++;
     const none = hit.filter(h => !h).length, twice = hit.filter(h => h > 1).length;
     if (none || twice) bad(name + ': ' + none + ' in no piece, ' + twice + ' in two');
@@ -120,9 +120,33 @@ const r = await send('Runtime.evaluate', { returnByValue: true, awaitPromise: tr
   const attached = o => { for (let p = o; p; p = p.parent) if (p === g.scene) return true; return false; };
   for (const id of ids) for (const o of REC[id].scene) if (!attached(o)) bad(id + ' holds an object no longer in the scene');
   out.engine = engine;
-  // each place's objects inside its box (by their middles)
-  const box = new T.Box3(), mid = new T.Vector3();
-  for (const p of PIECES) if (p.kind === 'town' || p.kind === 'square' || p.kind === 'ring') for (const o of REC[p.id].scene) { box.setFromObject(o); if (box.isEmpty()) continue; box.getCenter(mid); if (!g.inBox(p.box, mid.x, mid.z)) warn(p.id + ': a ' + o.type + ' at ' + Math.round(mid.x) + ', ' + Math.round(mid.z) + ' is outside its box (' + Math.round(box.max.x - box.min.x) + ' x ' + Math.round(box.max.z - box.min.z) + ' m)'); }
+  // 'shared' (built for several pieces at once) stays empty: such a thing is split a piece each (world/build: byPiece,
+  // squares' by); what must stay built whichever pieces are is core's (always built) or no piece's (the engine's)
+  const sh = REC.shared, left = sh.scene.size + sh.solids.length / 4 + [sh.poles, sh.pools, sh.glows, sh.trees].flat().length;
+  if (left) bad("'shared' holds " + sh.scene.size + ' objects and ' + (left - sh.scene.size) + ' solids, lamps or tree ranges: split them a piece each');
+  // each place's objects inside its box (by their middles) - or, one reaching out past it (a town's sea and river), out
+  // of sight wherever the piece may not be built: no triangle of it within SEEN (2.4 km, the fog's end at the Far view) of
+  // a road over BUILD (6 km, the streaming's build radius) from its box. Else a warning
+  const box = new T.Box3(), mid = new T.Vector3(), BUILD = 6000, SEEN = 2400;
+  const boxD = (b, x, z) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
+  const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l)) : 0; return Math.hypot(px - ax - t * dx, pz - az - t * dz); };
+  const triD = (px, pz, [ax, az, bx, bz, cx, cz]) => { const s = (x1, z1, x2, z2) => (px - x2) * (z1 - z2) - (x1 - x2) * (pz - z2), d1 = s(ax, az, bx, bz), d2 = s(bx, bz, cx, cz), d3 = s(cx, cz, ax, az);
+    return (d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0) ? Math.min(segD(px, pz, ax, az, bx, bz), segD(px, pz, bx, bz, cx, cz), segD(px, pz, cx, cz, ax, az)) : 0; };
+  const seen = (o, p) => { // the nearest a road over BUILD from p's box comes to o's triangles (a plain mesh's; else its box's middle: Infinity, unchecked)
+    if (!o.isMesh || o.isInstancedMesh) return 0;
+    const pos = o.geometry.attributes.position, ix = o.geometry.index, v = new T.Vector3(), tris = [];
+    o.updateWorldMatrix(true, false);
+    for (let k = 0, n = ix ? ix.count : pos.count; k < n; k += 3) { const t = []; for (let j = 0; j < 3; j++) { v.fromBufferAttribute(pos, ix ? ix.getX(k + j) : k + j).applyMatrix4(o.matrixWorld); t.push(v.x, v.z); } tris.push(t); }
+    let m = Infinity;
+    for (const r of g.ROADS) if (r.piece !== p.id) for (let i = 0; i <= r.N; i += 3) { const q = r.P[i], d = boxD(p.box, q.x, q.z); if (d > BUILD && d < BUILD + SEEN + 30000) for (const t of tris) m = Math.min(m, triD(q.x, q.z, t)); }
+    return m;
+  };
+  out.reaching = [];
+  for (const p of PIECES) if (p.kind === 'town' || p.kind === 'square' || p.kind === 'ring') for (const o of REC[p.id].scene) {
+    box.setFromObject(o); if (box.isEmpty()) continue; box.getCenter(mid); if (g.inBox(p.box, mid.x, mid.z)) continue;
+    const m = seen(o, p), what = p.id + ': a ' + o.type + ' at ' + Math.round(mid.x) + ', ' + Math.round(mid.z) + ' reaching past its box (' + Math.round(box.max.x - box.min.x) + ' x ' + Math.round(box.max.z - box.min.z) + ' m)';
+    if (m < SEEN) warn(what + ', ' + Math.round(m) + ' m from a road over ' + BUILD / 1000 + ' km from its box'); else out.reaching.push(what + ': ' + Math.round(m / 100) / 10 + ' km from any road over ' + BUILD / 1000 + ' km out');
+  }
   // the table
   const span = rs => rs.reduce((a, [x, y]) => a + y - x, 0), meas = new Map((out.measured ?? []).map(m => [m.id, m]));
   out.table = ids.map(id => { const p = PIECES.find(q => q.id === id), m = measure([...REC[id].scene], id), t = meas.get(id) ?? { tris: 0, bytes: 0, objects: 0 };
@@ -142,6 +166,7 @@ for (const t of res.table ?? []) console.log(t.id.padEnd(16) + [t.roads, t.km, t
 const sum = k => (res.table ?? []).reduce((a, t) => a + t[k], 0), shared = res.table?.find(t => t.id === 'shared'), runs = (res.table ?? []).filter(t => t.kind === 'run');
 if (res.table) console.log(`shared: ${shared.objects} objects, ${shared.tris} tris, ${shared.mb} MB of ${sum('tris')} tris, ${sum('mb').toFixed(1)} MB; the runs' own (spanning their places): ${runs.map(t => `${t.id} ${t.objects} objects, ${t.mb} MB`).join(', ')}`);
 console.log(JSON.stringify({ roads: res.roads, solids: res.solids, poles: res.poles, pools: res.pools, glows: res.glows, trees: res.trees, engine: res.engine, allTiles: res.allTiles }));
+for (const w of res.reaching ?? []) console.log('ok  ', w);
 for (const w of res.warnings ?? []) console.log('warn', w);
 for (const p of res.problems) console.log('PROBLEM', p);
 const ok = !res.problems.length;
