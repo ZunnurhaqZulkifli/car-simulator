@@ -45,6 +45,24 @@ export function placeObject(o, box) { // a run's object to its place, by its box
 export let ownDraw = 0x2545f491;
 const ownRandom = () => (ownDraw = (Math.imul(ownDraw, 1664525) + 1013904223) >>> 0) / 4294967296;
 export function extra(make) { const random = Math.random; Math.random = ownRandom; try { return make(); } finally { Math.random = random; } }
+// a build in slices (world/stream.js): a generator that yields once it's past due (performance.now()), so it's run a
+// slice a frame; drained at once (drain) as the page loads, when due is Infinity and nothing yields
+export let due = Infinity; export const setDue = v => (due = v);
+export const tired = () => due < Infinity && performance.now() > due;
+export const drain = g => { let r; while (!(r = g.next()).done); return r.value; };
+// an unindexed geometry's computeVertexNormals() in slices: three r182's own arithmetic, so the same normals to the bit
+export function* normalsOf(geo) {
+  const p = geo.attributes.position, n = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3), pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), cb = new THREE.Vector3(), ab = new THREE.Vector3();
+  geo.setAttribute('normal', n);
+  for (let i = 0; i < p.count; i += 3) {
+    pA.fromBufferAttribute(p, i); pB.fromBufferAttribute(p, i + 1); pC.fromBufferAttribute(p, i + 2);
+    cb.subVectors(pC, pB); ab.subVectors(pA, pB); cb.cross(ab);
+    n.setXYZ(i, cb.x, cb.y, cb.z); n.setXYZ(i + 1, cb.x, cb.y, cb.z); n.setXYZ(i + 2, cb.x, cb.y, cb.z);
+    if (i % 3000 === 0 && tired()) yield;
+  }
+  for (let i = 0; i < n.count; i++) { pA.fromBufferAttribute(n, i).normalize(); n.setXYZ(i, pA.x, pA.y, pA.z); if (i % 3000 === 0 && tired()) yield; } // (normalizeNormals)
+  n.needsUpdate = true;
+}
 // o, an InstancedMesh or Points built for several pieces, split into one per piece by of[n] (its n-th instance's or
 // point's): the first piece keeps o, each other gets a copy (o's geometry - a Points' its own, of the same attributes -
 // and o's material: no new shader) made aside (extra). Each in the scene, its piece's. [[piece, object, its n's], ...]

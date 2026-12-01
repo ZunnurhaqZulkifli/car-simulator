@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { KP, GH, KK, LP, GB, GU, GA, GD, TL, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KARAK_ROADS, ease, nearestSample, RNR, eachNear, onRoad, D4, SIGHTS, KQ_PARKS, KQ, KUANTAN_STREETS, KU, JTOLLS, JRNR } from '../roads/index.js';
-import { solid, opens, awayFrom, dashed, spot, strip, setBatch, batch, endBatch, paint, setPiece } from './build.js';
+import { solid, opens, awayFrom, dashed, spot, strip, setBatch, batch, endBatch, paint, setPiece, tired, drain, normalsOf } from './build.js';
 import { sideSpots } from './road-meshes.js';
 import { floodlit, glowAt, litWalls } from './lamps.js';
 import { site, siteBox } from './sites.js';
@@ -162,12 +162,14 @@ export function plazaStrips(p) { // a toll plaza: the asphalt out to the booths,
   for (const r of [JR, RR, GRR]) ringStrips(r);
   for (const p of PLAZAS) plazaStrips(p);
 }
-// the bridges' piers: every ~24 m under each, one under a narrow deck, two under a wide one, down to the land
-export function piers(roads) {
+// the bridges' piers: every ~24 m under each, one under a narrow deck, two under a wide one, down to the land (keep: only
+// those standing where it says - a streamed place's own)
+export function piers(roads, keep = () => true) {
   const piers = [];
   for (const r of roads) for (let i = 4; i < r.N; i += 8) {
     if (!r.bridge(i) || !r.bridge(i - 4) || !r.bridge(i + 4)) continue;
     for (const o of r.half > 10 ? [-r.half * 0.55, r.half * 0.55] : [0]) {
+      if (!keep(r.P[i].x + r.L[i].x * o, r.P[i].z + r.L[i].z * o)) continue;
       const x = r.P[i].x + r.L[i].x * o, z = r.P[i].z + r.L[i].z * o, top = r.P[i].y - 1.5, bottom = (karakLand(x, z) ?? terrainAt(x, z)) - 1;
       let clear = true; // (not on a road under it)
       eachNear(x, z, 1, (q, j) => { if (q !== r && Math.hypot(q.P[j].x - x, q.P[j].z - z) < q.half + 1.5 && q.P[j].y < top - 2) clear = false; });
@@ -203,8 +205,9 @@ export function kSign(r, i, way, side, lines, w = 7, h = 3) { // side: m left of
   mergeSite(g);
   solid(x, z, x, z, 0.5);
 }
-// the plazas' booths and canopies, their names, lit
-export function plazaBooths(p, name) {
+// the plazas' booths and canopies, their names, lit (a slice at a time while streamed: world/build's tired)
+export const plazaBooths = (p, name) => drain(plazaBuild(p, name));
+export function* plazaBuild(p, name) {
   {
     const { r, i, w } = p, t = r.curve.getTangentAt(i / r.N), g = site(r.P[i].x, r.P[i].y, r.P[i].z, Math.atan2(t.x, t.z)); // local +z along the road, +x its left
     const islands = [];
@@ -217,6 +220,7 @@ export function plazaBooths(p, name) {
       for (const z of [-7, 7]) siteBox(g, 0.5, 0.9, 0.5, 0xf2c200, o, 0.45, z); // bollards
       const a = g.localToWorld(new THREE.Vector3(o, 0, -7)), b = g.localToWorld(new THREE.Vector3(o, 0, 7));
       solid(a.x, a.z, b.x, b.z, 0.8, r.P[i].y - 1, r.P[i].y + 6);
+      if (tired()) yield;
     }
     siteBox(g, 2 * w + 2, 0.8, 20, 0xeeeeea, 0, 6.6, 0, THREE.MeshBasicMaterial); // the canopy (lit by its own lights)
     siteBox(g, 2 * w + 2.4, 0.3, 20.4, 0x1c4f8a, 0, 6.15, 0);
@@ -228,6 +232,7 @@ export function plazaBooths(p, name) {
     }
     floodlit(g, [[-w - 4, -30, 0, -30], [w + 4, -30, 0, -30], [-w - 4, 30, 0, 30], [w + 4, 30, 0, 30]], [[0, 0, 2 * w, 24], [0, -32, 2 * w, 26], [0, 32, 2 * w, 26]], 1.4, 1.3);
     glowAt(g, islands.filter((_, k) => k % 2 === 0).map(o => [o, 6.1, 0, 140, 18]));
+    if (tired()) yield;
     mergeSite(g);
   }
 }
@@ -247,13 +252,20 @@ for (const p of PLAZAS) plazaBooths(p, { gombakToll: 'PLAZA TOL GOMBAK', genting
   }
   KK.tunnelEnds = ends;
 }
-// the rest-and-service areas (each side: fuel, a workshop, a food court), and the signs on the way
-export function restArea(p, s) {
-  fuelStation(p.r, p.i, s, p.r === KK ? 31 : 27);
+// the rest-and-service areas (each side: fuel, a workshop, a food court), and the signs on the way. part (the run to
+// Johor's while streamed: world/johor.js): 'data' what the page needs of it before it's built - the station's and the
+// workshop's places, its bays' lines - and 'build' the rest; 'all' both
+export const restArea = (p, s, part) => drain(restBuild(p, s, part));
+export function* restBuild(p, s, part = 'all') {
+  fuelStation(p.r, p.i, s, p.r === KK ? 31 : 27, part);
+  if (tired()) yield;
   const j = p.i + 40, o = p.r === KK ? 32 : 28;
-  workshop(p.r.P[j].x + p.r.L[j].x * s * o, p.r.P[j].y, p.r.P[j].z + p.r.L[j].z * s * o, away(p.r, j, s));
-  const e = p.r === KK ? 46 : 42, k = p.i + 20, f = site(p.r.P[k].x + p.r.L[k].x * s * (e + 8), p.r.P[k].y, p.r.P[k].z + p.r.L[k].z * s * (e + 8), away(p.r, k, s)); // (the forecourt's back edge; local +z away from the road)
-  kStrip(p.r, s * (e - 6), 0.025, s * (e - 0.6), 0.025, 0xeeeeee, i => i > p.i + 6 && i < p.i + 35 ? 0.04 : 0);
+  workshop(p.r.P[j].x + p.r.L[j].x * s * o, p.r.P[j].y, p.r.P[j].z + p.r.L[j].z * s * o, away(p.r, j, s), part);
+  if (tired()) yield;
+  const e = p.r === KK ? 46 : 42, k = p.i + 20, lines = () => kStrip(p.r, s * (e - 6), 0.025, s * (e - 0.6), 0.025, 0xeeeeee, i => i > p.i + 6 && i < p.i + 35 ? 0.04 : 0);
+  if (part === 'data') return lines();
+  const f = site(p.r.P[k].x + p.r.L[k].x * s * (e + 8), p.r.P[k].y, p.r.P[k].z + p.r.L[k].z * s * (e + 8), away(p.r, k, s)); // (the forecourt's back edge; local +z away from the road)
+  if (part === 'all') lines();
   siteBox(f, 34, 4, 9, 0xe8dcc0, 0, 2, 0);
   siteBox(f, 36, 0.4, 12, 0x9c5a3f, 0, 4.2, -1); // its roof, out over the walk in front
   siteBox(f, 30, 1.6, 0.1, 0x2a3440, 0, 1.6, -4.55);
@@ -409,7 +421,8 @@ turnSkyway(0);
 // underside, piers; the buildings - walls in window bays as the towns', flat roofs, tiled on the low ones; the state
 // mosque, turned as its footprint, its prayer hall under a great blue dome on a drum and four minarets; Menara Kuantan
 // 188, its shaft, glass deck and spire
-export function townMeshes(T, streets, landmarks = () => {}) { // (a town from OpenStreetMap in its frame about T.o - Kuantan, the Johor run's towns; landmarks: its own pieces, merged in)
+export const townMeshes = (T, streets, landmarks) => drain(townBuild(T, streets, landmarks));
+export function* townBuild(T, streets, landmarks = () => {}) { // (a town from OpenStreetMap in its frame about T.o - Kuantan, the Johor run's towns; landmarks: its own pieces, merged in. A slice at a time while streamed)
   const [ox, oz] = T.o, at = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(ox, 0, oz); scene.add(m); };
   const ground = (v, y, mat) => { // flat triangles [x, z, ...], facing up
     const p = new Float32Array(v.length * 1.5);
@@ -421,6 +434,7 @@ export function townMeshes(T, streets, landmarks = () => {}) { // (a town from O
   ground(T.water, -0.06, new THREE.MeshStandardMaterial({ color: 0x2b6f8c, roughness: 0.12, metalness: 0.1 }));
   ground(T.sand, -0.04, new THREE.MeshLambertMaterial({ color: 0xe3d3a6 }));
   ground(T.green, -0.05, new THREE.MeshLambertMaterial({ color: 0x6f9a52 }));
+  if (tired()) yield;
   setBatch(new Map());
   const disc = (x, z, r, y, color) => { const g = new THREE.CircleGeometry(r, 24).rotateX(-Math.PI / 2).translate(ox + x, y, oz + z).toNonIndexed(); g.deleteAttribute('uv'); (batch.get(color) ?? batch.set(color, []).get(color)).push(g); };
   for (const [x, z, r] of T.junctions) { disc(x, z, Math.min(12 + r, 22), 0.01, 0x9a9890); disc(x, z, Math.min(7.5 + r * 0.6, 14), 0.0135, 0x3a3a3c); }
@@ -441,9 +455,11 @@ export function townMeshes(T, streets, landmarks = () => {}) { // (a town from O
       }
       piers.push(new THREE.BoxGeometry(1.6, 0.8, 13).rotateY(Math.atan2(L.x, L.z)).translate(p.x - ox, h - 0.4, p.z - oz));
     }
+    if (tired()) yield;
   }
   endBatch();
   if (piers.length) at(mergeGeometries(piers), new THREE.MeshLambertMaterial({ color: 0xc4c1b9 }));
+  if (tired()) yield;
   const c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = c.height = 64;
   g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64);
@@ -466,6 +482,7 @@ export function townMeshes(T, streets, landmarks = () => {}) { // (a town from O
       const [p, q, r] = [foot[a], foot[b], foot[d]], up = (q[1] - p[1]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[1] - p[1]) > 0;
       tri([p[0], top, p[1]], ...(up ? [[q[0], top, q[1]], [r[0], top, r[1]]] : [[r[0], top, r[1]], [q[0], top, q[1]]]), PLAIN, PLAIN, PLAIN, roof);
     }
+    if (tired()) yield;
   }
   const piece = (geo, hex, m, girth = 0, height = 0) => { // a landmark's piece, placed by m: in window bays round its girth, or plain
     geo = geo.toNonIndexed().applyMatrix4(m);
@@ -478,8 +495,13 @@ export function townMeshes(T, streets, landmarks = () => {}) { // (a town from O
     piece(new THREE.CircleGeometry(r1, sides).rotateX(-Math.PI / 2).translate(x, y1, z), hex, m);
   };
   landmarks({ piece, drum });
-  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.computeVertexNormals();
+  if (tired()) yield;
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (tired()) yield;
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (tired()) yield;
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  yield* normalsOf(geo);
   at(geo, litWalls(windows));
 }
 setPiece('kuantan');

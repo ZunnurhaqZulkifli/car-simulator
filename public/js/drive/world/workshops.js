@@ -7,9 +7,11 @@ import { mergeSite } from './merge.js';
 import { away } from './stations.js';
 import { setPiece } from './build.js';
 // workshops: one wide bay open to the road, a lift, a tool chest and a sign, on a site with local +Z away from the
-// road - the mechanic's north of the valley road, and the roadside ones on their aprons, 58 m out
+// road - the mechanic's north of the valley road, and the roadside ones on their aprons, 58 m out. part: as a fuel
+// station's (world/stations.js) - 'data' its place in SHOPS only, 'build' the workshop only, 'all' both
 export const SHOPS = [];
-export function workshop(x, y, z, rot) {
+export function workshop(x, y, z, rot, part = 'all') {
+  if (part === 'data') return void SHOPS.push({ x, z, rot });
   const shop = site(x, y, z, rot);
   const wBox = (...a) => siteBox(shop, ...a);
   const WALL = 0xc9ccd1;
@@ -35,7 +37,7 @@ export function workshop(x, y, z, rot) {
   floodlit(shop, [[-8.5, -7, -4, -14], [8.5, -7, 4, -14]], [[0, -14, 20, 14], [0, 0, 13, 11]]); // the apron, and the bay
   glowAt(shop, [[0, 4.9, 0, 100, 14]]);
   mergeSite(shop);
-  SHOPS.push({ x, z, rot });
+  if (part === 'all') SHOPS.push({ x, z, rot });
 }
 setPiece('core');
 workshop(SHOP.x, 0, SHOP.z, 0);
