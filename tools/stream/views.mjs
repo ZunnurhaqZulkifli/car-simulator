@@ -6,7 +6,9 @@
 //           time (uncapped: mean, p95 over MS), draw calls and triangles drawn (medians), objects in the scene; then a
 //           shot from a fixed camera behind and above the spot, of the world only (no piece's - the car, the traffic,
 //           smoke - hidden; the clock, the ferris wheel, the SkyWay, the traffic lights and the headlights held; the
-//           run's tiles exactly those in reach): <view>.png, and its pixels as <view>.rgba.gz
+//           run's tiles exactly those in reach): <view>.png, and its pixels as <view>.rgba.gz. The first, bay: the start
+//           bay in the basement, before any teleport, drawn as the page draws it there (drawWorld: what's down there,
+//           INDOORS) from its own camera
 // NIGHT=1 the views again at 21:00 (lamps, pools, halos, glints, the lights' glows lit). ROOT=<public dir> serves
 // drive.html and js/drive/** from there (default: this checkout's public/), the rest from http://sim-app.test. MS (4000),
 // SETTLE (5000) ms per view. ONLY=home,ring: those views.
@@ -54,7 +56,7 @@ if (!OUT) { console.error('usage: node tools/stream/views.mjs <out dir> | compar
 fs.mkdirSync(OUT, { recursive: true });
 // [name, teleport name - or [road, fraction along it]]: core (home, the city, Westhaven), the ring, the Karak run (two
 // squares), Genting (the top, Sempah), Kuantan (its middle, the sea), the run to Johor (the city link, the E2), its towns
-const VIEWS = [['home', 'Home'], ['city', 'City'], ['westhaven', 'Westhaven'], ['ring', 'Nordschleife'], ['karak', 'Karak toll'], ['temerloh', 'Temerloh'],
+const VIEWS = [['bay', null], ['home', 'Home'], ['city', 'City'], ['westhaven', 'Westhaven'], ['ring', 'Nordschleife'], ['karak', 'Karak toll'], ['temerloh', 'Temerloh'],
   ['genting', 'Genting Highlands'], ['sempah', 'Genting Sempah'], ['kuantan', 'Kuantan'], ['teluk', 'Teluk Cempedak'], ['sungai-besi', 'Sungai Besi toll'],
   ['e2', ['E2', 0.45]], ['melaka', 'Melaka'], ['batu-pahat', 'Batu Pahat'], ['johor-bahru', 'Johor Bahru']].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -128,6 +130,7 @@ await sleep(3000);
 const result = { built: await ev('window.__built'), views: {} };
 await ev('(() => { const w = __dbg.weather; w.run = false; w.live = false; w.hour = 12; return 0; })()'); // (the clock held)
 const spotOf = async v => ev(`(() => { const g = __dbg, v = ${JSON.stringify(v)};
+  if (!v) return null;
   if (typeof v === 'string') return g.TELEPORTS.find(t => t[0] === v)[2];
   const r = g[v[0]], i = Math.floor(r.N * v[1]), p = r.P[i], q = r.P[i + 1];
   return { x: p.x, y: p.y, z: p.z, heading: Math.atan2(q.x - p.x, q.z - p.z) }; })()`);
@@ -139,8 +142,10 @@ const frames = () => ev(`new Promise(res => { const g = __dbg, d = [], calls = [
   requestAnimationFrame(f); })`);
 // the shot: all in one task (the frame loop can't run in between), then the page's own state back
 const shot = (s, hour) => ev(`(async () => { const g = __dbg, T = g.THREE, cam = g.camera, s = ${JSON.stringify(s)}, view = g.gfx.view;
-  const fx = Math.sin(s.heading), fz = Math.cos(s.heading), was = { pos: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
-  cam.position.set(s.x - fx * 14, s.y + 6, s.z - fz * 14); cam.fov = 65; cam.updateProjectionMatrix(); cam.lookAt(s.x + fx * 60, s.y + 1.5, s.z + fz * 60); cam.updateMatrixWorld();
+  const was = { pos: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
+  if (s) { const fx = Math.sin(s.heading), fz = Math.cos(s.heading); cam.position.set(s.x - fx * 14, s.y + 6, s.z - fz * 14); cam.fov = 65; cam.updateProjectionMatrix(); cam.lookAt(s.x + fx * 60, s.y + 1.5, s.z + fz * 60); }
+  else { const r = (v, n) => +v.toFixed(n); cam.position.set(r(cam.position.x, 2), r(cam.position.y, 2), r(cam.position.z, 2)); cam.quaternion.set(r(cam.quaternion.x, 5), r(cam.quaternion.y, 5), r(cam.quaternion.z, 5), r(cam.quaternion.w, 5)).normalize(); } // (the bay: the page's camera as it settled, rounded)
+  cam.updateMatrixWorld();
   for (const [run, R] of [[g.KARAK_TILES, g.RUNS.karak], [g.JOHOR_TILES, g.RUNS.johor]]) { // (the run's tiles: exactly those within reach of this camera)
     for (const key of [...run.built.keys()]) { const ti = Math.floor(key / 4096), tj = key - ti * 4096; if (Math.hypot(R.x0 + (ti + 0.5) * R.W - cam.position.x, R.z0 + (tj + 0.5) * R.W - cam.position.z) >= 2700 * view) run.drop(key); }
     for (let n = 0; n < 500; n++) { const k = run.built.size; run.tick(); if (run.built.size === k) break; }
@@ -153,7 +158,8 @@ const shot = (s, hour) => ev(`(async () => { const g = __dbg, T = g.THREE, cam =
   g.signalsTick(1e-6, ${hour} > 19 || ${hour} < 6);
   const hid = []; // (no piece's: the car, the traffic, smoke, rain - hidden, its lights kept: the same shaders)
   for (const o of g.scene.children) if (!o.isLight && !g.FAR_SQUARES.includes(o) && !g.ownerOf(o)) o.traverse(c => { if (c.visible && (c.isMesh || c.isPoints || c.isSprite || c.isLine)) hid.push(c), c.visible = false; });
-  g.renderer.render(g.scene, cam);
+  const indoors = !s && !g.seesOut(); // (the bay: whether only what's down there was drawn)
+  if (s) g.renderer.render(g.scene, cam); else g.drawWorld();
   const gl = g.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
   const png = g.renderer.domElement.toDataURL('image/png');
@@ -162,15 +168,16 @@ const shot = (s, hour) => ev(`(async () => { const g = __dbg, T = g.THREE, cam =
   cam.position.copy(was.pos); cam.quaternion.copy(was.q); cam.fov = was.fov; cam.updateProjectionMatrix();
   const gz = await new Response(new Blob([px]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(), b = new Uint8Array(gz); let bin = '';
   for (let k = 0; k < b.length; k += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(k, k + 0x8000));
-  return { png, rgba: btoa(bin), w, h, tiles: [g.KARAK_TILES.built.size, g.JOHOR_TILES.built.size] }; })()`);
+  return { indoors, png, rgba: btoa(bin), w, h, tiles: [g.KARAK_TILES.built.size, g.JOHOR_TILES.built.size] }; })()`);
 for (const night of process.env.NIGHT ? [false, true] : [false]) for (const [name, v] of VIEWS) {
   const s = await spotOf(v), key = name + (night ? '-night' : '');
-  await ev(`(__dbg.weather.hour = ${night ? 21 : 12}, __dbg.teleport(${JSON.stringify(s)}), 0)`);
+  if (!s && night) continue; // (the bay: by day only - it's the same down there)
+  await ev(`(__dbg.weather.hour = ${night ? 21 : 12}, ${s ? `__dbg.teleport(${JSON.stringify(s)})` : 0}, 0)`);
   await sleep(SETTLE);
   const f = await frames(), p = await shot(s, night ? 21 : 12);
   fs.writeFileSync(path.join(OUT, key + '.png'), Buffer.from(p.png.split(',')[1], 'base64'));
   fs.writeFileSync(path.join(OUT, key + '.rgba.gz'), Buffer.from(p.rgba, 'base64'));
-  result.views[key] = { ...f, size: [p.w, p.h], tiles: p.tiles };
+  result.views[key] = { ...f, size: [p.w, p.h], tiles: p.tiles, ...(s ? {} : { indoors: p.indoors }) };
   console.log(key.padEnd(18), JSON.stringify(result.views[key]));
 }
 result.problems = [...new Set(problems)];
