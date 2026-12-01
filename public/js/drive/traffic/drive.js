@@ -14,8 +14,8 @@ export const moveTo = (n, q, j, w, k, end, forced) => {
   const vt = c > 0.85 ? Infinity : Math.max(5 + 9 * Math.max(0, c), major ? trafficOf.get(q)[3] / 3.6 : 0), er = maxLane(q, j) + 2.5, Q = q.P[Math.min(j, q.N)], Lq = q.L[Math.min(j, q.N)];
   const off = end ? Math.abs((r.P[k].x - Q.x) * Lq.x + (r.P[k].z - Q.z) * Lq.z) : 0; // (how far short of q's centre line its road ends)
   n.chk = 0;
-  return { q, j, w, k, end, forced, o: w * lane, vt, er, eq: maxLane(r, k) + 2.5, back: vt < Infinity ? Math.max(0, er + 0.5 - off) : 0, wait: end || (vt < Infinity && !r.outs && laneSet(n.row, r, Math.min(k, r.N - 1)).length === 1 && (forced || q !== TR)), // (into the track road off K1's one fast lane: no gap by then, it carries on - stopping there backed K1 up)
-    cross: vt < Infinity && waysOf(end ? q : r).length > 1 && (end ? Math.sign(Lq.x * a[0] + Lq.z * a[1]) === w && !major
+  return { q, j, w, k, end, forced, o: q.keep * w * lane, vt, er, eq: maxLane(r, k) + 2.5, back: vt < Infinity ? Math.max(0, er + 0.5 - off) : 0, wait: end || (vt < Infinity && !r.outs && laneSet(n.row, r, Math.min(k, r.N - 1)).length === 1 && (forced || q !== TR)), // (into the track road off K1's one fast lane: no gap by then, it carries on - stopping there backed K1 up)
+    cross: vt < Infinity && waysOf(end ? q : r).length > 1 && (end ? Math.sign(Lq.x * a[0] + Lq.z * a[1]) === q.keep * w && !major
       : Math.sign(L.x * b[0] + L.z * b[1]) !== Math.sign(n.o)) }; // (pulling out over q's near lanes - the other way's - off a road no bigger, or turning off over r's oncoming ones)
 };
 export const endMove = (n, end) => { const ways = exitsNear(n.r, end, n.d, n.o); return ways.length ? moveTo(n, ...ways[Math.floor(Math.random() * ways.length)], end, true, true) : null; };
@@ -54,9 +54,9 @@ export const clearFor = (n, m) => {
   if (m.end && waitedLonger(m.q, m.j, n)) return false;
   if (!roomAt(m.q, m.j, m.w, m.o, tight, 1.5, n.v) || youComing(m.q, m.j, m.eq) || (!m.end && youComing(r, m.k, m.er, 0))) return false;
   if (!m.cross) return true;
-  return m.end ? laneSet(trafficOf.get(m.q), m.q, Math.min(m.j, m.q.N - 1)).every(l => roomAt(m.q, m.j, -m.w, -m.w * l, tight, 2.5))
+  return m.end ? laneSet(trafficOf.get(m.q), m.q, Math.min(m.j, m.q.N - 1)).every(l => roomAt(m.q, m.j, -m.w, m.q.keep * -m.w * l, tight, 2.5))
     : !carsNear(r, m.k, 60, x => { const a = alongOf(r, m.k, x.s, -n.d); return x.d === -n.d && x.v > 0.5 && a < m.er && a > -(8 + x.v * 4); })
-      && !laneSet(n.row, r, m.k).some(l => youAt(r, m.k, -n.d, -n.d * l, 4));
+      && !laneSet(n.row, r, m.k).some(l => youAt(r, m.k, -n.d, r.keep * -n.d * l, 4));
 };
 export const nearStop = (d, v) => d < 10 + v * v / 6; // (a junction judged once it's within a comfortable stop of it, not from afar)
 export const nextX = n => { // the next crossing on car n's road it isn't through yet: [sample, crossing, which of its roads]

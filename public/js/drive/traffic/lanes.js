@@ -1,15 +1,16 @@
-// traffic/lanes.js - TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). Uses: roads, world.
+// traffic/lanes.js - TRAFFIC: which roads carry traffic, their lanes, speeds and density, the side each keeps to (keep); top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). Uses: roads, world, config.
 import { GB, KK, LP, GH, GU, GA, TL, GD, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KU, KUANTAN_STREETS, A, W, NR, NA, NU, T, TR, K1, K2, K3, BP1, BP2, M, CR, SL, ON, UTURNS, XK, XW, KS, WS, NW, STREETS, RB, eachNear, cells, ADDED, TOWN_STREETS, JOHOR_STREETS, SB, E2, ML, BL, JL, JSLIPS, JOVER, JRINGS } from '../roads/index.js';
 import { plazaAt } from '../world/karak.js';
-// Traffic on every road: cars in lane - keeping left - at each road's pace, slowing for bends and for what's ahead in
-// their lane (the next car, or yours: an IDM car-follower), moving out to pass on the multi-lane roads and back in,
-// turning onto side roads where one ends on theirs and off them at the far end (a dead end: they turn round). All of
-// them move every frame; the nearest 10 of each model are drawn as it (instanced, a mesh per material: the models cut
-// down for it, npc-prep.mjs), the rest as boxes out to the fog, their lamps lit at night. They stand in your car's way
-// (npcNear) and give it way: slowing to turn, waiting short of a junction till it's clear of you and of the cars they'd
-// cut across, taking turns at crossings, leaving a roundabout within a lap
-export const TRAFFIC = [ // [roads, lanes fast to slow (m left of the centre line, for the road's way; or by sample), both ways,
-  // km/h (the slowest), cars per km each way, grip in bends (m/s² sideways), km/h (the fastest: a few)]
+import { country } from '../config.js';
+// Traffic on every road: cars in lane - keeping to their road's side (keep, below) - at each road's pace, slowing for
+// bends and for what's ahead in their lane (the next car, or yours: an IDM car-follower), moving out to pass on the
+// multi-lane roads and back in, turning onto side roads where one ends on theirs and off them at the far end (a dead
+// end: they turn round). All of them move every frame; the nearest 10 of each model are drawn as it (instanced, a mesh
+// per material: the models cut down for it, npc-prep.mjs), the rest as boxes out to the fog, their lamps lit at night.
+// They stand in your car's way (npcNear) and give it way: slowing to turn, waiting short of a junction till it's clear of
+// you and of the cars they'd cut across, taking turns at crossings, leaving a roundabout within a lap
+export const TRAFFIC = [ // [roads, lanes fast to slow (m from the centre line out on the road's kept side, for its way; or by
+  // sample), both ways, km/h (the slowest), cars per km each way, grip in bends (m/s² sideways), km/h (the fastest: a few)]
   [[GB, KU], [1.95, 5.45], true, 90, 2, 2.5, 160],
   [[KK], i => plazaAt(KK, i) ? [4.5, 8.5, 12.5] : KK.three(i) ? [4.4, 8.1, 11.9] : [4.4, 8.1], true, 120, 1.5, 2.5, 250],
   [[LP], i => plazaAt(LP, i) ? [4.5, 8.5] : [3.9, 7.6], true, 120, 1.1, 2.5, 250],
@@ -27,7 +28,7 @@ export const TRAFFIC = [ // [roads, lanes fast to slow (m left of the centre lin
   [[M, NA, CR, SL], [2.25], true, 65, 3, 3, 110],
   [[ON, ...UTURNS, XK, XW, KS, WS, NW, NU], [0], false, 70, 2.5, 3, 110],
   [STREETS.filter(r => r !== RB && !TOWN_STREETS.includes(r)), [2.25], true, 45, 9, 3, 70],
-  [[RB], [0], false, 30, 7, 3, 40], // (its way: the island on the right)
+  [[RB], [0], false, 30, 7, 3, 40], // (its way: the island on the right - on the left keeping right)
   ...ADDED.filter(r => r.added.traffic).map(r => [[r], ...r.added.traffic]), // (the roads added since: roads/core.js)
   // the run to Johor Bahru, last (the rest spawn as before): light, as the LPT's
   [[E2], i => plazaAt(E2, i) ? [4.5, 8.5] : [3.9, 7.6], true, 120, 0.45, 2.5, 250],
@@ -42,6 +43,11 @@ export const NPC_MODELS = [['audi-rs4-b7', 4.589], ['audi-rs4-avant', 4.719], ['
 export const NPC_PAINT = [0xf2f2f0, 0xf2f2f0, 0xe8e8e6, 0x111214, 0x1a1b1e, 0xb6bac0, 0x8c9096, 0x5c6066, 0x8e1b1b, 0x1d3b6e, 0x24467a, 0x2f4a33, 0xcfc4ae];
 export const paceOf = (row, k, p) => (row[3] + (row[6] - row[3]) * p) / 3.6 * [1.1, 1, 0.9][k]; // (p: the car's own, 0-1)
 export const trafficOf = new Map(TRAFFIC.flatMap(row => row[0].map(r => [r, row])));
+// the side each road keeps to: its own (road.side, 'left' | 'right': a test flips one) or else its country's
+// (countries/index.js). keep: 1 left, -1 right - a car going way d in lane l is keep * d * l m left of the centre line.
+// A one-way road (a slip, a roundabout, a U-turn) is drawn for its country's side: set to the other, it's driven the
+// other way round (oneWay -1) - the road as its country drives it, run backwards
+for (const r of trafficOf.keys()) r.keep = (r.side ?? country.side) === 'right' ? -1 : 1, r.oneWay = (r.side ?? country.side) === country.side ? 1 : -1;
 export const laneSet = (row, r, i) => typeof row[1] === 'function' ? row[1](i) : row[1];
 export const dirOf = (r, i, d) => { // the way along road r at sample i, travelling d (unit, x and z)
   const a = r.P[Math.min(Math.max(i, 0), r.N - 1)], b = r.P[Math.min(Math.max(i, 0), r.N - 1) + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
@@ -82,20 +88,20 @@ for (const q of trafficOf.keys()) if (!q.curve.closed) for (const [j, way] of [[
     r.branch.get(i).push([q, j, way]);
   }
 }
-// where a car may go on, keeping left: at road r's end (going d) onto a road it meets, any of that one's own ways but
-// back; on r at sample i onto a side road that ends there, its own way in - each only from a lane of the car's within
+// where a car may go on, keeping to its side: at road r's end (going d) onto a road it meets, any of that one's own ways
+// but back; on r at sample i onto a side road that ends there, its own way in - each only from a lane of the car's within
 // 6.5 m of the one it takes (never across the other carriageway, or the other side of a two-way road)
-export const waysOf = q => trafficOf.get(q)[2] ? [1, -1] : [1];
+export const waysOf = q => trafficOf.get(q)[2] ? [1, -1] : [q.oneWay];
 export const lanePos = (r, i, o) => [r.P[i].x + r.L[i].x * o, r.P[i].z + r.L[i].z * o];
 export const nearLane = (q, i, w, x, z) => laneSet(trafficOf.get(q), q, i).reduce((b, l, k) => { // [how far, which] of q's lanes its way w at i, from (x, z)
-  const [lx, lz] = lanePos(q, i, w * l), d = Math.hypot(lx - x, lz - z);
+  const [lx, lz] = lanePos(q, i, q.keep * w * l), d = Math.hypot(lx - x, lz - z);
   return d < b[0] ? [d, k] : b;
 }, [Infinity, 0]);
 export const onward = (dir, t) => t[0] * dir[0] + t[1] * dir[1] > -0.3;
 export const exitsAt = (r, end, d, x, z) => (r.ends?.[end] || []).flatMap(([q, i]) =>
   waysOf(q).filter(w => onward(dirOf(r, end ? r.N - 1 : 0, d), dirOf(q, i, w)) && nearLane(q, i, w, x, z)[0] < 6.5).map(w => [q, i, w]));
 export const exitsNear = (r, end, d, o) => { // from its lane, else the nearest of its way's lanes with a way on
-  for (const l of [o, ...laneSet(trafficOf.get(r), r, end).map(l => d * l).sort((a, b) => Math.abs(a - o) - Math.abs(b - o))]) {
+  for (const l of [o, ...laneSet(trafficOf.get(r), r, end).map(l => r.keep * d * l).sort((a, b) => Math.abs(a - o) - Math.abs(b - o))]) {
     const e = exitsAt(r, end, d, ...lanePos(r, end, l));
     if (e.length) return e;
   }
@@ -113,14 +119,14 @@ export const deadAhead = (n, from = Math.floor(n.s)) => {
 };
 for (const q of trafficOf.keys()) if (!q.curve.closed) {
   q.dead = {};
-  for (const [j, d] of [[0, -1], [q.N, 1]]) q.dead[j] = waysOf(q).includes(d) && !laneSet(trafficOf.get(q), q, j).some(l => exitsAt(q, j, d, ...lanePos(q, j, d * l)).length);
+  for (const [j, d] of [[0, -1], [q.N, 1]]) q.dead[j] = waysOf(q).includes(d) && !laneSet(trafficOf.get(q), q, j).some(l => exitsAt(q, j, d, ...lanePos(q, j, q.keep * d * l)).length);
 }
 // each road's side roads' samples in order (r.bk); a small loop with side roads is a roundabout: its exits a car can
 // take from it (r.outs) - one is picked as a car comes on, so it leaves within a lap
 export const maxLane = (q, i) => Math.max(...laneSet(trafficOf.get(q), q, Math.min(Math.max(Math.floor(i), 0), q.N - 1)).map(Math.abs));
 for (const q of trafficOf.keys()) {
   q.bk = [...(q.branch?.keys() || [])].sort((a, b) => a - b);
-  const outs = q.curve.closed && q.N * 3 < 600 ? q.bk.filter(k => turnsAt(q, k, 1, ...lanePos(q, k, laneSet(trafficOf.get(q), q, k)[0])).length) : [];
+  const w = waysOf(q)[0], outs = q.curve.closed && q.N * 3 < 600 ? q.bk.filter(k => turnsAt(q, k, w, ...lanePos(q, k, q.keep * w * laneSet(trafficOf.get(q), q, k)[0])).length) : [];
   if (outs.length) q.outs = outs;
 }
 // where two roads cross at grade - centre lines over 35° apart, the same level, 20 m or more from either's end (nearer,
@@ -161,7 +167,7 @@ export const headOn = n => { // car n's place is in another road's lane (same le
   eachNear(x, z, 1, (q, j) => {
     const row = q !== n.r && trafficOf.get(q);
     if (row && !hit && Math.abs(q.P[j].y - n.r.P[i].y) < 2) for (const w of waysOf(q)) for (const l of laneSet(row, q, j)) {
-      const [lx, lz] = lanePos(q, j, w * l), t = dirOf(q, j, w);
+      const [lx, lz] = lanePos(q, j, q.keep * w * l), t = dirOf(q, j, w);
       if (Math.hypot(lx - x, lz - z) < 2 && t[0] * h[0] + t[1] * h[1] < -0.5) hit = true;
     }
   });
