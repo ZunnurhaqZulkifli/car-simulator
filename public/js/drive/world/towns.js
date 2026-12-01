@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { STREETS, KUANTAN_STREETS, CP, CITY_T, RB, MID, SOUTH, WEST, eachNear, DESK } from '../roads/index.js';
-import { solid, setSolidBend, bentSolids } from './build.js';
+import { solid, setSolidBend, bentSolids, setPiece } from './build.js';
 import { gapOf } from './road-meshes.js';
 import { floodlit, litWalls, lampPost, roadPool, POOLS, nightLit } from './lamps.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the towns' buildings, each the same every drive (its own seeded random): 3-12 storey blocks round the sides of its
 // blocks (none out past the ring's curves), towers in the middle ones, and its landmarks; then the airfield's. Window
 // bays 4 m wide, storeys 3.5 m, all in one mesh. Street lamps along every street's pavements
@@ -314,6 +315,7 @@ import { floodlit, litWalls, lampPost, roadPool, POOLS, nightLit } from './lamps
   scene.add(pt);
   const clearOf = (r, i, x, z) => { let ok = true; eachNear(x, z, 1, (q, j) => { if ((q !== r || Math.abs(j - i) > 8) && Math.hypot(q.P[j].x - x, q.P[j].z - z) < q.half + 1.5) ok = false; }); return ok; }; // (the Johor run's towns: none on another road - a fuel bay's, an apron, a street it nears, its own street round a hairpin)
   for (const r of STREETS) { // on the pavements every 36 m, clear of the junctions, their heads out over the road
+    setPiece(r.piece); // (Kuantan's and the Johor towns' streets too: each its own piece's lamps)
     const gap = gapOf(r);
     for (let i = 6; i < r.N; i += 12) if (gap(i) > 14.5) for (const s of r === RB ? [1] : [1, -1]) {
       const p = r.P[i];

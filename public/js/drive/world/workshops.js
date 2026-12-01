@@ -5,6 +5,7 @@ import { floodlit, glowAt } from './lamps.js';
 import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
 import { away } from './stations.js';
+import { setPiece } from './build.js';
 // workshops: one wide bay open to the road, a lift, a tool chest and a sign, on a site with local +Z away from the
 // road - the mechanic's north of the valley road, and the roadside ones on their aprons, 58 m out
 export const SHOPS = [];
@@ -36,5 +37,6 @@ export function workshop(x, y, z, rot) {
   mergeSite(shop);
   SHOPS.push({ x, z, rot });
 }
+setPiece('core');
 workshop(SHOP.x, 0, SHOP.z, 0);
-for (const p of SIDE) if (!p.fuel) workshop(p.r.P[p.i].x + p.r.L[p.i].x * 58 * p.s, p.r.P[p.i].y, p.r.P[p.i].z + p.r.L[p.i].z * 58 * p.s, away(p.r, p.i, p.s));
+for (const p of SIDE) if (!p.fuel) setPiece(p.apron.piece), workshop(p.r.P[p.i].x + p.r.L[p.i].x * 58 * p.s, p.r.P[p.i].y, p.r.P[p.i].z + p.r.L[p.i].z * 58 * p.s, away(p.r, p.i, p.s));

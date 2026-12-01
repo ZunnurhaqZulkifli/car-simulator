@@ -1,10 +1,11 @@
 // world/depot.js - the fuel depot built, the tanker bays' tanks. Uses: roads, world/build, world/sites, world/lamps, world/merge, three.
 import * as THREE from 'three';
 import { TANKER_DEPOT, TD, TDA, HOME_BAY, HT, FUEL_SITES } from '../roads/index.js';
-import { strip, paint, solid, setBatch, endBatch } from './build.js';
+import { strip, paint, solid, setBatch, endBatch, setPiece } from './build.js';
 import { glowAt, floodlit } from './lamps.js';
 import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the fuel depot: the loop in asphalt (as the valley road it leaves), white edge lines clear of the valley road, a concrete
 // pad and yellow-lined bays under the gantry - a canopy on four columns, a loading island between the bays with an arm
 // over each - the tank farm's concrete, three tanks inside a bund wall, a pipe bridge from them over to the island, and
@@ -85,6 +86,7 @@ export function tankRow(g, x0, x1, z, rad, h) {
   mergeSite(g);
 }
 for (const f of FUEL_SITES) {
+  setPiece(f.lane.piece); // (each lay-by its piece's: the batch's squares by theirs)
   const { lane, bay, ob } = f, under = i => Math.abs(i - bay.i) <= 4, drawn = (o1, y1, o2, y2, c, on) => strip(lane, o1, y1, o2, y2, c, on);
   drawn(-3.5, 0.016, 3.5, 0.016, 0x3a3a3c);
   drawn(3.5, -6, 3.5, 0.016, 0x5f574d); // (a skirt down its outer edge to the land)

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { scene } from '../render.js';
 import { A, A_STATIONS, EXIT1, EXIT2, K1, K2, UTURNS, WS, XK, XW, NW, KS, EXIT3, K3, nearestSample, ON, SIDE, SIGHTS, FUEL_SITES, HT, M, V, CR, SL, VIL, VL, NA, NU, naAt, BP1, BP2, D, D2, D3, D4, S, AV, RB, ROUND, TR, TD, W, JUNCTIONS, STREETS, ADDED } from '../roads/index.js';
-import { strip, awayFrom, paint, dashed, nearStation, spot, opens, setBatch, endBatch, solid } from './build.js';
+import { strip, awayFrom, paint, dashed, nearStation, spot, opens, setBatch, endBatch, solid, setPiece } from './build.js';
+setPiece('core'); // (world/build: the pieces - core's, but where a road's own piece is said)
 export const ground = new THREE.Mesh(new THREE.PlaneGeometry(130000, 130000), new THREE.MeshLambertMaterial({ color: 0x5a7a4a }));
 ground.rotation.x = -Math.PI / 2;
 ground.position.set(-25000, -0.1, 0); // just under the terrain, which takes over round the mountains; out past Westhaven
@@ -83,13 +84,15 @@ twoLane(K1, opens(K1, [spot(BP1, 0, 14), spot(D, 3, 12), spot(S, 0, 14), spot(AV
 twoLane(K2, opens(K2, [spot(AV, AV.N - 3, 12),spot(BP1, BP1.N, 14), spot(BP2, 0, 14)]), i => K2.P[i].x > 2170 && awayFrom(K2, K2.P[0], 25)(i));
 twoLane(K3, opens(K3, [spot(KS, 12, 50)]), i => K3.P[i].x < 1830 && awayFrom(K3, K3.P[K3.N], 25)(i));
 twoLane(TR, undefined, i => awayFrom(TR, TR.P[0], 15)(i) && awayFrom(TR, TR.P[TR.N], 50)(i));
-for (const d of [D, D2, D3, D4]) strip(d, -3, 0.011, 3, 0.011, 0x77746e); // concrete drives
+for (const d of [D, D2, D3, D4]) setPiece(d.piece), strip(d, -3, 0.011, 3, 0.011, 0x77746e); // concrete drives
+setPiece('core');
 strip(S, -9, 0.011, 9, 0.011, 0x77746e); // the mechanic's apron
 twoLane(NA, opens(NA, [...sideSpots(NA), ...bayJoins(NA), spot(BP2, BP2.N, 14), ...[[26, 5], [26, -7]].map(([a, o]) => spot(NU, nearestSample(NU, naAt(a, o)[0], naAt(a, o)[2]), 20))]),
   i => awayFrom(NA, NA.P[0], 25)(i) && awayFrom(NA, NA.P[NA.N], 70)(i)); // (the U-turn's bulbs open its edges, and no rails by them)
 for (const r of [BP1, BP2]) twoLane(r, undefined, i => awayFrom(r, r.P[0], 20)(i) && awayFrom(r, r.P[r.N], 20)(i)); // (no rails across the junctions' mouths)
-for (const p of SIDE) strip(p.apron, -p.half, 0.012, p.half, 0.012, p.fuel ? 0x4a4a4c : 0x77746e, i => i >= (p.r === W ? 3 : 2)); // (past the west road's shoulder) // the roadside aprons, from the road's edge
+for (const p of SIDE) setPiece(p.apron.piece), strip(p.apron, -p.half, 0.012, p.half, 0.012, p.fuel ? 0x4a4a4c : 0x77746e, i => i >= (p.r === W ? 3 : 2)); // (past the west road's shoulder) // the roadside aprons, from the road's edge
 // the viewpoint lay-by: asphalt, a stone wall along its edge, benches, a coin telescope and a sign
+setPiece('core');
 strip(V, -8.5, 0.013, 8.5, 0.013, 0x45454a);
 strip(V, 8.5, 0, 8.5, 0.9, 0x8d8579);
 {
@@ -122,6 +125,7 @@ export const gapOf = r => i => Math.min(...JUNCTIONS.map(j => Math.hypot(r.P[i].
 export const KERB_R = 6; // the rounded kerbs at the grid's crossings, below
 setBatch(new Map());
 for (const r of STREETS) {
+  setPiece(r.piece); // (Kuantan's and the Johor towns' too: each street's own, the batch's squares by theirs)
   const gaps = r.P.map((_, i) => gapOf(r)(i)), gap = i => gaps[i];
   const lift = r.ew || Math.abs(r.P[r.N].x - r.P[0].x) > 300 ? 0.003 : 0; // east-west a hair higher: no flicker where they overlap
   strip(r, -4.5, 0.012 + lift, 4.5, 0.012 + lift, 0x3a3a3c);
@@ -133,6 +137,7 @@ for (const r of STREETS) {
   if (r !== RB) for (let o = -3.5; o <= 3.5; o += 1.4) paint(r, o, 0.7, i => gap(i) > 11.5 && gap(i) < 14.5); // zebra crossings
 }
 endBatch();
+setPiece('core');
 // rounded kerbs: each corner where town streets meet curves round - the asphalt filled out to the curve (a fan from
 // the corner where the kerbs' lines cross), the kerb and pavement bending round it. Its radius (KERB_R where they meet
 // square) has the curve leave each kerb where that one stops (4.5 + KERB_R out), however the bend turned them
@@ -172,4 +177,4 @@ endBatch();
   scene.add(island, basin, water, sculpture);
 }
 // the roads added since the split (roads/core.js, addRoad): two-lane, no rails within 25 m of their ends, where they join
-for (const r of ADDED) twoLane(r, undefined, i => awayFrom(r, r.P[0], 25)(i) && awayFrom(r, r.P[r.N], 25)(i));
+for (const r of ADDED) setPiece(r.piece), twoLane(r, undefined, i => awayFrom(r, r.P[0], 25)(i) && awayFrom(r, r.P[r.N], 25)(i));

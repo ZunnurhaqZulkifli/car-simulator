@@ -11,7 +11,7 @@ export function makeRoad(points, closed, half, dip = 1.5) {
   const P = curve.getSpacedPoints(N);
   for (const p of P) p.y = Math.max(0, p.y); // the curve can dip a little below a flat stretch; nothing goes under the plain
   const L = P.map((_, i) => { const t = curve.getTangentAt(i / N); return new THREE.Vector3(t.z, 0, -t.x).normalize(); });
-  return { curve, N, P, L, half, dip }; // half: centre line to the shoulder's outer edge; dip: the ditch beside it
+  return { curve, N, P, L, half, dip, piece: null }; // half: centre line to the shoulder's outer edge; dip: the ditch beside it; piece: roads/pieces.js's tag (here from the start: added later it changed every road's shape, the traffic ~10% slower)
 }
 export const nearestSample = (r, x, z) => {
   let b = 0;
