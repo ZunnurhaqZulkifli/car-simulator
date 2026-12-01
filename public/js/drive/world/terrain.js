@@ -12,7 +12,7 @@ import { ground } from './road-meshes.js';
 // it meets the plain (y 0).
 // Near a road it follows the road (a ditch alongside, so the coarse grid never pokes through the asphalt); away from
 // it, the roads' general height plus peaks and valleys that grow with distance; valley floors stop at the plain
-export const LAND = { x0: 2100, x1: 9705, z0: -2000, z1: 7405 };
+export const LAND = { x0: 2100, x1: 9705, z0: -2000, z1: 3895 }; // (north to 615 m past the Ring road's end - the Nordschleife's hills, Germany's now, were to z 7405 - a whole number of the mesh's 15 m rows: every corner south of it where it was)
 // a run's land (js/karak-terrain.bin, js/johor-terrain.bin): 20 m grid points in 960 m tiles, each height and flag (1
 // under a road, 2 over the tunnel, 3 the hills' own land); bilinear between them. at and height undefined off its tiles
 export function landGrid(T, data) {
