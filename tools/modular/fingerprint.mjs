@@ -18,7 +18,8 @@
 // served checkout's controller, car page and car-*.js mtimes (SERVED, default the main checkout): a code change refetches it.
 // ROOT=<public dir> serves drive.html, js/drive/** and css/drive.css from there (default: this worktree's public/);
 // everything else comes from http://sim-app.test. CACHE (storage/framework/testing/fingerprint-cache). SETTLE ms (6000).
-// EVAL=<js>: a page expression's value too (r.eval), after the rest; DUMP=1: the menus' markup itself.
+// EVAL=<js>: a page expression's value too (r.eval), after the rest; DUMP=1: the menus' markup itself. QUERY='&stream=0':
+// more of the page's query.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -157,7 +158,7 @@ const tap = async c => { await ev(key(c, 'keydown')); await sleep(90); await ev(
 const result = {};
 for (const car of CARS) {
   problems = [];
-  await send('Page.navigate', { url: `${BASE}/drive.html?car=${car}&test_drive=1&hour=12&season=summer&sky=clear` });
+  await send('Page.navigate', { url: `${BASE}/drive.html?car=${car}&test_drive=1&hour=12&season=summer&sky=clear${process.env.QUERY ?? ''}` });
   let ready = false;
   for (let i = 0; i < 120 && !ready; i++) { await sleep(500); ready = await ev('!!window.__dbg && !!document.querySelector("iframe")?.contentWindow?.CarTune?.on').catch(() => false); }
   if (!ready) { result[car] = { problems: [...problems, 'NOT READY: no window.__dbg or no car page after 60 s'] }; console.log(car, 'NOT READY', problems.slice(0, 5)); continue; }

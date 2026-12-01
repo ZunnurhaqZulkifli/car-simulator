@@ -67,8 +67,10 @@ export function groundCover() {
   groundKey = key;
   const s = SEASONS[weather.season], snowy = weather.sky === 'snow', grass = new THREE.Color(s.grass), summer = new THREE.Color(SEASONS.summer.grass);
   const cover = new THREE.Color(0xeef1f4), slush = new THREE.Color(0x9a9ea2), shift = new THREE.Color(grass.r / summer.r, grass.g / summer.g, grass.b / summer.b);
-  for (const m of greens) m.color.copy(m.userData.dry).multiply(shift).lerp(cover, snowy ? 0.9 : 0);
-  for (const m of asphalt) m.color.copy(m.userData.dry).multiplyScalar(weather.sky === 'rain' ? 0.7 : 1).lerp(slush, snowy ? 0.35 : 0);
+  tone.green = m => m.color.copy(m.userData.dry).multiply(shift).lerp(cover, snowy ? 0.9 : 0);
+  tone.grey = m => m.color.copy(m.userData.dry).multiplyScalar(weather.sky === 'rain' ? 0.7 : 1).lerp(slush, snowy ? 0.35 : 0);
+  greens.forEach(tone.green);
+  asphalt.forEach(tone.grey);
   const shade = [snowy ? cover : grass, new THREE.Color(0x7d776e).lerp(cover, snowy ? 0.4 : 0), new THREE.Color(0xf2f4f6)]; // grass, rock, the peaks' snow
   for (const land of lands) { // (core's part, the ring's)
     const kind = land.userData.kind, col = land.geometry.attributes.color;
@@ -81,6 +83,15 @@ export function groundCover() {
     for (let k = 0; k < t.count; k++) t.setColorAt(k, pal[Math.floor(hash(k0 + k) * pal.length)]);
     t.instanceColor.needsUpdate = true;
   }
+}
+// a material built later (world/stream.js: a streamed piece's): sorted as the page's own, coloured for the weather now
+export const tone = { green: () => {}, grey: () => {} }; // (the season's and the sky's: groundCover)
+export function groundMat(m) {
+  const hsl = {};
+  if (!m?.isMeshLambertMaterial || m.vertexColors || m.map || m.userData.dry) return;
+  m.color.getHSL(hsl, THREE.SRGBColorSpace);
+  const green = hsl.h > 0.2 && hsl.h < 0.42 && hsl.s > 0.12 && hsl.s < 0.45, grey = hsl.s < 0.12 && hsl.l > 0.15 && hsl.l < 0.31;
+  if (green || grey) m.userData.dry = m.color.clone(), (green ? greens : asphalt).push(m), tone[green ? 'green' : 'grey'](m);
 }
 groundCover();
 

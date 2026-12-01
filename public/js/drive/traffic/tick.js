@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { CAR } from '../config.js';
 import { camera, scene } from '../render.js';
-import { eachNear } from '../roads/index.js';
+import { eachNear, RUNS, pieceAt } from '../roads/index.js';
 import { state } from '../state.js';
-import { CAR_R } from '../world/build.js';
+import { CAR_R, STREAMED, UNBUILT } from '../world/build.js';
 import { npcNear, npcOf, move } from '../physics/collide.js';
 import { rig, rigSpan } from '../car/rig.js';
 import { flashing } from '../car/lights.js';
@@ -21,6 +21,9 @@ import { npcM, npcE, npcParts, NPC_DETAIL, npcLamps, npcBox, NPC_LIT } from './m
 export const BOX_FAR = 1700;
 export let farEvery = 8; export const setFarEvery = v => (farEvery = v); // (tools/traffic/npc-probe.mjs)
 const bySI = (a, b) => a.s - b.s || a.i - b.i; // (along it, then as spawned: as a stable sort of npcs would have them)
+// an NPC on a streamed piece that isn't built (world/stream.js) is held where it is, neither moved nor drawn, till it's
+// built again: its piece - its road's, or on a run's long road its place there
+export const unbuiltAt = n => { const r = n.r; if (!(r.sp ??= r.run === 'johor' || STREAMED.has(r.piece))) return false; if (!RUNS[r.piece]) return UNBUILT.has(r.piece); const p = r.P[Math.min(Math.floor(n.s), r.N)]; return UNBUILT.has(pieceAt(r.piece, p.x, p.z)); };
 export function trafficTick(dt) {
   const on = trafficOn; // each road's cars, in order along it: kept from frame to frame (so nearly in order already), those gone onto another road left out
   npcs.forEach((n, i) => { n.i = i; if (n.listed !== n.r) { if (on.has(n.r)) on.get(n.r).push(n); else on.set(n.r, [n]); n.listed = n.r; } });
@@ -47,6 +50,7 @@ export function trafficTick(dt) {
   };
   const farD2 = (Math.min(BOX_FAR, camera.far, scene.fog?.far ?? Infinity) + 300) ** 2;
   for (const n of npcs) {
+    if ((n.off = UNBUILT.size !== 0 && unbuiltAt(n))) { n.owe = 0; n.cd = Infinity; n.detail = false; continue; } // (held: its piece isn't built)
     const far = farEvery > 1 && n.cd > farD2, span = far ? farEvery - 1 : 0; // (cd: last frame's, 0 till it's first placed)
     n.owe = (n.owe || 0) + dt;
     if (far && ((trafficN + Math.floor(n.at.x / 2000) * 7 + Math.floor(n.at.z / 2000) * 3) % farEvery + farEvery) % farEvery) continue;
@@ -185,6 +189,7 @@ export function trafficTick(dt) {
   const cam = camera.position, near = [], used = NPC_MODELS.map(() => 0), place = n => npcM.makeRotationFromEuler(npcE.set(n.pitch, n.heading, 0)).setPosition(n.at);
   npcNear.length = npcOf.length = 0;
   for (const n of npcs) {
+    if (n.off) continue; // (held, not drawn)
     n.cd = (n.at.x - cam.x) ** 2 + (n.at.z - cam.z) ** 2;
     n.detail = false;
     if (n.cd < 120 ** 2 && npcParts[n.model]) near.push(n);

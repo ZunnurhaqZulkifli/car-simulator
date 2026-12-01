@@ -6,10 +6,12 @@ import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
 import { setPiece } from './build.js';
 // fuel stations: canopy, two pump islands, a shop and a sign, on a site o m out from road r's sample i on side s
-// (local +Z along the road, +X away from it): the autobahn's, and the roadside ones on their aprons
+// (local +Z along the road, +X away from it): the autobahn's, and the roadside ones on their aprons. part: 'data' its
+// place in STATIONS only, 'build' the station only (the run to Johor's while streamed: world/johor.js), 'all' both
 export const away = (r, i, s) => Math.atan2(s * r.L[i].x, s * r.L[i].z); // turned so local +z points away from road r on side s
 export const STATIONS = [];
-export function fuelStation(r, i, s, o) {
+export function fuelStation(r, i, s, o, part = 'all') {
+  if (part === 'data') return void STATIONS.push({ x: r.P[i].x + r.L[i].x * s * o, y: r.P[i].y, z: r.P[i].z + r.L[i].z * s * o, key: stationKey(r, i, s, o) });
   const station = site(r.P[i].x + r.L[i].x * s * o, r.P[i].y, r.P[i].z + r.L[i].z * s * o, away(r, i, s) - Math.PI / 2);
   const sBox = (...a) => siteBox(station, ...a);
   const canopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.8, 26), new THREE.MeshBasicMaterial({ color: 0xe6e6e6 })); // lit by its own lights
@@ -27,7 +29,7 @@ export function fuelStation(r, i, s, o) {
     [[0, 0, 22, 32], [2, -14, 16, 12], [2, 14, 16, 12], ...(o > 30 ? [[-6, -42, 18, 26], [-6, 42, 18, 26]] : [])]);
   glowAt(station, [[-4, 4.7, -7, 120, 18], [4, 4.7, -7, 120, 18], [-4, 4.7, 7, 120, 18], [4, 4.7, 7, 120, 18]]); // under the canopy
   mergeSite(station);
-  STATIONS.push({ x: station.position.x, y: station.position.y, z: station.position.z, key: stationKey(r, i, s, o) });
+  if (part === 'all') STATIONS.push({ x: station.position.x, y: station.position.y, z: station.position.z, key: stationKey(r, i, s, o) });
 }
 setPiece('core');
 for (const [i, s] of A_STATIONS) fuelStation(A, i, s, 31);

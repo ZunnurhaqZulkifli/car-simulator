@@ -1,6 +1,6 @@
 // loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). Uses: roads, world, render, settings, carpage, ui, state, car, input, physics, camera, audio, config, fx, weather, traffic, three.
 import * as THREE from 'three';
-import { CAR } from './config.js';
+import { CAR, STREAM } from './config.js';
 import { setHD, HD0, steerInput, drift, driftMode, roadGrip, HD, CH, roadMu, wet, tyreWet } from './physics/tyres.js';
 import { gfx, camSet } from './settings.js';
 import { scene, renderer, camera, sun, hemi } from './render.js';
@@ -13,6 +13,7 @@ import { turnSkyway } from './world/karak.js';
 import { kTileKey, kBuild, kDrop, karakTick } from './world/karak-tiles.js';
 import { JOHOR_TILES, johorTick } from './world/johor-tiles.js';
 import { placeObject } from './world/build.js';
+import { streamInit, streamTick } from './world/stream.js';
 import { move } from './physics/collide.js';
 import { car, WHEEL_R, wheels, steeringWheel, tailMat, hmbl, EYE, body, dashAnchor } from './car/body.js';
 import { modelTail, modelTailGlow, modelReverse } from './car/model.js';
@@ -42,10 +43,12 @@ import { skyTick, setUgLit, ugLit, rain, snow } from './weather/sky.js';
 import { settingsEl, setTab, drawPadStatus, fpsEl } from './ui/settings.js';
 import { padSilent } from './input/pad.js';
 // one frame drawn while loading with nothing culled or hidden, so every shader and every object's GPU pipeline is built
-// (two of the run's tiles built for it - rainforest and the tunnel's lights, the estate's palms - and let go after)
+// (two of the run's tiles built for it - rainforest and the tunnel's lights, the estate's palms - and let go after).
+// Streamed, the run to Johor's places near the car are built first, the rest let go (world/stream.js): drawn too
 export const kWarm = [KK.P[KP.sempahRR.i], LP.P[KP.temerlohRR.i]].map(p => kTileKey(p.x, p.z)), jWarm = JOHOR_TILES.key(E2.P[JP.pagohRR.i].x, E2.P[JP.pagohRR.i].z); // (and one of the Johor run's)
+streamInit();
 kWarm.forEach(kBuild);
-JOHOR_TILES.build(jWarm);
+JOHOR_TILES.build(jWarm, STREAM); // (streamed: its trees not made solid now - its square's, when that's built)
 // now: on the Mac (ANGLE on Metal) that happens at an object's first draw, and a town first coming into view stalled
 // that frame 100-130 ms (compileAsync alone doesn't help: it only links). The lights never change, so they hold
 {
@@ -57,14 +60,15 @@ JOHOR_TILES.build(jWarm);
   JOHOR_TILES.drop(jWarm);
 }
 // the run to Johor Bahru's static objects (all of each south of z -5200), in 12 km squares, each drawn only within 4 km
-// of the camera (not even looked at otherwise), their matrices made once: every object costs each frame, out of sight too
+// of the camera (not even looked at otherwise), their matrices made once: every object costs each frame, out of sight too.
+// Streamed, none: its places are built near the camera and dropped far from it instead (world/stream.js)
 export const FAR_SQUARES = [];
 {
   const sq = new Map();
   for (const o of [...scene.children]) {
     const b = new THREE.Box3().setFromObject(o);
     placeObject(o, b); // (a run's: to the town or square it's in - world/build)
-    if (b.isEmpty() || b.max.z >= -5200) continue;
+    if (STREAM || b.isEmpty() || b.max.z >= -5200) continue;
     o.traverse(c => { c.updateMatrix(); c.matrixAutoUpdate = false; });
     const c = b.getCenter(new THREE.Vector3()), k = Math.floor(c.x / 12000) + ',' + Math.floor(c.z / 12000);
     if (!sq.has(k)) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.userData.box = new THREE.Box3(); scene.add(g); sq.set(k, g); FAR_SQUARES.push(g); }
@@ -270,9 +274,12 @@ renderer.setAnimationLoop(() => {
   ugTick();
   lapTimer(dt);
   dragTimer(dt);
-  karakTick();
-  johorTick();
-  for (const g of FAR_SQUARES) g.visible = g.userData.box.distanceToPoint(camera.position) < 4000 * gfx.view;
+  if (STREAM) streamTick(); // (the runs' tiles too)
+  else {
+    karakTick();
+    johorTick();
+    for (const g of FAR_SQUARES) g.visible = g.userData.box.distanceToPoint(camera.position) < 4000 * gfx.view;
+  }
   drawMap(dt);
   if (!ovEl.hidden) drawOverview();
   drawTele(frame.contentWindow, dt);

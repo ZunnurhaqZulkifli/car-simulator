@@ -5,7 +5,8 @@
 // the plan feat/stream builds and drops by. Exits 1 on a broken contract.
 // Headless Chrome (--mute-audio, a fresh profile in TMPDIR, killed on exit), ROOT's drive.html + js/drive/** (default
 // this checkout's public/), the rest from http://sim-app.test; ?test_drive=1, every non-GET answered here (never sent),
-// the pad relay (:8765, :8766) stubbed. EVAL=<js>: print that page expression's value instead.
+// the pad relay (:8765, :8766) stubbed. EVAL=<js>: print that page expression's value instead. QUERY='&stream=0': more of
+// the page's query.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -61,7 +62,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const W = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
 ` });
 await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
-await send('Page.navigate', { url: 'http://sim-app.test/drive.html?car=x1&test_drive=1&hour=12&season=summer&sky=clear' });
+await send('Page.navigate', { url: 'http://sim-app.test/drive.html?car=x1&test_drive=1&hour=12&season=summer&sky=clear' + (process.env.QUERY ?? '') });
 let ready = false;
 for (let i = 0; i < 160 && !ready; i++) { await sleep(500); ready = await send('Runtime.evaluate', { expression: '!!window.__dbg', returnByValue: true }).then(r => r.result?.value).catch(() => false); }
 if (!ready) { console.log('NOT READY', problems); process.exit(1); }

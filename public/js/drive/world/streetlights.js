@@ -18,10 +18,11 @@ export const lampPools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).r
   new THREE.MeshBasicMaterial({ map: blob('rgba(255,205,140,0.6)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), NEAR_POOLS.length);
 export const SPLIT = []; // [mesh or points, its lamps, lit at night] - each split a piece each, below
 export const lampSquares = list => list.reduce((m, it) => { const e = it[0].elements, k = Math.floor(e[12] / SQ) + ',' + Math.floor(e[14] / SQ); if (!m.has(k)) m.set(k, []); m.get(k).push(it); return m; }, new Map());
+export const lampTint = new THREE.Color(), headTint = (k, white) => lampTint.setHex(white ? 0xf4f8ff : 0xffe0a0).multiplyScalar(Math.sqrt(k)), poolTint = (k, white) => lampTint.setRGB(...(white ? [0.9, 1.1, 1.6] : [1, 1, 1])).multiplyScalar(k); // (the map's warm: LEDs cool it)
+export const headGlow = ([at, k, white]) => { const head = new THREE.Vector3(0, 7.9, 0.95).applyMatrix4(at), size = new THREE.Vector3().setFromMatrixScale(at).x; return [head.x, head.y, head.z, 300 * size * size * k, 30 * size, white]; }; // (a post's head, what lights the car: GLOWS)
 {
-  const c = new THREE.Color(), head = (k, white) => c.setHex(white ? 0xf4f8ff : 0xffe0a0).multiplyScalar(Math.sqrt(k)), pool = (k, white) => c.setRGB(...(white ? [0.9, 1.1, 1.6] : [1, 1, 1])).multiplyScalar(k); // (the map's warm: LEDs cool it)
-  NEAR_POLES.forEach(([at, k, white], n) => { streetLamps.setMatrixAt(n, at); lampHeads.setMatrixAt(n, at); lampHeads.setColorAt(n, head(k, white)); });
-  NEAR_POOLS.forEach(([at, k, white], n) => { lampPools.setMatrixAt(n, at); lampPools.setColorAt(n, pool(k, white)); });
+  NEAR_POLES.forEach(([at, k, white], n) => { streetLamps.setMatrixAt(n, at); lampHeads.setMatrixAt(n, at); lampHeads.setColorAt(n, headTint(k, white)); });
+  NEAR_POOLS.forEach(([at, k, white], n) => { lampPools.setMatrixAt(n, at); lampPools.setColorAt(n, poolTint(k, white)); });
   const square = (k, parent, list, colour) => { // a square's own instanced copy of parent, about its middle
     const [i, j] = k.split(',').map(Number), m = new THREE.InstancedMesh(parent.geometry, parent.material, list.length), to = new THREE.Matrix4().makeTranslation(-(i + 0.5) * SQ, 0, -(j + 0.5) * SQ);
     m.position.set((i + 0.5) * SQ, 0, (j + 0.5) * SQ);
@@ -30,13 +31,12 @@ export const lampSquares = list => list.reduce((m, it) => { const e = it[0].elem
     SPLIT.push([m, list, parent !== streetLamps]);
   };
   SPLIT.push([streetLamps, NEAR_POLES], [lampHeads, NEAR_POLES, true], [lampPools, NEAR_POOLS, true]);
-  for (const [k, list] of lampSquares(POLES.filter(FAR))) { square(k, streetLamps, list); square(k, lampHeads, list, head); }
-  for (const [k, list] of lampSquares(POOLS.filter(FAR))) square(k, lampPools, list, pool);
+  for (const [k, list] of lampSquares(POLES.filter(FAR))) { square(k, streetLamps, list); square(k, lampHeads, list, headTint); }
+  for (const [k, list] of lampSquares(POOLS.filter(FAR))) square(k, lampPools, list, poolTint);
   const poleOf = owners('poles'); // (each head's glow its post's piece: world/build)
-  for (const [n, [at, k, white]] of POLES.entries()) {
+  for (const [n, p] of POLES.entries()) {
     if (poleOf[n] !== piece) setPiece(poleOf[n]);
-    const head = new THREE.Vector3(0, 7.9, 0.95).applyMatrix4(at), size = new THREE.Vector3().setFromMatrixScale(at).x;
-    GLOWS.push([head.x, head.y, head.z, 300 * size * size * k, 30 * size, white]);
+    GLOWS.push(headGlow(p));
   }
   setPiece(null);
 }
@@ -121,4 +121,32 @@ export const nightLamps = [runwayLights], poolMeshes = [];
   scene.add(runwayLights);
   setPiece(null);
   SPLIT.length = 0; // (done: each is its piece's now)
+}
+// a streamed piece's own lamps - those its build pushed (world/stream.js) - drawn as the ones above: the near ones about
+// the world's origin, the far ones a 6 km square each about its middle, on those meshes' geometries and materials (no
+// new shader); each post's head onto GLOWS. Each in the scene (its piece's), the lit ones in nightLamps, the pools in
+// poolMeshes; the objects made
+export function lampsOf(poles, pools) {
+  const made = [], copy = (parent, list, tint, sq) => {
+    const m = new THREE.InstancedMesh(parent.geometry, parent.material, list.length), to = new THREE.Matrix4();
+    if (sq) { const [i, j] = sq.split(',').map(Number); m.position.set((i + 0.5) * SQ, 0, (j + 0.5) * SQ); to.makeTranslation(-(i + 0.5) * SQ, 0, -(j + 0.5) * SQ); m.updateMatrix(); m.matrixAutoUpdate = false; }
+    list.forEach(([at, k, white], n) => { m.setMatrixAt(n, to.clone().multiply(at)); if (tint) m.setColorAt(n, tint(k, white)); });
+    made.push([m, parent !== streetLamps, parent === lampPools]);
+  };
+  for (const [list, kinds] of [[poles, [[streetLamps], [lampHeads, headTint]]], [pools, [[lampPools, poolTint]]]]) {
+    const near = list.filter(p => !FAR(p));
+    if (near.length) for (const [parent, tint] of kinds) copy(parent, near, tint);
+    for (const [k, l] of lampSquares(list.filter(FAR))) for (const [parent, tint] of kinds) copy(parent, l, tint, k);
+  }
+  const near = poles.filter(p => !FAR(p)); // the halos
+  if (near.length) made.push([new THREE.Points(glowsOf(near), lampGlows.material), true, false]);
+  for (const [k, l] of lampSquares(poles.filter(FAR))) {
+    const [i, j] = k.split(',').map(Number), g = new THREE.Points(glowsOf(l, (i + 0.5) * SQ, (j + 0.5) * SQ), lampGlows.material);
+    g.position.set((i + 0.5) * SQ, 0, (j + 0.5) * SQ);
+    g.updateMatrix(); g.matrixAutoUpdate = false;
+    made.push([g, true, false]);
+  }
+  for (const [o, lit, isPool] of made) { scene.add(o); if (lit) nightLamps.push(o), o.visible = nightLamps[0].visible; if (isPool) poolMeshes.push(o); } // (lit as the runway's lights are now)
+  for (const p of poles) GLOWS.push(headGlow(p));
+  return made.map(([o]) => o);
 }
