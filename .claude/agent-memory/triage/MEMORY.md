@@ -1,0 +1,1 @@
+- [Drive world geometry routing](routing_drive_world_geometry.md) — drivable ramps/U-turns/decks → deep; size from steering model, prove with longest-car drive

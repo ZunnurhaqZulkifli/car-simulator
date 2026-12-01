@@ -1,11 +1,14 @@
 # Pad connection log: checks
 
-Both scripts start their own copy of `scripts/pad-relay.mjs` on a spare port (`PAD_PORT`). They put a fake `tailscale`
-on PATH, so the copy never re-points `tailscale serve` and never touches the clipboard. Neither one goes near the real
-relay on :8765, which the phone and the drive page use. Run them while you drive if you like.
+The scripts start their own copy of `scripts/pad-relay.mjs` on a spare port (`PAD_PORT`, and the next one up for its
+Wi-Fi side). They put a fake `tailscale` on PATH, so the copy never re-points `tailscale serve` and never touches the
+clipboard. They point `PAD_CERT_DIR` at a temp dir, so they never use the real certificate or token in
+`storage/app/private/pad/`: lan-test.mjs makes its own certificate there, the others leave it empty. None of them goes
+near the real relay on :8765 / :8766, which the phone and the drive page use. Run them while you drive if you like.
 
 ```sh
 node tools/pad/relay-test.mjs              # ~10 s, the relay's own checks
+node tools/pad/lan-test.mjs                # ~3 s, the Wi-Fi way in (https on PAD_PORT+1) and scripts/pad-cert.sh
 node tools/pad/page-probe.mjs <out dir>    # ~35 s, public/pad.html in headless Chrome, screenshots in <out dir>
 node tools/pad/map-probe.mjs <out dir>     # ~5 s, Map tab drag / pinch / twist / double tap, the header's Settings button (WORLD=<json>: a real mapOverview() dump)
 ```
@@ -25,6 +28,21 @@ and checks:
 - Junk JSON doesn't take the relay down.
 - Ping and pong pass straight through.
 - Every log line starts with an ISO time.
+- With no certificate there's no Wi-Fi side, and the phone link is Tailscale's.
+
+**lan-test.mjs** runs `scripts/pad-cert.sh` (the one beside the relay) twice into a temp dir, then starts the relay
+with that certificate and checks:
+- A rerun keeps the CA and the token (128-bit base64url) and renews the certificate.
+- The CA has keyCertSign, lasts 10 years and may only vouch for `.local` names. The certificate has this Mac's
+  lower-case `.local` name in its SAN, serverAuth, 825 days at most, SHA-256 and P-256. macOS's own verifier
+  (`security verify-cert`, iOS's rules) takes it.
+- The page is served at `/<token>` only: `/`, a wrong token and any other path are 404. The http side still serves `/`.
+- A websocket with no token or a wrong one is cut off, and one with the token but any origin other than
+  `https://<mac>.local:<PAD_PORT+1>` is refused.
+- The phone link (drive page and clipboard) is the Wi-Fi one.
+- A phone that comes in over Wi-Fi swaps ping and pong with a drive page on the http side, and gets `{hb}`.
+- A phone coming in the Tailscale way still works beside it.
+- The token is never written to the log.
 
 **page-probe.mjs** loads the pad from the test relay at 852×393 and 667×375, with a fake drive page that answers pings
 after a delay you set. It checks:
@@ -54,4 +72,5 @@ after a delay you set. It checks:
   `client-timeout {origin, kind, idle}`.
 
 The relay's log is `storage/logs/pad-relay.log`. Relay events are written as `<time> client-close {...}`, and the
-phone's entries as `<time> pad {"t":"<phone time>","ev":...}`.
+phone's entries as `<time> pad {"t":"<phone time>","ev":...}`. The Wi-Fi side adds `wi-fi link on :8766` when it's up,
+or `no wi-fi link: <why>` when it couldn't start. It never logs the token.

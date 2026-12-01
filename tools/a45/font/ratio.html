@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<!-- ink-box width / height of the dial strings in each italic candidate (chrome --headless --dump-dom prints the table) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,300;1,400;1,500;1,600&family=Titillium+Web:ital,wght@1,400;1,600&family=Saira:ital,wdth,wght@1,75..125,300..700&display=block">
+</head><body><pre id="o"></pre><script>
+document.fonts.load('italic 400 40px "Exo 2"').then(() => Promise.all(['italic 300 40px "Exo 2"','italic 500 40px "Exo 2"','italic 600 40px "Exo 2"','italic 400 40px "Titillium Web"','italic 600 40px "Titillium Web"','italic 500 40px Saira'].map(f => document.fonts.load(f)))).then(() => {
+  const c = document.createElement('canvas').getContext('2d'), S = ['300','240','120','150','0','8','1','4','2','x1000/min','km/h'];
+  // photo (design frame): speedo h 22, tach h 32.5; widths from the ink boxes
+  const PH = { '300':60/22, '240':59/22, '120':51/22, '150':51/23, '0':18/22, '8':29/32.5, '1':13/32, '4':29/33, '2':30/33, 'x1000/min':97/15, 'km/h':44/13 };
+  let out = 'font'.padEnd(22) + S.map(s => s.padStart(9)).join('') + '\nphoto'.padEnd(23) + S.map(s => PH[s].toFixed(2).padStart(9)).join('') + '\n';
+  for (const f of ['italic 300 100px "Exo 2"','italic 400 100px "Exo 2"','italic 500 100px "Exo 2"','italic 600 100px "Exo 2"','italic 400 100px "Titillium Web"','italic 600 100px "Titillium Web"','italic 500 100px Saira']) {
+    c.font = f; out += f.replace('italic ','').replace(' 100px','').padEnd(22) + S.map(s => { const m = c.measureText(s), h = s === 'km/h' || s.startsWith('x') ? m.actualBoundingBoxAscent + m.actualBoundingBoxDescent : c.measureText('0').actualBoundingBoxAscent + c.measureText('0').actualBoundingBoxDescent;
+      return ((m.actualBoundingBoxLeft + m.actualBoundingBoxRight)/h).toFixed(2).padStart(9); }).join('') + '\n'; }
+  document.getElementById('o').textContent = out; });
+</script></body></html>

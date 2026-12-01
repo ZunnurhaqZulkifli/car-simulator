@@ -62,6 +62,18 @@ class CarTunePayloadTest extends TestCase
         }
     }
 
+    // the truck's 16-speed G 240-16 (11.72 in first): its own save body, captured from its page (tools/actros/s_payload.mjs)
+    public function test_the_trucks_sixteen_speed_save_is_accepted(): void
+    {
+        $car = $this->car('mercedes-actros-1848');
+        $body = json_decode(file_get_contents(__DIR__.'/fixtures/tune/mercedes-actros-1848-state.json'), true);
+
+        $this->postJson('/car/mercedes-actros-1848/state', $body)->assertOk();
+
+        $this->assertCount(16, $car->fresh()->tune['slots'][1]['gears']);
+        $this->assertSame(11.72, $car->fresh()->tune['slots'][1]['gears'][0]);
+    }
+
     // the 550d Mk1 and the Iriz were the last pages wired to car-tune.js: their first save after it (the 550d on its old
     // Map 6, the Iriz on Stage 2, neither with a tune yet), captured from the pages, adds `tune` and makes engine_map the slot
     public function test_the_first_tuned_save_of_the_550d_and_iriz_is_accepted(): void

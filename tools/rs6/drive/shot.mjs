@@ -53,6 +53,10 @@ await shot('chase');
 await key('KeyC', 'keyDown'); await key('KeyC', 'keyUp');
 await sleep(2500);
 await shot('incar');
+for (const l of (process.env.LOOK || '').split(';').filter(Boolean)) { // LOOK="name:dx:dy;..." look-round swipes, one shot each (-dx = right)
+  const [n, dx, dy] = l.split(':'); await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 700, y: 400, deltaX: +dx, deltaY: +dy }); await sleep(900); await shot(n);
+}
+if (process.env.LOOK) { await key('KeyW', 'keyDown'); await key('KeyW', 'keyUp'); await sleep(600); } // (W swings the view back)
 await key('KeyA', 'keyDown');
 await sleep(1200);
 await shot('turned');

@@ -9,6 +9,8 @@
 //        the car's own start-up chime plays
 //   CarService.startButton({ button, state, on, start, stop, brake }) - the START button and I key: press = ignition on,
 //        press again = start, hold or brake + press = straight to start, press while running = off (state(): off|on|running)
+//   CarService.tipIn({ g, pedal, lead, gap, floored, rpm, tq, ratio, up, max }) - D mode's tip-in / kickdown downshift:
+//        the gear to be in (see tipIn below); the page keeps its own maps and passes its rpm / torque / upshift line
 //   CarService.brakeMul()                - multiply brake decel (worn pads + tyres stop longer)
 //   CarService.oilMul()                  - multiply engine wear rate (old oil wears the engine faster)
 //   CarService.attachAudio(ctx, out, { chime, randomFaults }) - once its Web Audio graph exists. The screech
@@ -201,8 +203,11 @@
   function render(p) {
     p.shown = p.value;
     if (!p.pctEl) return;
-    p.pctEl.textContent = p.read ? p.read(p.value) : Math.round(p.value) + '%';
-    p.fillEl.style.width = Math.min(100, p.value) + '%';
+    // written only when what shows changes: some parts age by the second, parked too, and a write every frame
+    // restarts each bar's width transition - a layout and repaint of the Servicing tab every frame
+    const text = p.read ? p.read(p.value) : Math.round(p.value) + '%', width = Math.min(100, Math.round(p.value)) + '%';
+    if (p.pctEl.textContent !== text) p.pctEl.textContent = text;
+    if (p.fillEl.style.width !== width) p.fillEl.style.width = width;
   }
 
   const sections = {};
@@ -318,6 +323,7 @@
       btns[k].setAttribute('aria-selected', String(k === id));
     });
     const tuned = !!(window.CarTune && CarTune.on);
+    const off = (document.documentElement.dataset.tabsOff || '').split(' '); // tabs a page goes without (<html data-tabs-off="...">: the truck, stock)
     [['dyno', 'Dyno'], ['perf', 'Performance'], ['tune', 'Tuning'], ['handling', 'Handling'], ['tuning', 'Setup'], ['service', 'Servicing'], ['diag', 'Diagnostics'],
       ['history', 'History'], ['keys', 'Controls']].forEach(([id, label]) => {
       const sec = document.createElement('section');
@@ -332,7 +338,7 @@
       btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TAB_ICONS[id]}</svg>${label}` +
         (id === 'diag' ? '<span class="cs-badge"></span>' : '');
       btn.addEventListener('click', () => { select(id); btn.blur(); });
-      btn.hidden = id === 'tuning' || (id === 'tune' && !tuned) || (id === 'handling' && !window.CarHandling); // Setup: only while the tuning panel is hidden
+      btn.hidden = id === 'tuning' || (id === 'tune' && !tuned) || (id === 'handling' && !window.CarHandling) || off.includes(id); // Setup: only while the tuning panel is hidden
       btns[id] = btn;
       tabs.appendChild(btn);
     });
@@ -365,7 +371,7 @@
       place();
     }
     panel.append(tabs, dock, ...Object.values(sections));
-    select('dyno');
+    select(Object.keys(btns).find((k) => !btns[k].hidden && k !== 'service') || 'dyno'); // the dyno - or a page without it, its first tab
     selectTab = select;
     diagBadge = btns.diag.querySelector('.cs-badge');
     const toggle = document.getElementById('dyno-toggle-btn');
@@ -825,6 +831,42 @@
     button.addEventListener('click', (e) => { if (e.detail === 0) { press(); release(); } button.blur(); }); // Enter / Space on the focused button
   }
 
+  // D-mode tip-in and kickdown downshifts, as every automatic / DCT page's TCU: a torque-based shift map on top of the
+  // page's own upshift line. The pedal asks for its share of the most wheel torque any gear could give at this speed
+  // (under the rpm ceiling); a stab asks for more than a slow squeeze: the pedal's lead over its trailing average adds
+  // lead^2 / gap (gap = the mode's stab size, which then counts double). The gear is held while its full-load torque covers
+  // that, less half a gear step; else the box drops to the tallest gear that covers it (or the strongest it may use), one
+  // or several at once. It only lands where it stays half a step under that gear's own upshift line - at the pedal that
+  // gives the same pull in that gear (a squeeze eases back once the lower gear pulls harder, a stab of a gap or more
+  // doesn't) - so the mode's upshift map sets how far it may drop, and neither pedal wobble nor a cruise control easing
+  // off shifts it straight back up (the hysteresis). Through the detent (floored) it drops to the lowest gear that won't
+  // over-rev and sits half a step under its shift point.
+  //   g gear index now, pedal the mapped pedal (what the engine is asked for, 0-1), lead pedal minus its trailing average,
+  //   rpm(c) krpm gear c turns at this speed, tq(rpm) full-load Nm, ratio(c), up(c, pedal) krpm the map upshifts gear c at
+  //   at that pedal, max the highest krpm a downshift may land on. Returns the gear to be in.
+  function tipIn({ g, pedal, lead, gap, floored, rpm, tq, ratio, up, max }) {
+    if (g <= 0 || pedal < 0.02) return g;
+    const half = (c) => Math.sqrt(ratio(c + 1)/ratio(c)); // half the step from gear c up to c + 1 (geometric)
+    // the detent lands half a step under the shift point too: right after a WOT upshift the gear just left sits at it, and
+    // the shift's torque cut (or drag near vmax) dips the speed - without the margin it kicked straight back and hunted
+    if (floored) { for (let c = 0; c < g; c++) if (rpm(c) <= max && rpm(c) < up(c, pedal)*half(c)) return c; return g; }
+    const cap = (c) => tq(rpm(c)*1000)*ratio(c);
+    const stab = Math.max(0, lead);
+    const ask = Math.min(1, pedal + stab**2/gap);
+    const settle = 1 - Math.min(1, stab/gap); // how far the pedal eases back for the same pull: all of it on a squeeze
+    let env = cap(g);
+    for (let c = 0; c < g; c++) if (rpm(c) <= max) env = Math.max(env, cap(c));
+    if (cap(g) >= ask*env*half(g - 1)) return g;
+    let to = g;
+    for (let c = g - 1; c >= 0; c--) {
+      const pull = cap(c) > 0 ? Math.min(1, cap(g)/cap(c)) : 1;
+      if (rpm(c) > max || rpm(c) >= up(c, pedal*pull**settle)*half(c)) continue;
+      if (cap(c) >= ask*env) return c;
+      if (cap(c) > cap(to)) to = c;
+    }
+    return to;
+  }
+
   window.CarService = {
     tick({ dt, speed, braking, slip = 0, engineWear = 0, ignition, lowFuel = false }) {
       const screech = screechAmount(slip);
@@ -873,7 +915,7 @@
       bulbCheck = Math.max(0, bulbCheck - dt);
       if (light) light.classList.toggle(lightOn, ignition && (bulbCheck > 0 || parts.some((p) => p.fault)));
       minorFaults(dt, speed, ignition, starting);
-      if (diagBadge) {
+      if (diagBadge && diagBadge.textContent !== String(codes.size)) {
         diagBadge.textContent = codes.size;
         diagBadge.style.display = codes.size ? 'inline-flex' : 'none';
       }
@@ -908,6 +950,7 @@
     selectTab: (id) => selectTab(id),
     holdMessages: (sec) => { holdFor = sec; },
     startButton,
+    tipIn,
     setLayout, // for car-dyno.js / car-layout.js: their settings ride along in the per-car layout
     layout,
     areas,

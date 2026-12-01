@@ -22,7 +22,7 @@ assert.notEqual(port, 8765);
 const bin = mkdtempSync(join(tmpdir(), 'pad-map-'));
 writeFileSync(join(bin, 'tailscale'), '#!/bin/sh\nexit 1\n', { mode: 0o755 }); // (Tailscale "off": no serve, no clipboard)
 let log = '';
-const relay = spawn(process.execPath, [RELAY], { env: { ...process.env, PAD_PORT: port, PATH: `${bin}:${process.env.PATH}` } });
+const relay = spawn(process.execPath, [RELAY], { env: { ...process.env, PAD_PORT: port, PAD_CERT_DIR: bin, PATH: `${bin}:${process.env.PATH}` } });
 relay.stdout.on('data', d => log += d); relay.stderr.on('data', d => log += d);
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${dbg}`, '--mute-audio',
   '--hide-scrollbars', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'pad-map-prof-'))}`, 'about:blank']);

@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<!-- W222 dial numerals: italic candidates at the photo's ink height (the rectified photo's speedo digits are 24.5 units
+     high; x4 = 98 px), each row's widths printed vs the photo's ink boxes. ?ref=<png> shows the photo row on top -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,500;1,600;1,700&family=Saira:ital,wght@1,500;1,600&family=Titillium+Web:ital,wght@1,600;1,700&family=Barlow:ital,wght@1,600&family=Sarabun:ital,wght@1,600&family=Kanit:ital,wght@1,500&display=block">
+<style>body{margin:0;background:#111;color:#fff;padding:8px;font:13px Arial}.r{display:flex;align-items:center;gap:8px;height:150px}.l{width:170px;color:#9ab}img{height:148px}</style></head><body>
+<div class="r"><span class="l">photo</span><img id="ref"></div><div id="rows"></div><pre id="o"></pre>
+<script>
+document.getElementById('ref').src = new URLSearchParams(location.search).get('ref') || 'refrow.png';
+const C = [['Exo 2',500],['Exo 2',600],['Exo 2',700],['Saira',600],['Titillium Web',700],['Barlow',600],['Sarabun',600],['Kanit',500]];
+// photo ink boxes (w / h): speedo 120 54/24.5, 140 54/24.5, 260 64/24.5; tach 3 24/27, 2 26/28, 0 25/27
+const PH = { '120':54/24.5, '140':54/24.5, '260':64/24.5, '3':24/27, '2':26/28, '0':25/27 };
+Promise.all(C.map(([f,w]) => document.fonts.load(`italic ${w} 40px "${f}"`))).then(() => {
+  const cx = document.createElement('canvas').getContext('2d'); let out = 'font'.padEnd(20) + Object.keys(PH).map(s=>s.padStart(7)).join('') + '\n' + 'photo'.padEnd(20) + Object.values(PH).map(v=>v.toFixed(2).padStart(7)).join('') + '\n';
+  for (const [f,w] of C){ cx.font = `italic ${w} 100px "${f}"`; const m0 = cx.measureText('0'), H = m0.actualBoundingBoxAscent + m0.actualBoundingBoxDescent;
+    out += `${f} ${w}`.padEnd(20) + Object.keys(PH).map(s => { const m = cx.measureText(s); return ((m.actualBoundingBoxLeft + m.actualBoundingBoxRight)/H).toFixed(2).padStart(7); }).join('') + '\n';
+    const F = 98/H*100, d = document.createElement('div'); d.className = 'r';
+    d.innerHTML = `<span class="l">${f} ${w}</span><svg width="900" height="150"><text x="10" y="122" font-family="${f}" font-style="italic" font-weight="${w}" font-size="${F.toFixed(1)}" fill="#fff">120 140 3 2 0</text></svg>`;
+    document.getElementById('rows').appendChild(d); }
+  document.getElementById('o').textContent = out; });
+</script></body></html>

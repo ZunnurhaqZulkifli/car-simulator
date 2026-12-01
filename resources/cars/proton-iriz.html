@@ -521,6 +521,8 @@
 
 <script>
 (function(){
+  // the shared scripts this page is built on (CarSimController@raw injects them; docs/CAR-PAGES.md): without one, stop and name it
+  for(const [g, f] of [['CarSound', 'car-sound.js']]) if(!window[g]) throw new Error(`${f} didn't load: this car page needs public/js/${f} (window.${g})`);
   const NS = "http://www.w3.org/2000/svg";
   function el(tag, attrs){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function polar(cx,cy,r,deg){ const rad=(deg-90)*Math.PI/180; return [cx+r*Math.cos(rad), cy+r*Math.sin(rad)]; }
@@ -674,16 +676,7 @@
   }
   const layerVol = { fan:0.7, master:1, rasp:0.47, subbass:0.87, growl:1, valve:0.05, harm:0, cvt:0.16, wind:0, intake:1, exhaust:1, pop:1, limiter:0.75, crackle:0.8 };
 
-  function makeDistortionCurve(amount){
-    const n = 2048;
-    const curve = new Float32Array(n);
-    const norm = Math.tanh(amount) || 1;
-    for(let i=0;i<n;i++){
-      const x = (i/(n-1))*2-1;
-      curve[i] = Math.tanh(amount*x)/norm;
-    }
-    return curve;
-  }
+  const { makeDistortionCurve } = CarSound.kit(() => actx); // the synth's building blocks (public/js/car-sound.js)
 
   // exhaust source: one loop of the petrol four's blow-down pulses (firing order 1-3-4-2, 180 deg apart) at
   // EX_LOOP_RPM, rendered once with per-event jitter; playbackRate = rpm / EX_LOOP_RPM keeps it locked to the crank.

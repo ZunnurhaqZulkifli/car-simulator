@@ -39,6 +39,8 @@
     'bmw-x3-m40i': [2.0, 1955, 0.52, 0.6, 0.6, 2.864], // an SUV's CG, like the X1's
     'bmw-550d': [2.0, 1940, 0.53, 0.6, 0.52, 2.968], // (not on the driving page)
     'proton-iriz': [0.95, 1100, 0.62, 0, 0.55, 2.555], // front-wheel drive
+    'mercedes-amg-a45s': [2.1, 1720, 0.59, 0.3, 0.5, 2.729], // 4MATIC+: front-driven, up to half to the rear
+    'mercedes-s400d': [1.9, 2075, 0.52, 0.55, 0.55, 3.035], // 4MATIC: a fixed 45:55 split; AIRMATIC
   };
   const [GRIP0, MASS, FRONT, DRIVE, H0, WB] = BASES[S.slug] || [1.8, 1600, 0.52, 1, 0.52, 2.8];
   const LAYOUT = DRIVE === 0 ? 'FWD' : DRIVE === 1 ? 'RWD' : 'AWD';

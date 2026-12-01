@@ -23,7 +23,7 @@ const bin = mkdtempSync(join(tmpdir(), 'pad-probe-'));
 writeFileSync(join(bin, 'tailscale'), '#!/bin/sh\nexit 1\n', { mode: 0o755 }); // (Tailscale "off": no serve, no clipboard)
 let relay, log = '';
 const startRelay = () => {
-  relay = spawn(process.execPath, [RELAY], { env: { ...process.env, PAD_PORT: port, PATH: `${bin}:${process.env.PATH}` } });
+  relay = spawn(process.execPath, [RELAY], { env: { ...process.env, PAD_PORT: port, PAD_CERT_DIR: bin, PATH: `${bin}:${process.env.PATH}` } });
   relay.stdout.on('data', d => log += d);
   relay.stderr.on('data', d => log += d);
 };

@@ -1,0 +1,256 @@
+<!-- Mercedes-Benz Actros MP1 instrument cluster, built by tools/actros/cluster/gen.mjs (do not edit by hand). Its numerals
+     are Arimo: put this in the page's <head>:
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&display=swap">
+     485.29 px tall at 1100 px wide (viewBox 26 40 510 225: the reference photo's pixels, de-rotated 0.5 deg) -->
+<style>
+.cluster.actros { position: relative; width: 100%; max-width: 1100px; margin: 0 auto; container-type: inline-size; background: #2c2e31; border-radius: 10px; overflow: hidden; }
+.cluster.actros > svg { display: block; width: 100%; height: auto; }
+.cluster.actros > .warning-lights { position: absolute; inset: 0; display: block; pointer-events: none; }
+.cluster.actros .pr { fill: #eef1ef; font-family: Arimo, Arial, Helvetica, sans-serif; }
+.cluster.actros .pr.svc { fill: #dfe3e2; letter-spacing: .02em; }
+.cluster.actros .pr-ticks { stroke: #eef1ef; stroke-linecap: butt; }
+.cluster.actros .pr-ticks.red { stroke: #e0778c; }
+.cluster.actros .pr-sym { fill: none; stroke: #e6e9e8; stroke-width: .9; stroke-linecap: round; stroke-linejoin: round; }
+.cluster.actros .pr-sym .f, .cluster.actros .pr-sym text { fill: #e6e9e8; stroke: none; }
+.cluster.actros .pr-sym text, .cluster.actros .lamp text { font-family: Arimo, Arial, sans-serif; font-weight: 700; text-anchor: middle; }
+.cluster.actros .tb-ring { fill: #a59a8c; opacity: .22; }
+.cluster.actros .tb-green { fill: none; stroke: #39b49b; stroke-width: 1.3; }
+.cluster.actros .tb-white { fill: #dfe5e3; }
+.cluster.actros .tb-red { fill: #ec9fb0; }
+.cluster.actros .tb-stripe { stroke: #b5475d; }
+.cluster.actros .tb-redline { fill: none; stroke: #d8495c; stroke-width: 2.2; }
+.cluster.actros .ndl path { fill: url(#ac-ndl); stroke: #8a4a06; stroke-width: .35; }
+/* dead-front windows: a smoky grey square, the symbol barely there; lit, the square glows its colour with the symbol dark in it */
+.cluster.actros .lamp rect { fill: #6f777c; opacity: .45; }
+.cluster.actros .lamp .sym { fill: none; stroke: #3a4044; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .1; }
+.cluster.actros .lamp .sym .f, .cluster.actros .lamp .sym text { fill: #3a4044; stroke: none; }
+.cluster.actros .lamp text.s { font-size: 9px; } .cluster.actros .lamp text.t { font-size: 5.6px; } .cluster.actros .lamp text.t2 { font-size: 7.4px; letter-spacing: .04em; }
+.cluster.actros .lamp.on rect { opacity: 1; }
+.cluster.actros .lamp.on .sym { opacity: .8; stroke: #2a0a0a; } .cluster.actros .lamp.on .sym .f, .cluster.actros .lamp.on .sym text { fill: #2a0a0a; }
+.cluster.actros .lamp.red.on rect { fill: #ff4a7a; filter: drop-shadow(0 0 2px #ff3060); }
+.cluster.actros .lamp.amber.on rect { fill: #ffb21e; filter: drop-shadow(0 0 2px #ff9a00); }
+.cluster.actros .lamp.green.on rect { fill: #43e06a; filter: drop-shadow(0 0 2px #20c050); }
+.cluster.actros .lamp.blue.on rect { fill: #3f86ff; filter: drop-shadow(0 0 2px #2060ff); }
+.cluster.actros .lamp.blink.on { animation: ac-blink .66s steps(1) infinite; }
+@keyframes ac-blink { 50% { opacity: .25; } }
+.cluster.actros .turn { fill: #6d7479; opacity: .55; }
+.cluster.actros .turn.on-green { fill: #3ef06a; opacity: 1; filter: drop-shadow(0 0 2px #1fd050); }
+.cluster.actros .bar-off { fill: #5d656a; opacity: .8; }
+.cluster.actros .bar-on { fill: #5d656a; opacity: .8; }
+.cluster.actros .bar-gap { stroke: #3b4246; stroke-width: .6; opacity: 0; }
+.cluster.actros.on .bar-on { fill: #ffb72a; opacity: 1; filter: drop-shadow(0 0 1.5px #ff9800); }
+.cluster.actros.on .bar-gap { opacity: 1; }
+.cluster.actros .lcd-bg { fill: #2e3438; stroke: #1c2023; stroke-width: .8; }
+.cluster.actros .lcd-rule { fill: none; stroke: #6e7a80; stroke-width: .5; opacity: .5; }
+.cluster.actros .lcd-on { visibility: hidden; }
+.cluster.actros.on .lcd-on { visibility: visible; }
+.cluster.actros .lt { fill: #ff9a3c; font-family: Arimo, Arial, sans-serif; font-weight: 400; }
+.cluster.actros .lt-big { font-weight: 400; }
+.cluster.actros .lg { fill: none; stroke: #ff9d3a; stroke-width: 1.3; }
+.cluster.actros .lt-arc { fill: none; stroke: #f08c32; stroke-width: 1.4; stroke-linecap: round; }
+/* the headlights on: the printed scales lit from behind */
+.cluster.actros.lit .pr, .cluster.actros.lit .pr-sym { filter: drop-shadow(0 0 1.2px rgba(255, 250, 235, .85)); }
+.cluster.actros.lit .pr-ticks { filter: drop-shadow(0 0 1px rgba(255, 250, 235, .8)); }
+</style>
+<div class="cluster actros">
+<svg viewBox="26 40 510 225" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Instrument cluster">
+<defs>
+  <linearGradient id="ac-visor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b5f63"/><stop offset=".55" stop-color="#3c3f43"/><stop offset="1" stop-color="#2c2e31"/></linearGradient>
+  <linearGradient id="ac-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4e555a"/><stop offset=".25" stop-color="#586066"/><stop offset="1" stop-color="#535a60"/></linearGradient>
+  <radialGradient id="ac-hub" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#7c8388"/><stop offset=".55" stop-color="#454b50"/><stop offset="1" stop-color="#25282b"/></radialGradient>
+  <radialGradient id="ac-hubsh" cx="50%" cy="50%" r="50%"><stop offset=".6" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ac-ndl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c46a08"/><stop offset=".45" stop-color="#ffd27a"/><stop offset="1" stop-color="#d98412"/></linearGradient>
+  <clipPath id="ac-win"><path id="ac-winp" d="M31.5,250 L31.5,84 Q31.5,67.5 48,66.4 L60,64.5 L80,62 L100,59.5 L150,55.5 L200,52.5 L250,51 L283,50.5 L300,50.6 L350,52.5 L400,56 L450,61 L480,65.4 L500,68.2 L516,71 Q530.5,72.5 530.5,86 L530.5,250 Q530.5,259 521.5,259 L40.5,259 Q31.5,259 31.5,250Z"/></clipPath>
+</defs>
+<rect x="26" y="40" width="510" height="225" fill="url(#ac-visor)"/>
+<rect x="26" y="259.6" width="510" height="1.6" fill="#a9adb0"/><rect x="26" y="261.2" width="510" height="3.8000000000000114" fill="#3a3c3f"/>
+<use href="#ac-winp" fill="url(#ac-face)"/>
+<g clip-path="url(#ac-win)">
+<g class="lamp red" data-lamp="air"><title>Reservoir pressure low</title><rect x="167" y="86" width="15.5" height="12.5" rx=".8"/><g class="sym" transform="translate(168.09 87.25) scale(0.56 0.56)"><circle cx="12" cy="9" r="6.2"/><path d="M5 2.8a9 9 0 0 0 0 12.4M19 2.8a9 9 0 0 1 0 12.4"/><text x="12" y="12.2" class="s">!</text></g></g>
+<g class="lamp red" data-lamp="brake"><title>Parking brake</title><rect x="166" y="102" width="16.5" height="15.5" rx=".8"/><g class="sym" transform="translate(167.16 104.43) scale(0.59 0.59)"><circle cx="12" cy="9" r="6.2"/><path d="M5 2.8a9 9 0 0 0 0 12.4M19 2.8a9 9 0 0 1 0 12.4"/><text x="12" y="12.2" class="s">P</text></g></g>
+<g class="lamp blue" data-lamp="highbeam"><title>High beam</title><rect x="377" y="85.5" width="18" height="14.2" rx=".8"/><g class="sym" transform="translate(378.26 86.79) scale(0.65 0.65)"><path d="M12.5 3c5 0 7.5 2.7 7.5 6s-2.5 6-7.5 6z" class="f"/><path d="M3 4.5h7M3 7.5h7M3 10.5h7M3 13.5h7"/></g></g>
+<g class="lamp green" data-lamp="lights"><title>Side lights / dipped beam</title><rect x="377" y="101" width="18" height="15.5" rx=".8"/><g class="sym" transform="translate(378.26 102.94) scale(0.65 0.65)"><path d="M9.5 4.5a4.5 4.5 0 0 0 0 9M14.5 4.5a4.5 4.5 0 0 1 0 9M5 5L2.5 3.5M5 9H2M5 13l-2.5 1.5M19 5l2.5-1.5M19 9h3M19 13l2.5 1.5"/></g></g>
+<g class="lamp amber" data-lamp="abs"><title>ABS (tractor)</title><rect x="95.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(97.05 238.91) scale(0.62 0.62)"><circle cx="12" cy="9" r="6.5"/><path d="M4 3a9 9 0 0 0 0 12M20 3a9 9 0 0 1 0 12"/><text x="12" y="11.3" class="s t">ABS</text></g></g>
+<g class="lamp amber" data-lamp="trailerAbs"><title>ABS (trailer)</title><rect x="117" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(118.55 238.91) scale(0.62 0.62)"><rect x="4" y="3.5" width="16" height="9" rx="1"/><path d="M7 12.5v2.5M17 12.5v2.5"/><text x="12" y="10.6" class="s t">ABS</text></g></g>
+<g class="lamp amber" data-lamp="asr"><title>ASR (traction control)</title><rect x="139.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(141.05 238.91) scale(0.62 0.62)"><path d="M6 8.5l1.8-4.5h8.4L18 8.5M5 8.5h14v4H5zM7 12.5v1.8M17 12.5v1.8"/><path d="M6.5 17c1.5-1.2 0-2.2 1.5-3.6M15.5 17c1.5-1.2 0-2.2 1.5-3.6"/></g></g>
+<g class="lamp amber" data-lamp="retarder"><title>Engine brake</title><rect x="162" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(163.55 238.91) scale(0.62 0.62)"><circle cx="12" cy="9" r="6.5"/><path d="M12 2.5v3M12 12.5v3M5.5 9h3M15.5 9h3"/><circle cx="12" cy="9" r="2" class="f"/></g></g>
+<g class="lamp amber" data-lamp="diff"><title>Differential lock</title><rect x="184" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(185.55 238.91) scale(0.62 0.62)"><path d="M4 4h16M4 14h16M7 4v10M17 4v10"/><circle cx="12" cy="9" r="3"/></g></g>
+<g class="lamp amber" data-lamp="glow"><title>Pre-heat (flame start)</title><rect x="206" y="238" width="18.5" height="13" rx=".8"/><g class="sym" transform="translate(207.8 238.91) scale(0.62 0.62)"><path d="M3 3.5h2v2c0 4 1.4 6 2.4 6S8.8 5.5 10.2 5.5s1.4 6 2.4 6 1.4-6 2.8-6 1.4 6 2.4 6S19 9.5 19 5.5v-2h2"/></g></g>
+<g class="lamp red" data-lamp="stop"><title>STOP</title><rect x="261" y="238" width="39.5" height="13" rx=".8"/><g class="sym" transform="translate(268.82 238.91) scale(0.99 0.62)"><text x="12" y="12.6" class="s t2">STOP</text></g></g>
+<g class="lamp red" data-lamp="battery"><title>Charging</title><rect x="338.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(340.05 238.91) scale(0.62 0.62)"><rect x="4" y="5" width="16" height="9.5"/><path d="M6.5 3.5h3M14.5 3.5h3M7 9.8h4M14 9.8h4M16 7.8v4"/></g></g>
+<g class="lamp red" data-lamp="oil"><title>Engine oil pressure</title><rect x="360" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(361.55 238.91) scale(0.62 0.62)"><path d="M2.5 8h3l2-1.5h6l7-2.5-6.5 7.5H7L2.5 10z"/><path d="M10 6.5V4.5M8.5 4.5h3"/></g></g>
+<g class="lamp red" data-lamp="coolant"><title>Coolant temperature / level</title><rect x="382" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(383.55 238.91) scale(0.62 0.62)"><path d="M12 2.5v8M12 4.5h3M12 7h3"/><circle cx="12" cy="11.5" r="2" class="f"/><path d="M3.5 15.5c2-1.4 3.6 1.4 5.6 0s3.6-1.4 5.6 0 3.6 1.4 5.6 0"/></g></g>
+<g class="lamp amber" data-lamp="engine"><title>Engine diagnosis</title><rect x="403.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(405.05 238.91) scale(0.62 0.62)"><path d="M6 6h5V4H8M11 4h4M13 4v2h3.5l1.8 2h2V6h1.5v8h-1.5v-2h-2l-2 2.5H8L6 12.5H4.5v2H3V7.5h1.5v2H6z"/></g></g>
+<g class="lamp amber" data-lamp="fuel"><title>Fuel reserve</title><rect x="425" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(426.55 238.91) scale(0.62 0.62)"><path d="M6 15V4.5a1.5 1.5 0 0 1 1.5-1.5h4.5a1.5 1.5 0 0 1 1.5 1.5V15M4.5 15h10.5M7.5 5h4.5v3H7.5zM13.5 6.5h1.7a1.2 1.2 0 0 1 1.2 1.2V12a1 1 0 0 0 2 0V7.5l-2-2"/></g></g>
+<g class="lamp amber" data-lamp="fogr"><title>Rear fog light</title><rect x="446.5" y="238" width="18" height="13" rx=".8"/><g class="sym" transform="translate(448.05 238.91) scale(0.62 0.62)"><path d="M10 3.5C5.5 3.5 3.5 6 3.5 9s2 5.5 6.5 5.5z"/><path d="M13.5 5.5h7M13.5 9h7M13.5 12.5h7"/><path d="M17 2.5c-1 2 1 4.5 0 6.5s1 4.5 0 6.5"/></g></g>
+<g class="turn" data-turn="1"><path d="M99 99l8-5.6v3.3h11v4.6h-11v3.3z"/><rect x="121" y="96" width="10.5" height="6.2" rx=".6"/></g>
+<g class="turn" data-turn="-1"><rect x="431" y="97.6" width="10.5" height="6.2" rx=".6"/><path d="M462 100.7l-8-5.6v3.3h-11v4.6h11v3.3z"/></g>
+<g class="bar"><path class="bar-off" d="M226.7,62.7h60v7.5h-60z M348.9,102h7.6v23.2h-7.6z"/><path class="bar-on" d="M286.7,62.7H350a6.5,6.5 0 0 1 6.5,6.5V102h-7.6V70.2H286.7z"/><path class="bar-gap" d="M308,62.7v7.5M334.8,62.7v7.5"/></g>
+<g class="lcd"><rect x="225" y="76" width="114.4" height="49" rx="1.2" class="lcd-bg"/><path class="lcd-rule" d="M285.8,80V124.5M309,80V102.7H338.9"/><g class="lcd-on"><text id="ac-out" x="241" y="98.4" class="lt" font-size="8.6" textLength="25" lengthAdjust="spacingAndGlyphs">+16°C</text><text id="ac-axle" x="241" y="107.9" class="lt" font-size="8.6" textLength="25" lengthAdjust="spacingAndGlyphs">2,4 t</text><path class="lg" d="M288,81.5v8.2M288,85.6H300.6M300.6,81.5v8.2M294.3,89.7V104.5M287.4,106.5h3.6v6.5h-3.6zM297.6,106.5h3.6v6.5h-3.6zM287.4,114.8h3.6v6.5h-3.6zM297.6,114.8h3.6v6.5h-3.6zM291,110h6.6M291,118h6.6"/><text x="311" y="93.6" class="lt" font-size="11" textLength="19" lengthAdjust="spacingAndGlyphs">I/S</text></g></g>
+<g class="lcd"><rect x="253.1" y="155.5" width="56.3" height="53.75" rx="1.2" class="lcd-bg"/><g class="lcd-on"><text id="ac-gear" x="299.6" y="173" class="lt lt-big" font-size="16.5" text-anchor="end">N</text><path class="lt-arc" d="M257.5,182.6Q276,186.2 297.6,176.6"/><text id="ac-odo" x="298.2" y="194.3" class="lt" font-size="8.6" text-anchor="end">145128 <tspan font-size="6.2">km</tspan></text><text id="ac-trip" x="290.2" y="206.8" class="lt" font-size="13" text-anchor="end">1130</text></g></g>
+<g class="pr-ticks">
+<line x1="123.07" y1="216.57" x2="111.38" y2="223.32" stroke-width="3.1"/>
+<line x1="117.92" y1="202.43" x2="109.6" y2="203.89" stroke-width="2.1"/>
+<line x1="117.92" y1="187.37" x2="104.62" y2="185.03" stroke-width="3.1"/>
+<line x1="123.07" y1="173.22" x2="115.75" y2="169" stroke-width="2.1"/>
+<line x1="132.75" y1="161.69" x2="124.07" y2="151.35" stroke-width="3.1"/>
+<line x1="145.78" y1="154.16" x2="142.89" y2="146.22" stroke-width="2.1"/>
+<line x1="160.61" y1="151.55" x2="160.61" y2="138.05" stroke-width="3.1"/>
+<line x1="175.44" y1="154.16" x2="178.33" y2="146.22" stroke-width="2.1"/>
+<line x1="188.47" y1="161.69" x2="197.15" y2="151.35" stroke-width="3.1"/>
+<line x1="196.63" y1="170.78" x2="203.65" y2="166.08" stroke-width="2.1"/>
+<line x1="201.92" y1="181.76" x2="214.78" y2="177.66" stroke-width="3.1"/>
+<line x1="203.82" y1="191.42" x2="212.24" y2="190.75" stroke-width="2.1"/>
+<line x1="203.49" y1="201.27" x2="216.84" y2="203.25" stroke-width="3.1"/>
+<line x1="201.46" y1="209.41" x2="209.42" y2="212.23" stroke-width="2.1"/>
+<line x1="197.9" y1="217" x2="209.52" y2="223.88" stroke-width="3.1"/>
+</g>
+<path class="tb-ring" d="M366.1,177.97L367,176.31L367.98,174.7L369.03,173.13L370.16,171.62L371.36,170.16L372.63,168.76L373.97,167.43L375.37,166.16L376.83,164.96L378.34,163.83L379.91,162.78L381.53,161.8L383.19,160.91L384.89,160.09L386.64,159.36L388.41,158.72L390.21,158.16L392.04,157.69L393.89,157.31L395.76,157.01L397.64,156.81L399.52,156.7L401.41,156.68L403.3,156.76L405.18,156.92L407.05,157.18L408.91,157.52L410.75,157.96L412.56,158.48L414.35,159.09L416.1,159.79L417.82,160.57L419.5,161.43L421.14,162.37L422.73,163.4L424.27,164.49L425.75,165.66L427.17,166.9L428.54,168.21L429.83,169.58L431.06,171.02L432.22,172.51L433.31,174.06L434.31,175.65L435.24,177.3L436.09,178.98L436.86,180.71L437.54,182.47L430.02,185.18L429.47,183.78L428.86,182.41L428.19,181.07L427.45,179.76L426.65,178.49L425.79,177.26L424.86,176.08L423.89,174.94L422.86,173.85L421.77,172.81L420.64,171.82L419.46,170.89L418.24,170.02L416.98,169.21L415.68,168.46L414.34,167.77L412.98,167.15L411.58,166.6L410.16,166.11L408.72,165.69L407.26,165.35L405.78,165.07L404.29,164.87L402.8,164.74L401.3,164.68L399.8,164.7L398.3,164.79L396.8,164.95L395.32,165.18L393.85,165.48L392.4,165.85L390.96,166.3L389.55,166.81L388.17,167.39L386.81,168.04L385.49,168.75L384.21,169.53L382.96,170.36L381.75,171.26L380.59,172.21L379.48,173.22L378.42,174.28L377.41,175.39L376.46,176.55L375.56,177.76L374.72,179L373.94,180.29L373.23,181.61Z"/>
+<path class="tb-green" d="M365,177.27A40.3,40.3 0 0 1 400.85,155.38"/>
+<path class="tb-white" d="M401.17,154.48L402.22,154.5L403.26,154.55L404.3,154.63L405.34,154.73L406.38,154.85L407.41,155.01L408.44,155.19L409.47,155.39L410.49,155.62L411.5,155.88L412.51,156.16L413.5,156.47L414.49,156.81L415.48,157.16L416.45,157.55L417.41,157.95L418.36,158.39L419.3,158.84L420.23,159.32L421.15,159.83L422.05,160.35L422.94,160.9L423.81,161.47L424.67,162.07L425.52,162.68L426.35,163.32L427.16,163.97L427.95,164.65L428.73,165.35L429.49,166.07L430.23,166.8L430.96,167.56L431.66,168.33L432.34,169.12L433.01,169.93L433.65,170.75L434.27,171.59L434.87,172.44L435.45,173.31L436.01,174.2L436.54,175.1L437.05,176.01L437.54,176.93L438,177.87L438.44,178.82L438.86,179.78L439.25,180.75L439.61,181.72L432.09,184.43L431.79,183.65L431.48,182.86L431.14,182.09L430.79,181.33L430.41,180.57L430.02,179.83L429.61,179.09L429.18,178.37L428.73,177.66L428.27,176.96L427.78,176.27L427.28,175.59L426.76,174.93L426.23,174.28L425.68,173.64L425.17,172.96L424.69,172.25L424.2,171.54L423.68,170.84L423.14,170.16L422.59,169.48L422.01,168.82L421.41,168.17L420.8,167.53L420.16,166.91L419.51,166.3L418.83,165.71L418.14,165.13L417.44,164.57L416.71,164.02L415.97,163.49L415.21,162.98L414.43,162.48L413.64,162.01L412.83,161.55L412.01,161.11L411.17,160.69L410.32,160.3L409.45,159.92L408.58,159.56L407.69,159.23L406.78,158.92L405.87,158.63L404.95,158.36L404.01,158.12L403.07,157.9L402.11,157.7L401.15,157.53Z"/>
+<path class="tb-red" d="M440.37,181.45L440.62,182.17L440.85,182.88L441.08,183.61L441.29,184.33L441.49,185.06L441.67,185.8L441.84,186.53L442,187.27L442.14,188.01L442.28,188.76L442.39,189.5L442.5,190.25L442.59,191L442.67,191.75L442.73,192.51L442.78,193.26L442.82,194.02L442.84,194.77L442.85,195.53L442.85,196.28L442.83,197.04L442.8,197.8L442.75,198.55L442.69,199.3L442.62,200.06L442.54,200.81L442.44,201.56L442.32,202.3L442.2,203.05L442.06,203.79L441.91,204.53L441.74,205.27L441.56,206.01L441.37,206.74L441.16,207.46L440.94,208.19L440.71,208.91L440.47,209.62L440.21,210.33L439.94,211.04L439.66,211.74L439.36,212.44L439.06,213.13L438.73,213.81L438.4,214.49L438.06,215.16L437.7,215.83L437.33,216.49L429.34,211.93L429.63,211.42L429.91,210.9L430.18,210.37L430.44,209.84L430.69,209.3L430.93,208.77L431.16,208.22L431.38,207.67L431.59,207.12L431.79,206.57L431.98,206.01L432.16,205.45L432.33,204.88L432.49,204.31L432.64,203.74L432.78,203.17L432.91,202.59L433.03,202.02L433.14,201.44L433.24,200.85L433.33,200.27L433.4,199.68L433.47,199.1L433.53,198.51L433.57,197.92L433.61,197.33L433.63,196.74L433.65,196.15L433.65,195.56L433.64,194.97L433.62,194.38L433.6,193.79L433.56,193.2L433.51,192.61L433.45,192.03L433.37,191.44L433.29,190.86L433.2,190.27L433.1,189.69L432.99,189.11L432.86,188.54L432.73,187.96L432.58,187.39L432.43,186.82L432.27,186.25L432.09,185.69L431.91,185.13L431.71,184.57Z"/>
+<g class="tb-stripe"><line x1="432.04" y1="185.54" x2="440.79" y2="182.7" stroke-width="0.9"/><line x1="433.25" y1="190.55" x2="442.33" y2="189.11" stroke-width="0.9"/><line x1="433.65" y1="195.68" x2="442.85" y2="195.68" stroke-width="0.9"/></g>
+<g class="pr-ticks">
+<line x1="365.82" y1="221.13" x2="359.75" y2="225.54" stroke-width="1.9"/>
+<line x1="362.27" y1="215.34" x2="355.59" y2="218.74" stroke-width="1.9"/>
+<line x1="359.67" y1="209.06" x2="352.54" y2="211.38" stroke-width="1.9"/>
+<line x1="358.08" y1="202.45" x2="350.68" y2="203.63" stroke-width="1.9"/>
+<line x1="357.55" y1="195.68" x2="345.25" y2="195.68" stroke-width="3"/>
+<line x1="358.08" y1="188.91" x2="350.68" y2="187.73" stroke-width="1.9"/>
+<line x1="359.67" y1="182.3" x2="352.54" y2="179.98" stroke-width="1.9"/>
+<line x1="362.27" y1="176.02" x2="355.59" y2="172.62" stroke-width="1.9"/>
+<line x1="365.82" y1="170.23" x2="359.75" y2="165.82" stroke-width="1.9"/>
+<line x1="370.23" y1="165.06" x2="361.53" y2="156.36" stroke-width="3"/>
+<line x1="375.4" y1="160.65" x2="370.99" y2="154.58" stroke-width="1.9"/>
+<line x1="381.19" y1="157.1" x2="377.79" y2="150.42" stroke-width="1.9"/>
+<line x1="387.47" y1="154.5" x2="385.15" y2="147.37" stroke-width="1.9"/>
+<line x1="394.08" y1="152.91" x2="392.9" y2="145.51" stroke-width="1.9"/>
+<line x1="400.85" y1="152.38" x2="400.85" y2="140.08" stroke-width="3"/>
+<line x1="407.62" y1="152.91" x2="408.8" y2="145.51" stroke-width="1.9"/>
+<line x1="414.23" y1="154.5" x2="416.55" y2="147.37" stroke-width="1.9"/>
+<line x1="420.51" y1="157.1" x2="423.91" y2="150.42" stroke-width="1.9"/>
+<line x1="426.3" y1="160.65" x2="430.71" y2="154.58" stroke-width="1.9"/>
+<line x1="431.47" y1="165.06" x2="440.17" y2="156.36" stroke-width="3"/>
+<line x1="435.88" y1="170.23" x2="441.95" y2="165.82" stroke-width="1.9"/>
+<line x1="439.43" y1="176.02" x2="446.11" y2="172.62" stroke-width="1.9"/>
+<line x1="442.03" y1="182.3" x2="449.16" y2="179.98" stroke-width="1.9"/>
+<line x1="443.62" y1="188.91" x2="451.02" y2="187.73" stroke-width="1.9"/>
+<line x1="444.15" y1="195.68" x2="456.45" y2="195.68" stroke-width="3"/>
+<line x1="443.62" y1="202.45" x2="451.02" y2="203.63" stroke-width="1.9"/>
+<line x1="442.03" y1="209.06" x2="449.16" y2="211.38" stroke-width="1.9"/>
+<line x1="439.43" y1="215.34" x2="446.11" y2="218.74" stroke-width="1.9"/>
+<line x1="435.88" y1="221.13" x2="441.95" y2="225.54" stroke-width="1.9"/>
+</g>
+<g class="pr-ticks">
+<line x1="67.92" y1="165.93" x2="62.54" y2="171.99" stroke-width="2.4"/>
+<line x1="62.68" y1="158.03" x2="57.94" y2="159.63" stroke-width="1.8"/>
+<line x1="62.04" y1="148.57" x2="54.09" y2="147.02" stroke-width="2.4"/>
+<line x1="64.26" y1="142.71" x2="59.95" y2="140.17" stroke-width="1.8"/>
+<line x1="68.31" y1="137.93" x2="63.1" y2="131.72" stroke-width="2.4"/>
+<line x1="66.92" y1="234.83" x2="61.54" y2="240.89" stroke-width="2.4"/>
+<line x1="62.42" y1="228.8" x2="57.89" y2="230.9" stroke-width="1.8"/>
+<line x1="60.71" y1="221.47" x2="52.61" y2="221.67" stroke-width="2.4"/>
+<line x1="62.05" y1="214.06" x2="57.42" y2="212.19" stroke-width="1.8"/>
+<line x1="66.23" y1="207.8" x2="60.56" y2="202.03" stroke-width="2.4"/>
+</g>
+<path class="tb-redline" d="M64.26,237.83A22.5,22.5 0 0 1 61.72,235.16"/>
+<g class="pr-sym" transform="translate(83 123.4)"><path d="M3.5 1v8.2M3.5 3h2.4M3.5 5.2h2.4M3.5 7.4h2.4"/><circle cx="3.5" cy="10" r="1.6" class="f"/><path d="M0 12.6c1.2-.9 2.1.9 3.3 0s2.1-.9 3.3 0 2.1.9 3.3 0"/></g>
+<text x="89.6" y="130.4" class="pr" font-weight="600" font-size="7.4">°C</text>
+<g class="pr-sym" transform="translate(77 236.6) scale(.62)"><path d="M3 20V3.5A1.5 1.5 0 0 1 4.5 2h7A1.5 1.5 0 0 1 13 3.5V20M1.5 20h13M5 4.5h6v5H5zM13 7h2.2a1.5 1.5 0 0 1 1.5 1.5V15a1.4 1.4 0 0 0 2.8 0V8l-2.6-2.6"/></g>
+<g class="pr-ticks"><line x1="489.87" y1="169.03" x2="495.48" y2="174.73" stroke-width="2.1"/><line x1="493.08" y1="164.91" x2="499.98" y2="168.97" stroke-width="2.1"/><line x1="495.13" y1="160.07" x2="502.84" y2="162.2" stroke-width="2.1"/><line x1="495.85" y1="154.86" x2="503.85" y2="154.91" stroke-width="2.1"/><line x1="489.77" y1="140.4" x2="495.34" y2="134.65" stroke-width="1.9"/></g>
+<g class="pr-ticks red"><line x1="496.24" y1="152.62" x2="502.3" y2="151.98" stroke-width="1.4"/><line x1="495.66" y1="149.47" x2="501.55" y2="147.9" stroke-width="1.4"/></g>
+<g class="pr-sym" transform="translate(467.75 127.5)"><circle cx="7.7" cy="5.9" r="4.4"/><path d="M2.6 1.4a6.6 6.6 0 0 0 0 9M12.8 1.4a6.6 6.6 0 0 1 0 9"/><text x="7.7" y="8.15" class="s" font-size="6.2">1</text></g>
+<g class="pr-ticks"><line x1="490.34" y1="235.92" x2="495.95" y2="241.62" stroke-width="2.1"/><line x1="493.55" y1="231.8" x2="500.45" y2="235.86" stroke-width="2.1"/><line x1="495.6" y1="226.96" x2="503.31" y2="229.09" stroke-width="2.1"/><line x1="496.32" y1="221.75" x2="504.32" y2="221.8" stroke-width="2.1"/><line x1="490.24" y1="207.29" x2="495.81" y2="201.54" stroke-width="1.9"/></g>
+<g class="pr-ticks red"><line x1="496.71" y1="219.51" x2="502.77" y2="218.87" stroke-width="1.4"/><line x1="496.13" y1="216.36" x2="502.02" y2="214.79" stroke-width="1.4"/></g>
+<g class="pr-sym" transform="translate(469 237.25)"><circle cx="7.7" cy="5.9" r="4.4"/><path d="M2.6 1.4a6.6 6.6 0 0 0 0 9M12.8 1.4a6.6 6.6 0 0 1 0 9"/><text x="7.7" y="8.15" class="s" font-size="6.2">2</text></g>
+<text class="pr" font-weight="400" font-size="15.18" transform="translate(99.5 228.85) scale(1.068 1)" x="-0.59">0</text>
+<text class="pr" font-weight="400" font-size="15.54" transform="translate(88 188.1) scale(0.928 1)" x="-0.78">20</text>
+<text class="pr" font-weight="400" font-size="14.83" transform="translate(112 149.61) scale(0.963 1)" x="-0.34">40</text>
+<text class="pr" font-weight="400" font-size="14.83" transform="translate(153.75 137.36) scale(0.956 1)" x="-0.75">60</text>
+<text class="pr" font-weight="400" font-size="14.83" transform="translate(195 150.11) scale(0.900 1)" x="-0.64">80</text>
+<text class="pr" font-weight="400" font-size="15.18" transform="translate(215 179.85) scale(0.774 1)" x="-1.16">100</text>
+<text class="pr" font-weight="400" font-size="14.48" transform="translate(218 210.11) scale(0.800 1)" x="-1.1">120</text>
+<text class="pr" font-weight="400" font-size="14.83" transform="translate(213.5 229.11) scale(0.792 1)" x="-1.13">140</text>
+<text class="pr" font-weight="400" font-size="6.81" transform="translate(150.4 227.73) scale(1.234 1)" x="-0.46">km/h</text>
+<text class="pr" font-weight="400" font-size="13.61" transform="translate(337.25 200.37) scale(1.007 1)" x="-0.55">5</text>
+<text class="pr" font-weight="400" font-size="13.77" transform="translate(350.5 155.37) scale(0.783 1)" x="-1.05">10</text>
+<text class="pr" font-weight="400" font-size="13.61" transform="translate(395.75 138.12) scale(0.776 1)" x="-1.04">15</text>
+<text class="pr" font-weight="400" font-size="13.42" transform="translate(441 155.37) scale(0.947 1)" x="-0.67">20</text>
+<text class="pr" font-weight="400" font-size="13.42" transform="translate(458.25 200.37) scale(0.950 1)" x="-0.67">25</text>
+<text class="pr" font-weight="400" font-size="7.59" transform="translate(393.5 227.75) scale(1.046 1)" x="-0.5">min</text>
+<text class="pr" font-weight="400" font-size="8.83" transform="translate(394.25 234.91) scale(0.722 1)" x="-0.1">x100</text>
+<text class="pr" font-weight="400" font-size="7.42" transform="translate(501.5 141.18) scale(0.744 1)" x="-0.56">10</text>
+<text class="pr" font-weight="400" font-size="7.42" transform="translate(505.5 157.93) scale(1.023 1)" x="-0.38">6</text>
+<text class="pr" font-weight="400" font-size="8.12" transform="translate(497.25 180.42) scale(1.030 1)" x="-0.32">0</text>
+<text class="pr" font-weight="400" font-size="8.12" transform="translate(502.25 207.42) scale(0.710 1)" x="-0.62">10</text>
+<text class="pr" font-weight="400" font-size="7.42" transform="translate(506.5 224.18) scale(1.096 1)" x="-0.38">6</text>
+<text class="pr" font-weight="400" font-size="9.18" transform="translate(498.25 247.66) scale(0.968 1)" x="-0.36">0</text>
+<text class="pr" font-weight="400" font-size="6" transform="translate(476.5 186.44) scale(1.052 1)" x="-0.49">P 10.0</text>
+<text class="pr" font-weight="400" font-size="5.79" transform="translate(478.75 194.19) scale(1.330 1)" x="-0.37">bar</text>
+<text class="pr" font-weight="400" font-size="7.77" transform="translate(56 129.92) scale(0.622 1)" x="-0.59">120</text>
+<text class="pr svc" font-weight="700" font-size="5.3" transform="translate(270.75 225.95) scale(0.798 1)" x="-0.15">SERVICES</text>
+<text x="405.9" y="224.4" class="pr" font-weight="600" font-size="4.4">-1</text>
+<g id="ac-n-cool" class="ndl" transform="rotate(0 80.2 152.1)"><path d="M78.95,157.1L79.45,128.1L80.95,128.1L81.45,157.1Z"/></g>
+<circle cx="81.53" cy="153.73" r="9.25" fill="url(#ac-hubsh)"/><circle cx="80.2" cy="152.1" r="7.4" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-fuel" class="ndl" transform="rotate(0 79.2 221)"><path d="M77.95,226L78.45,197L79.95,197L80.45,226Z"/></g>
+<circle cx="80.53" cy="222.63" r="9.25" fill="url(#ac-hubsh)"/><circle cx="79.2" cy="221" r="7.4" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-air1" class="ndl" transform="rotate(0 475.85 154.76)"><path d="M474.65,159.76L475.15,126.86L476.55,126.86L477.05,159.76Z"/></g>
+<circle cx="476.86" cy="155.99" r="7" fill="url(#ac-hubsh)"/><circle cx="475.85" cy="154.76" r="5.6" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-air2" class="ndl" transform="rotate(0 476.32 221.65)"><path d="M475.12,226.65L475.62,193.75L477.02,193.75L477.52,226.65Z"/></g>
+<circle cx="477.33" cy="222.88" r="7" fill="url(#ac-hubsh)"/><circle cx="476.32" cy="221.65" r="5.6" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-speed" class="ndl" transform="rotate(0 160.61 194.9)"><path d="M158.71,200.9L159.31,137.4L161.91,137.4L162.51,200.9Z"/></g>
+<circle cx="162.1" cy="196.73" r="10.38" fill="url(#ac-hubsh)"/><circle cx="160.61" cy="194.9" r="8.3" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+<g id="ac-n-rpm" class="ndl" transform="rotate(0 400.85 195.68)"><path d="M398.95,201.68L399.6,149.28L402.1,149.28L402.75,201.68Z"/></g>
+<circle cx="402.34" cy="197.51" r="10.38" fill="url(#ac-hubsh)"/><circle cx="400.85" cy="195.68" r="8.3" fill="url(#ac-hub)" stroke="#202326" stroke-width=".5"/>
+</g>
+<use href="#ac-winp" fill="none" stroke="#141618" stroke-width="1.6"/>
+</svg>
+<div class="warning-lights"></div>
+</div>
+<script>
+(function () {
+  // MP1 Actros cluster: ActrosCluster.update(s) once a frame - s = { on, lit, speed (km/h), rpm, coolant (C), fuel (0-1),
+  // air1, air2 (bar), gear ('N', 'R', '1'..'16'), odo, trip (km), outside (C), axle (t), lamps: { id: true | 'blink' | false } }.
+  // Only what changed touches the DOM. Key off: displays dark, needles on their stops, lamps out. ?bulbs or window.__bulbs: every lamp lit
+  const root = document.currentScript ? document.currentScript.previousElementSibling : null;
+  const T = {"SP":[[0,-120],[80,40],[90,56.2],[100,72.35],[110,85.4],[120,98.45],[130,109.55],[140,120.65],[160,142.85]],"TA":[[0,-135],[30,135]],"AIR":[[0,135.5],[2,120.5],[4,105.4],[6,90.3],[7,84],[8,75.05],[10,44.1],[10.6,38]],"COOL":[[30,-146],[40,-138.4],[60,-108.7],[80,-79],[100,-59.5],[120,-40],[130,-32]],"FUEL":[[-0.05,-143],[0,-138.4],[1,-44.5]]};
+  const at = (t, v) => { if (!(v > t[0][0])) return t[0][1]; for (let i = 1; i < t.length; i++) if (v <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (v - t[i - 1][0]) / (t[i][0] - t[i - 1][0]); return t[t.length - 1][1]; };
+  const PIV = {"speed":{"cx":160.61,"cy":194.9},"rpm":{"cx":400.85,"cy":195.68},"cool":{"cx":80.2,"cy":152.1},"fuel":{"cx":79.2,"cy":221},"air1":{"cx":475.85,"cy":154.76},"air2":{"cx":476.32,"cy":221.65}};
+  let el = null, last = {}, txt = {}, cls = {};
+  const find = () => {
+    const c = root && root.classList && root.classList.contains('actros') ? root : document.querySelector('.cluster.actros');
+    if (!c) return null;
+    const q = s => c.querySelector(s);
+    el = { c, n: Object.fromEntries(Object.keys(PIV).map(k => [k, q('#ac-n-' + k)])), out: q('#ac-out'), axle: q('#ac-axle'), gear: q('#ac-gear'), odo: q('#ac-odo'), trip: q('#ac-trip'),
+      lamps: Object.fromEntries([...c.querySelectorAll('[data-lamp]')].map(g => [g.dataset.lamp, g])), turns: [...c.querySelectorAll('[data-turn]')] };
+    return el;
+  };
+  const turn = (k, deg) => { if (Math.abs((last[k] ?? 1e9) - deg) < 0.05) return; last[k] = deg; const p = PIV[k]; el.n[k].setAttribute('transform', 'rotate(' + deg.toFixed(2) + ' ' + p.cx + ' ' + p.cy + ')'); };
+  const text = (node, k, v) => { if (txt[k] === v) return; txt[k] = v; if (k === 'odo') node.firstChild.nodeValue = v + ' '; else node.textContent = v; };
+  const flag = (node, c, on) => { const k = c + (node.dataset.lamp || ''); if (cls[k] === on) return; cls[k] = on; node.classList.toggle(c, on); };
+  const bulbs = () => window.__bulbs || /[?&]bulbs\b/.test(location.search);
+  function update(s) {
+    if (!el && !find()) return;
+    const on = !!s.on, all = bulbs();
+    flag(el.c, 'on', on || all); flag(el.c, 'lit', !!s.lit && on);
+    turn('speed', at(T.SP, on ? s.speed || 0 : 0));
+    turn('rpm', at(T.TA, on ? (s.rpm || 0) / 100 : 0));
+    turn('cool', at(T.COOL, on ? s.coolant ?? 30 : 30));
+    turn('fuel', at(T.FUEL, on ? Math.max(-0.04, s.fuel ?? 0) : -0.04));
+    turn('air1', at(T.AIR, on ? s.air1 || 0 : 0));
+    turn('air2', at(T.AIR, on ? s.air2 || 0 : 0));
+    if (on) {
+      const o = Math.round(s.outside ?? 16);
+      text(el.out, 'out', (o > 0 ? '+' : o < 0 ? '\u2212' : '') + Math.abs(o) + '°C');
+      text(el.axle, 'axle', (s.axle ?? 0).toFixed(1).replace('.', ',') + ' t');
+      text(el.gear, 'gear', String(s.gear ?? 'N'));
+      text(el.odo, 'odo', String(Math.floor(s.odo || 0)));
+      text(el.trip, 'trip', String(Math.floor(s.trip || 0)));
+    }
+    if (all !== last.bulbs) { last.bulbs = all; el.turns.forEach(t => t.classList.toggle('on-green', all)); } // (drive.html flashes them otherwise)
+    const L = s.lamps || {};
+    for (const id in el.lamps) { const v = all ? true : on ? L[id] : false; flag(el.lamps[id], 'on', !!v); flag(el.lamps[id], 'blink', v === 'blink'); }
+  }
+  window.ActrosCluster = { update, LAMPS: [["air","Reservoir pressure low","red"],["brake","Parking brake","red"],["highbeam","High beam","blue"],["lights","Side lights / dipped beam","green"],["abs","ABS (tractor)","amber"],["trailerAbs","ABS (trailer)","amber"],["asr","ASR (traction control)","amber"],["retarder","Engine brake","amber"],["diff","Differential lock","amber"],["glow","Pre-heat (flame start)","amber"],["stop","STOP","red"],["battery","Charging","red"],["oil","Engine oil pressure","red"],["coolant","Coolant temperature / level","red"],["engine","Engine diagnosis","amber"],["fuel","Fuel reserve","amber"],["fogr","Rear fog light","amber"]] };
+})();
+</script>

@@ -1,33 +1,51 @@
 // Phone pad relay: serves public/pad.html and passes messages between the phone and the drive page. A login agent
 // keeps it running (npm run pad:install); npm run pad runs it in a terminal instead.
 // It listens on this Mac only - the phone reaches it through `tailscale serve` (https, which iOS needs before it hands
-// out tilt), the drive page at ws://localhost:8765
+// out tilt), the drive page at ws://localhost:8765. Once there's a cert (npm run pad:cert) the phone can also come
+// straight over home Wi-Fi, without Tailscale's hop: https://<this Mac>.local:8766/<token>
 import { createServer } from 'node:http';
+import { createServer as createHttps } from 'node:https';
 import { readFile, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { timingSafeEqual } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 
 const PORT = +process.env.PAD_PORT || 8765; // (PAD_PORT: a test copy beside the real one - tools/pad)
 const plain = console.log;
 console.log = (...a) => plain(new Date().toISOString(), ...a); // every line of storage/logs/pad-relay.log gets its time
-const server = createServer(async (req, res) => {
-  if (req.url !== '/') return res.writeHead(404).end();
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+const pad = at => async (req, res) => {
+  if (!at(req.url)) return res.writeHead(404).end();
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); // (the fonts never see the token)
   res.end(await readFile(new URL('../public/pad.html', import.meta.url)));
-});
+};
+const server = createServer(pad(url => url === '/'));
+
+// the Wi-Fi way in: https on PORT+1 on every interface. Anything on the Wi-Fi can reach it, and fake an Origin outside a
+// browser, so the page and its websocket are only at the secret /<token>; no cert, no Wi-Fi way in (Tailscale only)
+const CERTS = process.env.PAD_CERT_DIR || fileURLToPath(new URL('../storage/app/private/pad', import.meta.url)); // (PAD_CERT_DIR: tools/pad's own)
+let lan = null;
+try {
+  const read = f => readFileSync(join(CERTS, f), 'utf8').trim(), host = read('host'), token = read('token');
+  if (!/^[\w-]{22,}$/.test(token)) throw new Error('token is not 128-bit base64url - npm run pad:cert');
+  const origin = `https://${host}:${PORT + 1}`, path = Buffer.from(`/${token}`);
+  const at = url => Buffer.byteLength(url) === path.length && timingSafeEqual(Buffer.from(url), path); // (constant time)
+  lan = { origin, link: `${origin}/${token}`, at, server: createHttps({ key: read('server.key'), cert: read('server.crt') }, pad(at)) };
+} catch (e) { if (e.code !== 'ENOENT') console.log(`no wi-fi link: ${e.message}`); }
 
 const run = (cmd, args) => new Promise(ok => execFile(cmd, args, (err, out) => ok(err ? '' : out)));
 const tailscale = () => run('tailscale', ['status', '--json']).then(JSON.parse).catch(() => ({})); // (nothing, or not JSON: off)
-// the phone's address: makes sure tailscale serves this relay (a no-op once it does) and copies the link to the
-// clipboard, which Universal Clipboard hands to the iPhone. Null while Tailscale is off
+// the phone's address: the Wi-Fi link once there's one, else Tailscale's. While Tailscale is up it's kept serving this
+// relay either way (a no-op once it does) - the way in when the Wi-Fi one won't do. The link goes on the clipboard,
+// which Universal Clipboard hands to the iPhone. Null with neither
 async function phoneLink() {
-  const status = await tailscale();
-  if (status.BackendState !== 'Running') return null;
-  await run('tailscale', ['serve', '--bg', String(PORT)]);
-  const url = `https://${status.Self.DNSName.replace(/\.$/, '')}/`;
-  execFile('pbcopy').stdin.end(url);
+  const status = await tailscale(), up = status.BackendState === 'Running';
+  if (up) await run('tailscale', ['serve', '--bg', String(PORT)]);
+  const url = lan?.server.listening ? lan.link : up ? `https://${status.Self.DNSName.replace(/\.$/, '')}/` : null;
+  if (url) execFile('pbcopy').stdin.end(url);
   return url;
 }
 
@@ -114,14 +132,17 @@ const PHONE = new RegExp(String.raw`^(https://[\w-]+\.[\w-]+\.ts\.net|http://loc
 // phone opens it - at this Mac's own tailnet name, not any *.ts.net (anyone can put a page up there with Funnel)
 const LOCAL = new RegExp(String.raw`^https?://(sim-app\.test|localhost:${PORT})$`);
 let tailnetName = null;
-async function allowed(origin) {
+async function allowed(origin, req) {
+  if (req.socket.encrypted) return origin === lan.origin; // (the Wi-Fi way in: only the pad, as the phone opens it there)
   if (LOCAL.test(origin)) return true;
   if (!/^https:\/\/[\w-]+\.[\w-]+\.ts\.net$/.test(origin)) return false;
   // (asked again on a miss: Tailscale may have come up, or the Mac been renamed, since the last time)
   if (origin !== `https://${tailnetName}`) tailnetName = (await tailscale()).Self?.DNSName?.replace(/\.$/, '');
   return origin === `https://${tailnetName}`;
 }
-const wss = new WebSocketServer({ server, verifyClient: ({ origin }, done) => allowed(origin).then(ok => { if (!ok) console.log(`refused ${origin}`); done(ok); }) });
+const wss = new WebSocketServer({ server, verifyClient: ({ origin, req }, done) => allowed(origin, req).then(ok => { if (!ok) console.log(`refused ${origin}`); done(ok); }) });
+// (the same wss, so a phone in either way reaches the drive page; a wrong path is cut off before the handshake)
+lan?.server.on('upgrade', (req, socket, head) => lan.at(req.url) ? wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req)) : socket.destroy());
 
 // what became of each connection, for working out why the pad drops: a line each in the log, and the last 100 on the
 // drive page's Settings › Pad - all of them when it connects ({ padEvents }), then each as it happens
@@ -175,3 +196,5 @@ wss.on('connection', async (ws, req) => {
   if (kind === 'drive') ws.send(JSON.stringify({ phone: await phoneLink() }));
 });
 server.listen(PORT, '127.0.0.1', () => logEvent('relay-start'));
+// (a Wi-Fi side that can't start leaves the rest running, and the phone link stays Tailscale's)
+lan?.server.on('error', e => console.log(`no wi-fi link: ${e.message}`)).listen(PORT + 1, () => console.log(`wi-fi link on :${PORT + 1}`));

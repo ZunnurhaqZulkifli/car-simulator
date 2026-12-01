@@ -18,8 +18,8 @@
       <div class="garage-rule"></div>
     </header>
 
-    {{-- the cars public/drive.html has a 3D model for (its CARS): Start drives them there, the others open their gauges --}}
-    @php($drivable = ['bmw-x1-xdrive20d', 'bmw-m3-touring', 'bmw-m5-cs', 'bmw-140i', 'bmw-320d', 'bmw-550d-mk2', 'bmw-530e', 'bmw-m5-e60', 'porsche-911-gt3-rs', 'bmw-335i-e90', 'honda-nsx-r', 'nissan-gt-r-nismo', 'audi-rs6-avant', 'bmw-m3-f80', 'bmw-x3-m40i'])
+    {{-- the cars drive.html has a 3D model for - a file each in public/js/drive/cars/, named by slug: Start drives them there, the others open their gauges --}}
+    @php($drivable = collect(glob(public_path('js/drive/cars/*.js')))->map(fn ($f) => basename($f, '.js'))->diff(['index', 'registry'])->all())
     <div class="garage-grid">
       @foreach($cars as $car)
         @php($chips = collect(explode('·', $car->subtitle ?? ''))->map(fn ($c) => trim($c))->filter())

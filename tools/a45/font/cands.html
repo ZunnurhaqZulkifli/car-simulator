@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<!-- italic candidates for the MBUX AMG dial numerals; compared beside the photo crop (render: chrome --headless --screenshot) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,400;1,500;1,600&family=Saira:ital,wdth,wght@1,75..125,300..700&family=Titillium+Web:ital,wght@1,400;1,600&family=Kanit:ital,wght@1,400;1,500&family=Quantico:ital,wght@1,400;1,700&family=Barlow+Semi+Condensed:ital,wght@1,500;1,600&family=Asap+Condensed:ital,wght@1,500&family=Rubik:ital,wght@1,400;1,500&family=Fira+Sans+Condensed:ital,wght@1,500&family=Sarabun:ital,wght@1,500&display=block">
+<style>body{margin:0;background:#0e1518;color:#f5b21e;font-size:64px;padding:10px}
+.r{display:flex;align-items:center;gap:26px;height:84px;white-space:nowrap}.l{font:14px Arial;color:#8a9;width:240px}
+img{height:76px;image-rendering:auto}</style></head><body>
+<div class="r"><span class="l">photo (design frame, x4)</span><img src="ref_300.png"><img src="ref_120.png"><img src="ref_237.png"></div>
+<script>
+const C = [['Exo 2',500,'normal'],['Exo 2',600,'normal'],['Saira',500,'100%'],['Saira',500,'87.5%'],['Saira',600,'87.5%'],['Saira',500,'80%'],['Titillium Web',600,'normal'],['Kanit',400,'normal'],['Quantico',400,'normal'],['Barlow Semi Condensed',500,'normal'],['Asap Condensed',500,'normal'],['Rubik',400,'normal'],['Fira Sans Condensed',500,'normal'],['Sarabun',500,'normal']];
+for (const [f,w,s] of C){ const d=document.createElement('div'); d.className='r'; d.innerHTML=`<span class="l">${f} ${w} ${s}</span>`;
+  for (const t of ['300','120','2 3 7']){ const e=document.createElement('span'); e.textContent=t; e.style.cssText=`font-family:"${f}";font-weight:${w};font-style:italic;font-stretch:${s}`; d.appendChild(e);} document.body.appendChild(d);}
+</script></body></html>

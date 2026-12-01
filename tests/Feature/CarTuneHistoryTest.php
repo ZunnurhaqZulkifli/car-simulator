@@ -62,7 +62,7 @@ class CarTuneHistoryTest extends TestCase
         $car->update(['tune' => $this->tune()]);
 
         $this->get('/car/bmw-320d/raw')->assertOk()
-            ->assertSee('js/car-tune.js', false)
+            ->assertSeeInOrder(['js/car-tune-data.js', 'js/car-tune.js'], false) // its data first: car-tune.js throws without it
             ->assertSee('js/car-history.js', false)
             ->assertSee('"turbo":"hybrid"', false);
     }

@@ -1,0 +1,1996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mercedes-AMG A 45 S 4MATIC+ (W177) Instrument Cluster</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,300..800&family=Arimo:wght@400;700&display=swap">
+<style>
+  :root{
+    --white:#ece6ea;
+    --dim:#8c8c90;
+    --amber:#ffa52e;
+    --red:#e60012;
+    --teal:#3fd6c0;
+    /* AMG: the drive program box's orange on the dash, the brand's black and silver round it */
+    --accent:#f08a2c;
+    --accent-soft:rgba(240,138,44,.16);
+    --accent-glow:rgba(240,138,44,.45);
+    --cond:"Arimo","Arial Narrow",Arial,sans-serif;
+    /* the MBUX AMG dial print: an italic, slightly condensed sans - Exo 2 italic, stretched to each figure's measured ink
+       width; the white text: Mercedes' screen sans - Arimo */
+    --dialf:"Exo 2","Arial",sans-serif;
+    --txtf:"Arimo",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; height:100%; background:#000; color:var(--white);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--cond);
+    overflow:hidden;
+  }
+  body{ background:radial-gradient(80% 55% at 50% 0%, #121212 0%, #000 72%); }
+  .page-layout{ display:flex; gap:18px; align-items:flex-start; justify-content:center; width:100%; max-width:1400px; padding:20px 16px; margin:0 auto; }
+  .rig{ flex:0 1 1080px; width:1080px; min-width:0; padding:0; } /* explicit width: an SVG cluster has no intrinsic width to size the page by */
+
+  /* ---------- MBUX widescreen cockpit, AMG "Sport" style: one SVG drawn in the reference photo's own pixel space ---------- */
+  .cluster{
+    position:relative;
+    background:linear-gradient(180deg,#161617 0%,#0a0a0b 100%);
+    border-radius:26px; padding:9px 10px;
+    border:1px solid #2a2a2c;
+    box-shadow:0 30px 70px -30px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .cl-face{ position:relative; }
+  .cl-face > svg{ display:block; width:100%; height:auto; overflow:hidden; border-radius:16px; }
+  /* the screen is dark until the ignition wakes it; the print fades in with it */
+  #cl-screen{ transition:opacity .45s; }
+  .cluster:not(.lit) #cl-screen{ opacity:0; }
+  .mk{ fill:var(--print, #f4c94f); }
+  .num{ fill:#f6cd52; font-family:var(--dialf); font-style:italic; }
+  /* the print glows amber with a red-orange fringe (one filter per print group, not per tick: a filtered mark under a
+     moving needle re-rasters every frame) */
+  .print{ filter:drop-shadow(0 0 1px rgba(232,110,24,.75)) drop-shadow(0 0 3px rgba(240,160,40,.2)); }
+  .txt{ fill:#dcd5da; font-family:var(--txtf); }
+  .txt-dim{ fill:#b2b0b6; font-family:var(--txtf); }
+  .ico{ fill:none; stroke:#a9a7ad; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+  .ndl{ filter:drop-shadow(0 0 2.5px rgba(255,30,30,.9)) drop-shadow(0 0 7px rgba(255,20,30,.5)); }
+  .seg{ transition:fill .25s; }
+  #view-road, #view-amg{ transition:opacity .3s; }
+
+  /* tell-tales: MBUX draws each symbol on the screen, nothing at all until it is lit */
+  .warning-lights{ position:absolute; inset:0; pointer-events:none; }
+  .wl{ position:absolute; width:2.1%; height:5.6%; transform:translate(-50%,-50%); opacity:0; transition:opacity .12s; color:#000; }
+  .wl svg{ width:100%; height:100%; display:block; overflow:visible; }
+  .wl.on-red{ opacity:1; color:#f40a34; filter:drop-shadow(0 0 1.5px rgba(255,20,50,.9)); }
+  .wl.on-amber{ opacity:1; color:#ffae1e; filter:drop-shadow(0 0 1.5px rgba(255,170,30,.9)); }
+  .wl.on-green{ opacity:1; color:#3ee05a; filter:drop-shadow(0 0 1.5px rgba(60,240,80,.85)); }
+  .wl.on-blue{ opacity:1; color:#3e8bff; filter:drop-shadow(0 0 1.5px rgba(70,140,255,.9)); }
+  .wl.blink{ animation: wlBlink 0.5s steps(1) infinite; }
+  @keyframes wlBlink{ 0%,49%{ opacity:1; } 50%,100%{ opacity:.06; } }
+  .wl text{ font-family:Arial,sans-serif; font-weight:700; fill:currentColor; }
+  /* car-service.js appends its service light to this field - the empty corner under the left turn signal */
+  .warning-lights > .wl[title="Service required"]{ left:3.22%; top:16.8%; }
+
+  /* ---------- drive deck: start button, accelerator + brake, the DCT selector and paddles, M, lights, ECO ---------- */
+  .deck{
+    position:relative; margin-top:14px; padding:12px 14px;
+    background:linear-gradient(180deg,#141414 0%,#090909 100%);
+    border:1px solid #262628; border-radius:16px;
+    display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px;
+  }
+  .deck::before{ content:""; position:absolute; left:28px; right:28px; top:-1px; height:2px; border-radius:2px;
+    background:linear-gradient(90deg,transparent,#c9c9cf 30%,#c9c9cf 70%,transparent); opacity:.5; }
+  .deck-col{ display:flex; flex-direction:column; gap:6px; }
+  .deck-label, .deck-throttle label{ font-size:.52rem; letter-spacing:.2em; text-transform:uppercase; color:var(--dim); display:flex; justify-content:space-between; gap:8px; }
+  .deck-throttle{ flex:0 1 200px; min-width:170px; }
+  .deck-row{ display:flex; gap:6px; align-items:center; }
+  /* the W177's ENGINE START STOP button: black, a chrome ring, the lettering lit */
+  .start-btn{
+    width:62px; height:62px; flex:none; border-radius:50%; padding:0; position:relative;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    background:radial-gradient(circle at 50% 35%, #2a2a2d 0%, #0c0c0d 75%);
+    border:2px solid #3c3c40; color:#d9d9de; font-size:.4rem; letter-spacing:.14em; line-height:1.15;
+    box-shadow:0 0 0 3px #0b0b0c, 0 0 0 5px #a9a9b0, 0 8px 18px -8px #000;
+  }
+  .start-btn::after{ content:""; position:absolute; bottom:9px; width:5px; height:5px; border-radius:50%; background:#2a0a0a; }
+  .start-btn .sb-mid{ font-size:.5rem; font-weight:800; color:#fff; }
+  .start-btn.on::after{ background:#ffb21e; box-shadow:0 0 6px #ffb21e; }
+  .start-btn.active::after{ background:#3cff5a; box-shadow:0 0 6px #3cff5a; }
+  .start-btn.active{ border-color:#7a7a80; color:#fff; }
+  .start-btn.busy{ animation:sbPulse .5s ease-in-out infinite alternate; }
+  @keyframes sbPulse{ to{ box-shadow:0 0 0 3px #0b0b0c, 0 0 0 5px var(--amber), 0 0 18px -2px rgba(255,157,46,.6); } }
+  input[type=range]{ -webkit-appearance:none; appearance:none; width:100%; height:5px; border-radius:3px; background:linear-gradient(90deg, var(--accent) var(--pct,0%), #232326 var(--pct,0%)); }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--white); border:3px solid var(--accent); cursor:pointer; margin-top:-6px; }
+  input[type=range]::-moz-range-thumb{ width:12px; height:12px; border-radius:50%; background:var(--white); border:3px solid var(--accent); cursor:pointer; }
+  button{ font-family:inherit; font-size:.58rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; padding:8px 11px; border-radius:8px; border:1px solid #2c2c30; background:#161618; color:var(--dim); cursor:pointer; transition:.16s; }
+  button:hover{ color:var(--white); border-color:#47474c; }
+  button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  button:active{ transform:scale(.96); }
+  .seg-b{ display:flex; border:1px solid #2c2c30; border-radius:9px; overflow:hidden; }
+  .seg-b button{ border:0; border-right:1px solid #232326; border-radius:0; background:#101012; }
+  .seg-b button:last-child{ border-right:0; }
+  .seg-b button.active{ color:#111; background:var(--accent); }
+  button.brake-btn{ background:#241315; border-color:#5a1f19; color:#ff9a92; }
+  button.brake-btn:active{ border-color:var(--red); }
+  button.lights-btn.active{ color:#04140a; background:#3ddc6a; border-color:#3ddc6a; }
+  button.highbeam-btn.active{ color:#00101f; background:#4fa8ff; border-color:#4fa8ff; }
+  button.m-btn.active{ color:#111; background:#ececf0; border-color:#ececf0; }
+  /* ECO start/stop: an "A" in a circling arrow, its LED green while the system is on */
+  button.ss-btn{ display:flex; align-items:center; gap:6px; }
+  button.ss-btn svg{ width:16px; height:16px; }
+  button.ss-btn.on{ color:#7ff0a8; border-color:#2f7a4a; }
+  .keys{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; margin-top:10px; font-size:.6rem; color:#5d5d62; }
+  .keys kbd{ display:inline-block; min-width:18px; padding:2px 5px; margin-right:3px; border-radius:4px; border:1px solid #2c2c30; border-bottom-width:2px; background:#111113; color:#aaaab0; font:700 .58rem/1.2 var(--cond); text-align:center; }
+  .mute-fab{
+    position:fixed; right:70px; bottom:16px; width:44px; height:44px; border-radius:50%;
+    border:1px solid #2a2a2a; background:#131313; color:#c9c9c9; cursor:pointer; z-index:2147483000;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px -6px rgba(0,0,0,.7);
+    transition:color .15s, border-color .15s; padding:0;
+  }
+  .mute-fab:hover{ color:#fff; border-color:var(--accent); }
+  .mute-fab.muted{ color:var(--red); border-color:var(--red); }
+  .mute-fab svg{ width:20px; height:20px; }
+
+  /* ---------- dyno + telemetry ---------- */
+  .dyno-panel{ margin-top:16px; padding:18px 20px 20px; background:#0a0a0a; border:1px solid #1c1c1c; border-radius:14px; }
+  .dyno-title-row{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
+  .dyno-title{ font-size:.72rem; font-weight:700; letter-spacing:.08em; color:#c7c7cc; text-transform:uppercase; margin-bottom:0; }
+  .dyno-svg{ width:100%; height:auto; display:block; }
+  .dyno-content-row{ display:flex; gap:16px; align-items:flex-start; }
+  .dyno-content-row > .dyno-svg{ flex:1 1 auto; min-width:0; }
+  .telemetry-grid{ flex:0 0 260px; width:260px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .telemetry-card{ background:#0a0a0a; border:1px solid #1c1c1c; border-radius:10px; padding:10px 10px 8px; text-align:center; }
+  .telemetry-title{ font-size:.56rem; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin-bottom:2px; }
+  .telemetry-value{ font-family:"Courier New", monospace; font-weight:700; font-size:.85rem; color:#f4f6f8; margin-bottom:4px; }
+  .telemetry-svg{ width:100%; height:auto; display:block; }
+  .dyno-readout{ text-align:center; font-family:"Courier New", monospace; font-size:.72rem; color:var(--dim); margin-top:4px; letter-spacing:.03em; }
+  .dyno-hidden{ display:none; }
+  .dyno-panel.dyno-collapsed{ display:none; }
+  .dyno-toggle-btn{
+    position:fixed; left:16px; bottom:16px; width:44px; height:44px; border-radius:50%;
+    border:1px solid #2a2a2a; background:#131313; color:#c9c9c9; cursor:pointer; z-index:2147483000;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px -6px rgba(0,0,0,.7);
+    transition:color .15s, border-color .15s; padding:0;
+  }
+  .dyno-toggle-btn:hover{ color:#fff; border-color:var(--red); }
+  .dyno-toggle-btn.active{ color:var(--red); border-color:var(--red); }
+  .dyno-toggle-btn svg{ width:20px; height:20px; }
+  .dyno-title-actions{ display:flex; gap:8px; align-items:center; }
+  .dyno-close{ background:none; border:none; color:var(--dim); font-size:1.15rem; line-height:1; cursor:pointer; padding:2px 8px; }
+  .dyno-close:hover{ color:var(--white); }
+
+  /* ---------- side panel: model / setup / DYNAMIC SELECT / live data ---------- */
+  .side-panel{
+    flex:0 0 288px; width:288px;
+    background:linear-gradient(180deg,#101010 0%,#080808 100%); border:1px solid #26262a; border-radius:18px;
+    padding:14px 14px 16px;
+    box-shadow:0 0 34px -22px var(--accent-glow);
+    /* taller than most windows: cap it and let car-service.js's scroller scroll */
+    max-height:calc(100vh - 40px); display:flex; flex-direction:column; overflow:hidden;
+  }
+  .side-panel > .cs-scroller{ flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; margin-right:-8px; padding-right:8px; scrollbar-width:thin; scrollbar-color:#2a2a2e transparent; }
+  .sp-model{ font:italic 600 1.05rem/1 var(--dialf); letter-spacing:.02em; display:flex; align-items:center; gap:8px; color:var(--white); flex-wrap:wrap; }
+  /* the AMG badge: the slashes and the wide letters in chrome */
+  .sp-model .amg-badge{ height:15px; width:auto; }
+  .sp-model span.sub{ font:400 .74rem var(--cond); color:var(--dim); letter-spacing:.06em; }
+  .sp-spec{ font-size:.6rem; color:var(--dim); margin:7px 0 2px; line-height:1.5; }
+  #map-group{ flex-wrap:nowrap; }
+  #map-group .tune-btns{ flex:none; }
+  .map-name{ font-size:.56rem; color:#c7c7cc; letter-spacing:.06em; margin-left:auto; text-align:right; white-space:nowrap; line-height:1.35; }
+  .map-mods{ font-size:.56rem; color:var(--dim); line-height:1.45; margin:-4px 0 10px; }
+  .map-name small{ display:block; color:var(--dim); font-size:.5rem; letter-spacing:.14em; text-transform:uppercase; }
+  .tuning-section{ margin-top:12px; padding-top:12px; border-top:1px solid #1d1d20; }
+  .tuning-label{ font-size:.56rem; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); margin-bottom:8px; }
+  .tune-row{ display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  .tune-row:last-child{ margin-bottom:0; }
+  .tune-label{ font-size:.52rem; letter-spacing:.16em; text-transform:uppercase; color:var(--dim); min-width:46px; }
+  .tune-btns{ display:flex; gap:6px; flex-wrap:wrap; }
+  .num-btn{ width:30px; height:30px; padding:0; border-radius:8px; border:1.5px solid #3a3a40; background:transparent; color:var(--dim); font-size:.82rem; font-weight:800; cursor:pointer; transition:.16s; }
+  .num-btn:hover{ color:var(--white); border-color:#5a5a62; }
+  .num-btn.active{ color:#fff; border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 12px -4px var(--accent); }
+  .icon-btn{ width:30px; height:30px; padding:0; border-radius:8px; border:1px solid #2c2c30; background:#161618; color:var(--dim); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:.16s; margin-left:auto; }
+  .icon-btn:hover{ color:var(--white); border-color:var(--accent); }
+  .icon-btn.active{ color:#7ff0a8; border-color:#33d17a; }
+  .icon-btn svg{ width:15px; height:15px; }
+  .tuning-bar-track{ flex:1; height:6px; border-radius:3px; background:#1a1a1d; overflow:hidden; }
+  .tuning-bar-fill{ height:100%; background:linear-gradient(90deg,#33d17a,var(--amber),var(--red)); border-radius:3px; transition:width .3s ease; }
+  .tuning-bar-fill.fill-fuel{ background:linear-gradient(90deg,#c9c9ce,#f4f4f2); }
+  .tune-pct{ font-size:.58rem; color:var(--dim); font-family:"Courier New", monospace; min-width:30px; text-align:right; }
+  .seg-b.sm{ flex:1; }
+  .seg-b.sm button{ flex:1; padding:7px 4px; }
+
+  /* the MBUX AMG menu (engine data, SETUP), drawn as the readout the other cars carry */
+  .led-multi-panel{ margin-top:4px; background:#050506; border:1px solid #2a2a2e; border-radius:8px; padding:9px 12px; display:grid; grid-template-columns:auto 1fr; gap:5px 10px; align-items:center; box-shadow:inset 0 2px 0 -1px #f6cd52; }
+  .led-multi-panel .lm-label{ font:italic 500 .56rem var(--dialf); letter-spacing:.12em; color:#9c9a9e; }
+  .led-multi-panel .lm-val{ font-family:var(--txtf); font-weight:700; font-size:.86rem; color:#eeeaec; text-align:right; letter-spacing:.02em; }
+  .led-multi-panel .lm-val.hot{ color:#ff6a4a; }
+  .led-multi-panel .lm-val.cold{ color:#6fb8ff; }
+</style>
+</head>
+<body>
+<div class="page-layout">
+<div class="rig">
+  <div class="cluster">
+    <div class="cl-face">
+      <svg viewBox="252 405 1490 565" id="cl-svg" aria-label="Mercedes-AMG A 45 S (W177) instrument cluster">
+        <defs>
+          <!-- the dial face: dark teal, a touch lighter toward the rim -->
+          <radialGradient id="faceG" cx="0" cy="0" r="259" gradientUnits="userSpaceOnUse">
+            <stop offset=".5" stop-color="#0b1113"/><stop offset=".72" stop-color="#0f191c"/><stop offset=".93" stop-color="#132126"/><stop offset="1" stop-color="#0c1417"/>
+          </radialGradient>
+          <!-- the face catches the light up top and to the left -->
+          <linearGradient id="sheenG" x1=".1" y1="0" x2=".55" y2="1">
+            <stop offset="0" stop-color="#bfe4ea" stop-opacity=".09"/><stop offset=".5" stop-color="#bfe4ea" stop-opacity=".015"/><stop offset="1" stop-color="#000" stop-opacity=".2"/>
+          </linearGradient>
+          <!-- the black centre bowl, a soft lighter ring through its middle -->
+          <radialGradient id="bowlG" cx="0" cy="0" r="130" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#0b0b0d"/><stop offset=".35" stop-color="#08090a"/><stop offset=".62" stop-color="#141518"/><stop offset=".86" stop-color="#090a0b"/><stop offset="1" stop-color="#060607"/>
+          </radialGradient>
+          <!-- the hub: a black ball with a specular highlight up top -->
+          <radialGradient id="hubG" cx="45%" cy="38%" r="60%">
+            <stop offset="0" stop-color="#d4dadb"/><stop offset=".18" stop-color="#8a9395"/><stop offset=".42" stop-color="#2a2d2f"/><stop offset=".75" stop-color="#0e0f10"/><stop offset="1" stop-color="#070708"/>
+          </radialGradient>
+          <!-- the satin rim -->
+          <linearGradient id="rimG" x1=".85" y1="0" x2=".15" y2="1">
+            <stop offset="0" stop-color="#a9b4b7"/><stop offset=".4" stop-color="#7f8b8f"/><stop offset=".75" stop-color="#4f5a5e"/><stop offset="1" stop-color="#3a4447"/>
+          </linearGradient>
+          <!-- the needle's light trail: brightest out by the scale -->
+          <radialGradient id="trailG" cx="0" cy="0" r="258" gradientUnits="userSpaceOnUse">
+            <stop offset=".5" stop-color="#ff1e2c" stop-opacity="0"/><stop offset=".56" stop-color="#ff1e2c" stop-opacity=".05"/><stop offset=".78" stop-color="#ff2a30" stop-opacity=".18"/><stop offset=".95" stop-color="#ff3a34" stop-opacity=".55"/><stop offset=".99" stop-color="#ff3a34" stop-opacity=".3"/><stop offset="1" stop-color="#ff3a34" stop-opacity="0"/>
+          </radialGradient>
+          <!-- the needle: white-hot by the hub, red out to the tip -->
+          <linearGradient id="ndlG" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stop-color="#ffd0b0"/><stop offset=".12" stop-color="#ff7a5a"/><stop offset=".35" stop-color="#ff3238"/><stop offset="1" stop-color="#ff1a2a"/>
+          </linearGradient>
+          <linearGradient id="chromeG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f0eef2"/><stop offset=".45" stop-color="#b9b6bc"/><stop offset=".55" stop-color="#8d8a90"/><stop offset="1" stop-color="#d3d0d6"/>
+          </linearGradient>
+          <linearGradient id="sepG" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#c8ccd0" stop-opacity="0"/><stop offset=".3" stop-color="#c8ccd0" stop-opacity=".7"/><stop offset=".5" stop-color="#e8ecef"/><stop offset=".7" stop-color="#c8ccd0" stop-opacity=".7"/><stop offset="1" stop-color="#c8ccd0" stop-opacity="0"/>
+          </linearGradient>
+          <!-- the road view: the sky's teal glow down to the horizon, the floor lit under it, the red trip rules -->
+          <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#0c1018" stop-opacity="0"/><stop offset=".55" stop-color="#0c121c" stop-opacity=".8"/><stop offset=".88" stop-color="#0f2026"/><stop offset="1" stop-color="#22474f"/>
+          </linearGradient>
+          <radialGradient id="floorG" cx="992" cy="740" r="260" gradientUnits="userSpaceOnUse" gradientTransform="translate(992 740) scale(1 .6) translate(-992 -740)">
+            <stop offset="0" stop-color="#16323a"/><stop offset=".4" stop-color="#10252c"/><stop offset=".75" stop-color="#09151a"/><stop offset="1" stop-color="#05090b" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="horizG" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#6fb0bc" stop-opacity="0"/><stop offset=".25" stop-color="#6fb0bc" stop-opacity=".55"/><stop offset=".5" stop-color="#a9d4dc"/><stop offset=".75" stop-color="#6fb0bc" stop-opacity=".55"/><stop offset="1" stop-color="#6fb0bc" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="ruleL" x1="889" y1="0" x2="971" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ff1630" stop-opacity="0"/><stop offset=".55" stop-color="#ff1630"/><stop offset=".92" stop-color="#ff5a60"/><stop offset="1" stop-color="#ffb0b0"/>
+          </linearGradient>
+          <linearGradient id="ruleR" x1="1096" y1="0" x2="1015" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ff1630" stop-opacity="0"/><stop offset=".55" stop-color="#ff1630"/><stop offset=".92" stop-color="#ff5a60"/><stop offset="1" stop-color="#ffb0b0"/>
+          </linearGradient>
+          <linearGradient id="roadL" x1="972" y1="672" x2="760" y2="832" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#a8dbe4" stop-opacity="0"/><stop offset=".3" stop-color="#a8dbe4" stop-opacity=".12"/><stop offset=".5" stop-color="#b8e4ec" stop-opacity=".75"/><stop offset=".75" stop-color="#7fb4c0" stop-opacity=".45"/><stop offset="1" stop-color="#5f98a4" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="roadR" x1="1012" y1="672" x2="1224" y2="832" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#a8dbe4" stop-opacity="0"/><stop offset=".3" stop-color="#a8dbe4" stop-opacity=".12"/><stop offset=".5" stop-color="#b8e4ec" stop-opacity=".75"/><stop offset=".75" stop-color="#7fb4c0" stop-opacity=".45"/><stop offset="1" stop-color="#5f98a4" stop-opacity="0"/>
+          </linearGradient>
+          <!-- the AMG menu's bars: a cool outline, the value filled white -->
+          <linearGradient id="barG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f4f2f6"/><stop offset="1" stop-color="#b8b6bc"/>
+          </linearGradient>
+          <pattern id="weave" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+            <rect width="6" height="6" fill="none"/><path d="M0,0 H6 M0,3 H6" stroke="#9fd0da" stroke-width=".5" stroke-opacity=".05"/>
+          </pattern>
+          <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
+          <filter id="ruleGlow" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+
+        <!-- the black glass -->
+        <rect x="252" y="405" width="1490" height="565" fill="#020203"/>
+        <g id="cl-screen">
+          <!-- CENTRE, road view (the reference photo): trip and odometer over the horizon, the lit road under it -->
+          <g id="view-road">
+            <rect x="770" y="560" width="445" height="106" fill="url(#skyG)"/>
+            <path d="M752,666 H1232 V882 H752 Z" fill="url(#floorG)" opacity=".45"/>
+            <path d="M972,668 L700,872 H1284 L1012,668 Z" fill="url(#floorG)"/>
+            <path d="M752,666 H1232 V882 H752 Z" fill="url(#weave)"/>
+            <path d="M972,672 L760,832" stroke="url(#roadL)" stroke-width="3" filter="url(#ruleGlow)"/>
+            <path d="M1012,672 L1224,832" stroke="url(#roadR)" stroke-width="3" filter="url(#ruleGlow)"/>
+            <rect x="818" y="662.6" width="348" height="3" fill="url(#horizG)" filter="url(#soft)"/>
+            <rect x="840" y="664.8" width="304" height="1.2" fill="url(#horizG)" opacity=".8"/>
+            <rect x="889" y="664.8" width="82" height="3.4" rx="1.7" fill="url(#ruleL)" filter="url(#ruleGlow)"/>
+            <rect x="1015" y="664.8" width="81" height="3.4" rx="1.7" fill="url(#ruleR)" filter="url(#ruleGlow)"/>
+            <g id="road-txt"></g>
+          </g>
+          <!-- CENTRE, AMG view (the second photo): the AMG menu's engine data - boost min-max, kW and Nm, live -->
+          <g id="view-amg" opacity="0">
+            <path d="M752,666 H1232 V882 H752 Z" fill="url(#floorG)" opacity=".55"/>
+            <rect x="783" y="567" width="396" height="1.6" fill="url(#sepG)" opacity=".55"/>
+            <g id="amg-boost">
+              <rect x="830.5" y="633.5" width="316" height="33" rx="3" fill="#2b3d44" fill-opacity=".5" stroke="#93a2a8" stroke-width="2"/>
+              <rect id="boost-fill" x="833" y="636" width="0" height="28" rx="2" fill="url(#barG)"/>
+              <path d="M909.5,636 V664 M988.5,636 V664 M1067.5,636 V664" stroke="#93a2a8" stroke-width="2"/>
+              <rect id="boost-mark" x="830.5" y="633.5" width="6" height="33" rx="2" fill="#ff2a30"/>
+            </g>
+            <g id="amg-kw">
+              <rect x="899.5" y="721.5" width="186" height="23" rx="3" fill="#2b3d44" fill-opacity=".5" stroke="#93a2a8" stroke-width="2"/>
+              <rect id="kw-fill" x="902" y="724" width="0" height="18" rx="2" fill="url(#barG)"/>
+              <rect x="896" y="719.5" width="6" height="27" rx="2" fill="#eceaee"/>
+            </g>
+            <g id="amg-nm">
+              <rect x="899.5" y="785.5" width="186" height="23" rx="3" fill="#2b3d44" fill-opacity=".5" stroke="#93a2a8" stroke-width="2"/>
+              <rect id="nm-fill" x="902" y="788" width="0" height="18" rx="2" fill="url(#barG)"/>
+              <rect x="896" y="783.5" width="6" height="27" rx="2" fill="#eceaee"/>
+            </g>
+            <g id="amg-txt"></g>
+          </g>
+
+          <!-- SPEEDOMETER 0-300 km/h and TACHOMETER 0-8 x1000/min: built in their own round frames (each dial's ticks
+               fitted as an ellipse and un-squashed), centred where the photo has them -->
+          <g id="speedo" transform="translate(538.74,687.56)"></g>
+          <g id="tach" transform="translate(1443.95,695.90)"></g>
+
+          <!-- TOP ROW: outside temperature, the speed limit assist, the clock; the digital speed under it -->
+          <g id="top-txt"></g>
+          <path class="ico" id="limit-ico" d=""/>
+          <rect x="902" y="545.8" width="188" height="2.4" fill="url(#sepG)"/>
+          <g id="dspeed"></g>
+
+          <!-- BOTTOM: the AMG badge, lane keeping, the transmission column and the DYNAMIC SELECT program -->
+          <g id="amg-logo"></g>
+          <g id="lane-ico" class="ico" stroke-width="2.2"></g>
+          <g id="gear-col"></g>
+          <g id="gear-box">
+            <rect id="gear-box-r" x="1189" y="894" width="43" height="29" rx="4" fill="#0f191c" stroke="#c9d0d2" stroke-width="2"/>
+            <text id="gear-box-t" class="txt" x="1210.5" y="917" text-anchor="middle" font-size="24" font-weight="700">P</text>
+            <path id="up-arrow" d="M1203,889 L1210.5,882 L1218,889" fill="none" stroke="#ff3a30" stroke-width="2.6" stroke-linecap="round" opacity="0"/>
+          </g>
+          <g id="prog-box">
+            <rect id="prog-box-r" x="1253" y="922" width="40" height="31" rx="3" fill="#0d0b09" stroke="#f59036" stroke-width="2.4"/>
+            <text id="prog-box-t" class="txt" x="1273" y="946.4" text-anchor="middle" font-size="25" font-weight="400" fill="#eeeae6">S</text>
+          </g>
+          <!-- key-on / message line over the digital speed's place -->
+          <text id="msg" class="txt" x="992" y="606" text-anchor="middle" font-size="21" opacity="0"></text>
+        </g>
+      </svg>
+
+      <div class="warning-lights">
+        <!-- turn signals in the empty top corners (drive.html lights these: data-turn) -->
+        <div class="wl" data-turn="1" title="Left turn signal" style="left:3.22%;top:7.96%"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 12l9-8v5h11v6H11v5z"/></svg></div>
+        <div class="wl" data-turn="-1" title="Right turn signal" style="left:96.78%;top:7.96%"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M22 12l-9-8v5H2v6h11v5z"/></svg></div>
+        <!-- left of the speedometer: the seat belt where the photos show it, the restraint system, lights -->
+        <div class="wl" id="wl-belt" title="Seat belt" style="left:6.31%;top:86.37%">
+          <svg viewBox="0 0 30 36" fill="currentColor"><circle cx="15" cy="5.5" r="4.2"/><path d="M8 12.5h14l3.4 12.6h-4.2l-.6 9.4h-11l-.6-9.4H4.6z"/><path d="M21.6 11.6L9 28.4" stroke="#000" stroke-width="2.6"/><rect x="11.4" y="27.4" width="7.2" height="3.6" rx="1" fill="#000"/></svg>
+        </div>
+        <div class="wl" id="wl-srs" title="Restraint system" style="left:3.22%;top:86.37%">
+          <svg viewBox="0 0 34 30" fill="currentColor"><circle cx="9" cy="5" r="3.4"/><path d="M5 10.5h7l3.2 7.2h6.6v3.4h-8.6l-3-5.4v10.6H5.6z"/><circle cx="25" cy="10" r="7" opacity=".9"/></svg>
+        </div>
+        <div class="wl" id="wl-elec" title="Electrical fault" style="left:3.22%;top:78.94%">
+          <svg viewBox="0 0 32 22" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="28" height="15" rx="1.5"/><path d="M7 5V2h4v3M21 5V2h4v3M7 12.5h5M20 12.5h5M22.5 10v5"/></svg>
+        </div>
+        <div class="wl" id="wl-lights" title="Low beam" style="left:3.22%;top:94.34%">
+          <svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 4c6 0 10 3.6 10 8s-4 8-10 8z"/><path d="M15 7L5 9M15 12L5 14M15 17L5 19"/></svg>
+        </div>
+        <div class="wl" id="wl-highbeam" title="High beam" style="left:6.31%;top:94.34%">
+          <svg viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M17 3c5.5 0 9 4 9 9s-3.5 9-9 9z"/><path d="M13 6H4M13 10H4M13 14H4M13 18H4"/></svg>
+        </div>
+        <div class="wl" id="wl-fog" title="Rear fog light" style="left:9.40%;top:94.34%">
+          <svg viewBox="0 0 36 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M16 4c-6 0-10 3.6-10 8s4 8 10 8z"/><path d="M21 7h10M21 12h10M21 17h10M27 3c-2 6 2 12 0 18"/></svg>
+        </div>
+        <!-- right of the tachometer: the parking brake where the second photo has it, the brakes, ABS, ESP, engine, tyres -->
+        <div class="wl" id="wl-park" title="Electric parking brake" style="left:94.36%;top:94.87%;width:3.1%">
+          <svg viewBox="0 0 44 30" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="22" cy="15" r="10"/><path d="M8.5 5a15 15 0 0 0 0 20M35.5 5a15 15 0 0 1 0 20" stroke-linecap="round"/><text x="22" y="20" text-anchor="middle" font-size="14" stroke="none">P</text></svg>
+        </div>
+        <div class="wl" id="wl-brake" title="Brakes" style="left:91.28%;top:94.87%;width:2.6%">
+          <svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="20" cy="15" r="10"/><path d="M6.5 5a15 15 0 0 0 0 20M33.5 5a15 15 0 0 1 0 20" stroke-linecap="round"/><path d="M20 9v8" stroke-linecap="round"/><circle cx="20" cy="21" r="1.5" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <div class="wl" id="wl-abs" title="ABS" style="left:97.65%;top:94.87%;width:2.6%">
+          <svg viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="20" cy="14" r="9.5"/><path d="M6.5 5a13.5 13.5 0 0 0 0 18M33.5 5a13.5 13.5 0 0 1 0 18" stroke-linecap="round"/><text x="20" y="17.6" text-anchor="middle" font-size="9.5" stroke="none">ABS</text></svg>
+        </div>
+        <div class="wl" id="wl-escoff" title="ESP OFF" style="left:94.36%;top:86.9%">
+          <svg viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l2-6h14l2 6M7 11h22v5H7zM10 16v2M26 16v2"/><path d="M9 22c2-2 0-3 2-4M18 22c2-2 0-3 2-4M27 22c2-2 0-3 2-4"/><text x="18" y="31.5" text-anchor="middle" font-size="8.5" stroke="none">OFF</text></svg>
+        </div>
+        <div class="wl" id="wl-esc" title="ESP" style="left:97.65%;top:86.9%">
+          <svg viewBox="0 0 34 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 13l2-6h14l2 6M6 13h22v5H6zM9 18v2M25 18v2"/><path d="M8 25c2-2 0-3 2-5M17 25c2-2 0-3 2-5M26 25c2-2 0-3 2-5"/></svg>
+        </div>
+        <div class="wl" id="wl-engine" title="Engine diagnostics" style="left:97.65%;top:78.94%">
+          <svg viewBox="0 0 46 30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M10 7h9V4h-6M19 4h8M23 4v3h6l3 3h4v-4h4v18h-4v-4h-3l-4 4H14l-4-4H6v4H3V10h3v4h4z"/></svg>
+        </div>
+        <div class="wl" id="wl-tpms" title="Tyre pressure monitor" style="left:97.65%;top:70.97%">
+          <svg viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M8 5c-4 4-5 12-1 17h20c4-5 3-13-1-17"/><path d="M5 25h24"/><path d="M17 9v7"/><circle cx="17" cy="19.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="deck">
+    <button class="start-btn" id="power-btn" title="ENGINE START STOP (I) - with the brake held it starts, without it the ignition comes on"><span>ENGINE</span><span class="sb-mid">START</span><span>STOP</span></button>
+    <div class="deck-col deck-throttle">
+      <label>Accelerator <span id="throttle-val">0%</span></label>
+      <input type="range" id="throttle" min="0" max="100" value="0" aria-label="Accelerator">
+      <button class="brake-btn" id="brake-btn">Hold to brake</button>
+    </div>
+    <div class="deck-col">
+      <div class="deck-label">AMG SPEEDSHIFT DCT 8G</div>
+      <div class="deck-row">
+        <div class="seg-b">
+          <button id="trans-p-btn" title="Park (P)">P</button>
+          <button id="trans-r-btn" title="Reverse (R)">R</button>
+          <button id="trans-n-btn" title="Neutral (N)">N</button>
+          <button id="trans-d-btn" title="Drive (K)">D</button>
+        </div>
+        <div class="seg-b">
+          <button id="shift-down-btn" title="Paddle down (Q)">&minus;</button>
+          <button id="shift-up-btn" title="Paddle up (E)">&plus;</button>
+        </div>
+        <button class="m-btn" id="m-btn" title="Manual shifting (M)">M</button>
+      </div>
+    </div>
+    <div class="deck-col">
+      <div class="deck-label">Lights</div>
+      <div class="deck-row">
+        <button class="lights-btn" id="lights-btn" title="Headlights (L)">Lights</button>
+        <button class="highbeam-btn" id="highbeam-btn" title="High beam (H)">High</button>
+        <button class="ss-btn on" id="ss-btn" title="ECO start/stop (X)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19.5 9A8 8 0 1 0 20 13"/><path d="M20 4v5h-5"/><path d="M8.5 16l3.5-9 3.5 9M9.8 13h4.4"/></svg>ECO</button>
+      </div>
+    </div>
+  </div>
+  <div class="keys">
+    <span><kbd>I</kbd>ignition / start</span><span><kbd>W</kbd>accelerate</span><span><kbd>S</kbd>/<kbd>Space</kbd>brake</span>
+    <span><kbd>Q</kbd><kbd>E</kbd>paddles</span><span><kbd>K</kbd>D</span><span><kbd>M</kbd>manual</span><span><kbd>P</kbd><kbd>N</kbd><kbd>R</kbd>selector</span>
+    <span><kbd>1</kbd><kbd>2</kbd>map</span><span><kbd>G</kbd>DYNAMIC SELECT</span><span><kbd>T</kbd>ESP</span><span><kbd>X</kbd>ECO start/stop</span><span><kbd>W</kbd>+<kbd>S</kbd>RACE START</span><span><kbd>F</kbd>cruise <kbd>,</kbd><kbd>.</kbd></span><span><kbd>L</kbd><kbd>H</kbd>lights</span>
+  </div>
+
+  <button class="mute-fab" id="mute-btn" title="Toggle engine sound" aria-label="Toggle engine sound"></button>
+  <button class="dyno-toggle-btn" id="dyno-toggle-btn" title="Dyno chart" aria-label="Toggle dyno chart">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M7 14l3.5-4.5 3 2.5L18 6"/></svg>
+  </button>
+  <div class="dyno-panel dyno-collapsed">
+    <div class="dyno-title-row">
+      <div class="dyno-title">Dyno</div>
+      <div class="dyno-title-actions">
+        <button class="dyno-close" id="dyno-close-btn" aria-label="Close dyno chart">&times;</button>
+      </div>
+    </div>
+    <div id="dyno-graph-wrap" class="dyno-hidden">
+    <div class="dyno-content-row">
+    <svg viewBox="0 0 640 260" class="dyno-svg"><!-- power + torque, drawn by car-dyno.js --></svg>
+    <div class="telemetry-grid">
+      <div class="telemetry-card"><div class="telemetry-title">Engine Temp</div><div class="telemetry-value" id="tele-temp-val">--</div>
+        <svg viewBox="0 0 200 70" class="telemetry-svg"><line x1="6" y1="60" x2="194" y2="60" stroke="#242424"/><line x1="6" y1="35" x2="194" y2="35" stroke="#1c1c1c" stroke-dasharray="2,2"/><polyline id="tele-temp-line" points="" fill="none" stroke="#ff9d2e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="telemetry-card"><div class="telemetry-title">Fuel Consumption</div><div class="telemetry-value" id="tele-cons-val">--</div>
+        <svg viewBox="0 0 200 70" class="telemetry-svg"><line x1="6" y1="60" x2="194" y2="60" stroke="#242424"/><line x1="6" y1="35" x2="194" y2="35" stroke="#1c1c1c" stroke-dasharray="2,2"/><polyline id="tele-cons-line" points="" fill="none" stroke="#33d17a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="telemetry-card"><div class="telemetry-title">Fuel Level</div><div class="telemetry-value" id="tele-fuel-val">--</div>
+        <svg viewBox="0 0 200 70" class="telemetry-svg"><line x1="6" y1="60" x2="194" y2="60" stroke="#242424"/><line x1="6" y1="35" x2="194" y2="35" stroke="#1c1c1c" stroke-dasharray="2,2"/><polyline id="tele-fuel-line" points="" fill="none" stroke="#4fa8ff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="telemetry-card"><div class="telemetry-title">Boost</div><div class="telemetry-value" id="tele-boost-val">--</div>
+        <svg viewBox="0 0 200 70" class="telemetry-svg"><line x1="6" y1="60" x2="194" y2="60" stroke="#242424"/><line x1="6" y1="35" x2="194" y2="35" stroke="#1c1c1c" stroke-dasharray="2,2"/><polyline id="tele-boost-line" points="" fill="none" stroke="var(--red)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="telemetry-card"><div class="telemetry-title">Avg Speed</div><div class="telemetry-value" id="tele-avgspeed-val">--</div>
+        <svg viewBox="0 0 200 70" class="telemetry-svg"><line x1="6" y1="60" x2="194" y2="60" stroke="#242424"/><line x1="6" y1="35" x2="194" y2="35" stroke="#1c1c1c" stroke-dasharray="2,2"/><polyline id="tele-avgspeed-line" points="" fill="none" stroke="#c48cff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="telemetry-card"><div class="telemetry-title">Fuel Used</div><div class="telemetry-value" id="tele-fuelused-val">--</div>
+        <svg viewBox="0 0 200 70" class="telemetry-svg"><line x1="6" y1="60" x2="194" y2="60" stroke="#242424"/><line x1="6" y1="35" x2="194" y2="35" stroke="#1c1c1c" stroke-dasharray="2,2"/><polyline id="tele-fuelused-line" points="" fill="none" stroke="var(--teal)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="telemetry-card"><div class="telemetry-title">Exhaust Gas Temp</div><div class="telemetry-value" id="tele-egr-val">--</div>
+        <svg viewBox="0 0 200 70" class="telemetry-svg"><line x1="6" y1="60" x2="194" y2="60" stroke="#242424"/><line x1="6" y1="35" x2="194" y2="35" stroke="#1c1c1c" stroke-dasharray="2,2"/><polyline id="tele-egr-line" points="" fill="none" stroke="#ff5f3d" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="telemetry-card"><div class="telemetry-title">Oil Pressure</div><div class="telemetry-value" id="tele-oil-val">--</div>
+        <svg viewBox="0 0 200 70" class="telemetry-svg"><line x1="6" y1="60" x2="194" y2="60" stroke="#242424"/><line x1="6" y1="35" x2="194" y2="35" stroke="#1c1c1c" stroke-dasharray="2,2"/><polyline id="tele-oil-line" points="" fill="none" stroke="#e8c34a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+    </div>
+    </div>
+    <div class="dyno-readout" id="dyno-readout">Idle</div>
+    </div>
+  </div>
+</div>
+
+<aside class="side-panel">
+  <div class="sp-model"><svg class="amg-badge" viewBox="0 0 120 15" aria-label="AMG"><g fill="url(#sideChrome)"><path d="M6,0 H10 L4,15 H0Z M13,0 H17 L11,15 H7Z M20,0 H24 L18,15 H14Z M27,0 H31 L25,15 H21Z M34,0 H38 L32,15 H28Z"/><text x="40" y="14.2" font-family="Exo 2" font-style="italic" font-weight="800" font-size="18" textLength="78" lengthAdjust="spacingAndGlyphs">AMG</text></g><defs><linearGradient id="sideChrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f2f6"/><stop offset=".5" stop-color="#a9a6ac"/><stop offset="1" stop-color="#e2e0e4"/></linearGradient></defs></svg> A 45 S 4MATIC+ <span class="sub">W177 facelift &middot; 2024</span></div>
+  <div class="sp-spec">M139 2.0 turbo I4 (one twin-scroll turbo on roller bearings, 2.1 bar) &middot; <span id="spec-power">421 PS @ 6,750 &middot; 500 Nm @ 5,000-5,250</span> &middot; 7,200 cut &middot; AMG SPEEDSHIFT DCT 8G &middot; AMG Performance 4MATIC+ with AMG TORQUE CONTROL &middot; 1,643 kg &middot; 0-100 3.9 s &middot; 270 km/h</div>
+
+  <div class="tuning-section">
+    <div class="tuning-label">Setup</div>
+    <div class="tune-row" id="map-group">
+      <span class="tune-label">Map</span>
+      <div class="tune-btns">
+        <button class="num-btn active" id="map-btn-1" data-map="1" title="Map 1 (1)">1</button>
+        <button class="num-btn" id="map-btn-2" data-map="2" title="Map 2 (2)">2</button>
+      </div>
+      <span class="map-name" id="map-name"></span>
+    </div>
+    <div class="map-mods" id="map-mods"></div>
+    <div class="tune-row">
+      <span class="tune-label">Wear</span>
+      <div class="tuning-bar-track"><div class="tuning-bar-fill" id="wear-bar-fill" style="width:0%;"></div></div>
+      <span class="tune-pct" id="wear-pct">0%</span>
+      <button class="icon-btn" id="repair-btn" title="Repair engine" aria-label="Repair engine">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg>
+      </button>
+    </div>
+    <div class="tune-row">
+      <span class="tune-label">Fuel</span>
+      <div class="tuning-bar-track"><div class="tuning-bar-fill fill-fuel" id="fuel-bar-fill" style="width:100%;"></div></div>
+      <span class="tune-pct" id="fuel-pct">51 L</span>
+      <button class="icon-btn" id="refuel-btn" title="Refuel (hold)" aria-label="Refuel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h13"/><rect x="6" y="6" width="6" height="5"/><path d="M14 8h2.5a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="tuning-section">
+    <div class="tuning-label">AMG DYNAMIC SELECT</div>
+    <div class="tune-row">
+      <div class="seg-b sm" id="mode-seg">
+        <button data-val="slippery" title="Slippery: less power, a flatter torque curve, smooth early shifts (G cycles)">Slip</button>
+        <button data-val="comfort" class="active" title="Comfort: early upshifts, the flap shut, ECO start/stop">C</button>
+        <button data-val="sport" title="Sport: sharper throttle, quicker shifts, blipped downshifts, the flap open">S</button>
+        <button data-val="sportplus" title="Sport+: sharper still, louder blips, cylinder cut on upshifts, a raised idle, crackles">S+</button>
+        <button data-val="race" title="RACE: everything at its most - the quickest shifts, held gears">RACE</button>
+      </div>
+    </div>
+    <div class="tune-row">
+      <span class="tune-label">ESP</span>
+      <div class="seg-b sm" id="dsc-seg" data-sys="ESP">
+        <button data-val="on" class="active" title="ESP on (T cycles)">On</button>
+        <button data-val="dtc" title="ESP SPORT: lets the car slide further before it steps in">Sport</button>
+        <button data-val="off" title="ESP OFF">Off</button>
+      </div>
+    </div>
+    <div class="tune-row">
+      <span class="tune-label">Road</span>
+      <div class="seg-b sm" id="surface-seg">
+        <button data-val="dry" class="active" title="Dry tarmac">Dry</button>
+        <button data-val="wet" title="Wet tarmac">Wet</button>
+        <button data-val="snow" title="Packed snow">Snow</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tuning-section">
+    <div class="tuning-label">Live Data</div>
+    <!-- the MBUX AMG menu: engine data, warm-up and SETUP -->
+    <div class="led-multi-panel">
+      <span class="lm-label">BOOST</span><span class="lm-val" id="boost-readout">-0.60 bar</span>
+      <span class="lm-label">4MATIC+</span><span class="lm-val" id="awd-readout">100 : 0</span>
+      <span class="lm-label">ENGINE OIL</span><span class="lm-val" id="oiltemp-readout">24&deg;C</span>
+      <span class="lm-label">COOLANT</span><span class="lm-val" id="engtemp-readout">24&deg;C</span>
+      <span class="lm-label">POWER</span><span class="lm-val" id="hp-readout">0 kW</span>
+      <span class="lm-label">TORQUE</span><span class="lm-val" id="tq-readout">0 Nm</span>
+      <span class="lm-label">SPEED</span><span class="lm-val"><span id="led-speed-txt">0</span> km/h</span>
+      <span class="lm-label">RPM</span><span class="lm-val"><span id="led-rpm-txt">0</span> rpm</span>
+      <span class="lm-label">GEAR</span><span class="lm-val" id="led-gear-txt">P</span>
+    </div>
+  </div>
+</aside>
+</div>
+
+
+<script>
+(function(){
+  // the shared scripts this page is built on (CarSimController@raw injects them; docs/CAR-PAGES.md): without one, stop and name it
+  for(const [g, f] of [['CarSound', 'car-sound.js'], ['CarGearbox', 'car-gearbox.js']]) if(!window[g]) throw new Error(`${f} didn't load: this car page needs public/js/${f} (window.${g})`);
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = id => document.getElementById(id);
+  function el(tag, attrs){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function polar(cx,cy,r,deg){ const rad=(deg-90)*Math.PI/180; return [cx+r*Math.cos(rad), cy+r*Math.sin(rad)]; }
+  const clamp01 = x => Math.max(0, Math.min(1, x));
+  const f2 = v => v.toFixed(2);
+
+  /* ================= MBUX CLUSTER, AMG "Sport" style =================
+     Drawn in the reference photo's pixel space (DSC5107, at 2000 px wide; the viewBox is the display). The photo sees the
+     screen a little from below, so each dial's tick ends fit an ellipse (rms 0.26 / 0.60 px, 0.961 / 0.964 tall:wide,
+     tilted) rather than a circle: every angle, radius and numeral below was measured in the dial's un-squashed frame
+     (tools/a45/measure), so the dials are round and true while still lying over the photo. Both scales are linear:
+     speedo 0 at 228.60 deg, 0.874 deg per km/h to 300; tach 0 at 230.48 deg, 32.69 deg per 1,000 rpm to 8, red 7-8. */
+  const SPD_A0 = 228.60, SPD_K = 0.87425, TACH_A0 = 230.48, TACH_K = 32.685;
+  const spdAng = v => SPD_A0 + SPD_K*v, tachAng = k => TACH_A0 + TACH_K*k;
+  const SPD_MAX = 303, TACH_MAX = 8.1; // needle travel ends
+  const R_OUT = 254, R_SINGLE = 244.2, R_DOUBLE = 239.2; // tick ends (the doubles are two bars, 6 px apart)
+  // a bar along the ray at angle a, r0 -> r1, w wide, shifted `off` px sideways
+  function bar(g, a, r0, r1, w, cls, off = 0){
+    const u = [Math.sin(a*Math.PI/180), -Math.cos(a*Math.PI/180)], v = [-u[1], u[0]];
+    const p = [[r0,off-w/2],[r1,off-w/2],[r1,off+w/2],[r0,off+w/2]].map(([r,s]) => `${f2(u[0]*r + v[0]*s)},${f2(u[1]*r + v[1]*s)}`);
+    g.appendChild(el('polygon',{points:p.join(' '), class:cls||'mk'}));
+  }
+  // an arc band r0..r1 from a0 to a1 (clockwise), optionally with round ends
+  function bandPath(r0, r1, a0, a1, round){
+    const big = Math.abs(a1 - a0) > 180 ? 1 : 0, sw = a1 > a0 ? 1 : 0, rc = (r1 - r0)/2;
+    const [x0,y0] = polar(0,0,r1,a0), [x1,y1] = polar(0,0,r1,a1), [x2,y2] = polar(0,0,r0,a1), [x3,y3] = polar(0,0,r0,a0);
+    const capE = round & 2 ? `A${rc},${rc} 0 0,${sw} ${f2(x2)},${f2(y2)}` : `L${f2(x2)},${f2(y2)}`;
+    const capS = round & 1 ? `A${rc},${rc} 0 0,${sw} ${f2(x0)},${f2(y0)}` : 'Z';
+    return `M${f2(x0)},${f2(y0)} A${r1},${r1} 0 ${big},${sw} ${f2(x1)},${f2(y1)} ${capE} A${r0},${r0} 0 ${big},${1-sw} ${f2(x3)},${f2(y3)} ${capS}Z`;
+  }
+  function sectorPath(r, a0, a1){ const [x0,y0] = polar(0,0,r,a0), [x1,y1] = polar(0,0,r,a1); return `M0,0 L${f2(x0)},${f2(y0)} A${r},${r} 0 ${a1 - a0 > 180 ? 1 : 0},1 ${f2(x1)},${f2(y1)} Z`; }
+
+  // labels: the ink box is centred on (cx, cy) at an ink height h - measured with canvas once the fonts are in. w: stretched
+  // to the measured ink width. dyn: live text, anchored (start / middle / end) on x with its digits' ink height h
+  const inkCtx = document.createElement('canvas').getContext('2d');
+  const labels = [];
+  function label(g, cx, cy, h, str, cls, o = {}){
+    const t = el('text',{class:cls}); t.textContent = str; g.appendChild(t);
+    const family = o.family || 'Exo 2', weight = o.weight || 400, italic = o.italic ?? family === 'Exo 2';
+    t.style.fontFamily = `"${family}"`; t.style.fontWeight = weight; t.style.fontStyle = italic ? 'italic' : 'normal';
+    labels.push({ t, cx, cy, h, str, w:o.w, sx:o.sx || 1, family, weight, italic, anchor:o.anchor, ref:o.ref });
+    return t;
+  }
+  function placeLabels(){
+    labels.forEach(L => {
+      inkCtx.font = `${L.italic ? 'italic ' : ''}${L.weight} 100px "${L.family}"`;
+      const m = inkCtx.measureText(L.ref || L.str), asc = m.actualBoundingBoxAscent, desc = m.actualBoundingBoxDescent;
+      if(!(asc + desc > 0)) return;
+      const F = L.h/(asc + desc)*100, k = F/100;
+      L.t.setAttribute('font-size', F.toFixed(2));
+      if(L.anchor){ // live text: its digits' ink sits on cy, anchored on cx (w: squeezed so its reference string is that wide)
+        const sxA = L.w ? L.w/((m.actualBoundingBoxLeft + m.actualBoundingBoxRight)*k) : 1;
+        L.t.setAttribute('text-anchor', L.anchor); L.t.setAttribute('x', f2(L.cx)); L.t.setAttribute('y', f2(L.cy + (asc - desc)*k/2));
+        if(L.w) L.t.setAttribute('transform', `translate(${f2(L.cx)},0) scale(${sxA.toFixed(3)},1) translate(${f2(-L.cx)},0)`); return; }
+      const gw = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight)*k, sx = L.w ? Math.max(0.4, L.w/gw) : L.sx;
+      const x0 = -gw*sx/2 + m.actualBoundingBoxLeft*k*sx, y0 = (asc - desc)*k/2;
+      L.t.setAttribute('transform', `translate(${f2(L.cx)},${f2(L.cy)}) translate(${f2(x0)},${f2(y0)}) scale(${sx.toFixed(3)},1)`);
+    });
+  }
+
+  // ---- one dial: face, print, the gauge in its lower window, the needle with its light trail, the hub, the rim ----
+  const NUM_K = 0.93;
+  function buildDial(g, o){
+    g.appendChild(el('circle',{r:271, fill:'#020203'}));
+    g.appendChild(el('circle',{r:258.6, fill:'url(#faceG)'}));
+    g.appendChild(el('circle',{r:258.6, fill:'url(#sheenG)'}));
+    // the face's fine radial grain
+    let d = ''; for(let a = 0; a < 360; a += 2.5){ const [x0,y0] = polar(0,0,133,a), [x1,y1] = polar(0,0,256,a); d += `M${f2(x0)},${f2(y0)}L${f2(x1)},${f2(y1)}`; }
+    g.appendChild(el('path',{d, stroke:'#bfe6ee', 'stroke-width':.7, 'stroke-opacity':.045}));
+    g.appendChild(el('circle',{r:130, fill:'url(#bowlG)'}));
+    g.appendChild(el('circle',{r:130.8, fill:'none', stroke:'#26393f', 'stroke-width':1.6}));
+    // the gauge window cut into the bottom of the face: dark, a fine grey outline
+    g.appendChild(el('path',{d:'M-174,186.5 L-125,163 Q-112,156.5 -98,156.5 L98,156.5 Q112,156.5 125,163 L174,186.5 A255,255 0 0,1 -174,186.5 Z', fill:'#050708', 'fill-opacity':.94, stroke:'#384246', 'stroke-width':1.4}));
+    // the light trail: wedges fading back from the needle, clipped to the scale so nothing shows before its start
+    const clipId = o.id + '-clip', cp = el('clipPath',{id:clipId}); cp.appendChild(el('path',{d:sectorPath(262, o.a0, o.a1)})); g.appendChild(cp);
+    const trailWrap = el('g',{'clip-path':`url(#${clipId})`}), trail = el('g',{}); trailWrap.appendChild(trail); g.appendChild(trailWrap);
+    const N = 18, STEP = 2.6;
+    for(let i = 0; i < N; i++) trail.appendChild(el('path',{d:bandPath(132, 257, -STEP*(i + 1), -STEP*i + 0.05, 0), fill:'url(#trailG)', opacity:(0.85*Math.pow(1 - i/N, 1.6)).toFixed(3)}));
+    // and the face's grain lit red in it
+    for(let i = 0; i < 30; i++){ const a = -0.8 - i*1.55, [x0,y0] = polar(0,0,150,a), [x1,y1] = polar(0,0,255,a);
+      trail.appendChild(el('path',{d:`M${f2(x0)},${f2(y0)}L${f2(x1)},${f2(y1)}`, stroke:'#ff3236', 'stroke-width':1, opacity:(0.5*Math.pow(1 - i/30, 1.4)).toFixed(3)})); }
+    // the print: ticks, numerals, the unit
+    const pr = el('g',{class:'print'}); g.appendChild(pr);
+    o.ticks(pr);
+    // NUM_K: drawn a touch under the photo's ink boxes and lighter - Exo 2 inks heavier than the screen's face, so at equal boxes it read bigger
+    o.nums.forEach(([s,x,y,w]) => label(pr, x, y, o.numH*NUM_K, s, 'num', { w:w*NUM_K, weight:300 }));
+    label(pr, o.unit[1], o.unit[2], o.unit[4]*NUM_K, o.unit[0], 'num', { w:o.unit[3]*NUM_K, weight:420 });
+    const red = el('g',{class:'print-r', filter:'drop-shadow(0 0 1.5px rgba(255,30,40,.8))'}); g.appendChild(red);
+    if(o.red) o.red(red);
+    // the gauge: a bar in four parts round the window's lower edge (0 -> 1 / 50 -> 130), 210 deg -> 150 deg
+    const aux = el('g',{}); g.appendChild(aux);
+    const GA0 = 210, GA1 = 150, gAng = f => GA0 + (GA1 - GA0)*f, GAP = 0.65;
+    const segBase = [0,1,2,3].map(j => { const p = el('path',{d:bandPath(245.6, 253.4, gAng(j/4) - (j ? GAP : 0), gAng((j+1)/4) + (j < 3 ? GAP : 0), (j === 0 ? 1 : 0) | (j === 3 ? 2 : 0)), fill:'#262e31'}); aux.appendChild(p); return p; });
+    const segLit = [0,1,2,3].map(() => { const p = el('path',{d:'', fill:'#e4e2e6', class:'seg'}); aux.appendChild(p); return p; });
+    if(o.auxRed) aux.appendChild(el('path',{d:bandPath(245.6, 253.4, gAng(o.auxRed), gAng(1), 2), fill:'#f01a2a', filter:'drop-shadow(0 0 1.2px rgba(255,30,40,.8))'}));
+    o.auxLabels.forEach(([s,x,y,h,w]) => { label(aux, x, y, h, s, 'num', { w }).style.fill = '#d6d4d8'; });
+    const ico = el('g',{class:'ico', transform:o.icon[0], 'stroke-width':1.8}); ico.innerHTML = o.icon[1]; aux.appendChild(ico);
+    // the needle: white-hot by the hub, red to the tip, a soft halo under it
+    const nd = el('g',{class:'ndl'}); g.appendChild(nd);
+    nd.appendChild(el('path',{d:'M-4.6,-36 L-2.4,-250 L2.4,-250 L4.6,-36 Z', fill:'#ff1e2a', opacity:.32}));
+    nd.appendChild(el('path',{d:'M-2.5,-35 L-1.1,-252 L1.1,-252 L2.5,-35 Z', fill:'url(#ndlG)'}));
+    g.appendChild(el('circle',{r:27, fill:'#050506'}));
+    g.appendChild(el('circle',{r:24.5, fill:'url(#hubG)'}));
+    g.appendChild(el('circle',{r:258.8, fill:'none', stroke:'#0b0e10', 'stroke-width':1.8}));
+    g.appendChild(el('circle',{r:264, fill:'none', stroke:'url(#rimG)', 'stroke-width':8}));
+    let litShown = -1;
+    return { trail, nd,
+      set(a){ const s = `rotate(${a.toFixed(2)})`; nd.setAttribute('transform', s); trail.setAttribute('transform', s); },
+      gauge(f){ f = clamp01(f); if(Math.abs(f - litShown) < 0.002) return; litShown = f;
+        segLit.forEach((p, j) => { const lo = j/4, hi = Math.min((j+1)/4, f);
+          p.setAttribute('d', hi <= lo + 0.003 ? '' : bandPath(245.6, 253.4, gAng(lo) - (j ? GAP : 0), gAng(hi) + (hi < (j+1)/4 || j === 3 ? 0 : GAP), (j === 0 ? 1 : 0) | (hi >= 1 ? 2 : 0))); }); },
+      ico };
+  }
+
+  // ---- speedometer: a single tick every 10 km/h, a double on each 30; the red 50 (the speed limit marker) ----
+  const speedo = buildDial($('speedo'), { id:'spd', a0:SPD_A0 - 0.5, a1:spdAng(300) + 0.5, numH:22,
+    ticks(g){ for(let v = 0; v <= 300; v += 10){ const a = spdAng(v); if(v === 50) continue;
+      if(v % 30) bar(g, a, R_SINGLE, R_OUT, 3.2); else { bar(g, a, R_DOUBLE, R_OUT, 3.1, 'mk', -3.05); bar(g, a, R_DOUBLE, R_OUT, 3.1, 'mk', 3.05); } } },
+    red(g){ bar(g, spdAng(50), 243.6, 255.6, 3.4, 'mk-r'); },
+    // numerals at their measured ink centres (design px off the dial centre), stretched to their measured ink widths
+    nums:[['0',-157,135,18],['30',-190.5,51.5,40],['60',-198,-40,38],['90',-162.5,-118,41],['120',-90.5,-183,51],['150',-0.5,-208.5,51],
+      ['180',85,-184.5,50],['210',156.5,-119.5,55],['240',189,-42,60],['270',189.5,49,59],['300',154,133,60]],
+    unit:['km/h', -0.5, -149.5, 44, 13],
+    auxLabels:[['0',-135,202.5,13,10],['1/2',2,225.5,13,24],['1',137.5,200.5,13,5]],
+    // the fuel pump with the filler flap's side (left) arrow
+    icon:['translate(-19,170)', '<path d="M17,30 V4.5 Q17,2.5 19,2.5 H29 Q31,2.5 31,4.5 V30 M14.5,30 H33.5"/><rect x="20" y="6" width="8" height="6.5" fill="#c9c8cc" stroke="none"/><path d="M31,12 H33.5 Q35,12 35,13.5 V21 Q35,23.5 37,23.5 Q39,23.5 39,21 V10.5 L36,7.5"/><path d="M2,16 L10,11.5 V20.5 Z" fill="#c9c8cc" stroke="none"/>'],
+  });
+  // ---- tachometer: a single tick each 500 rpm, a double on each 1,000; the red band's dashes 7,000-8,000 ----
+  const tach = buildDial($('tach'), { id:'tach', a0:TACH_A0 - 0.5, a1:tachAng(8) + 0.5, numH:32,
+    ticks(g){ for(let i = 0; i <= 16; i++){ const a = tachAng(i/2); if(i % 2) bar(g, a, R_SINGLE, R_OUT, 3.2); else { bar(g, a, R_DOUBLE, R_OUT, 3.1, 'mk', -2.9); bar(g, a, R_DOUBLE, R_OUT, 3.1, 'mk', 2.9); } } },
+    red(g){ [[7.06,7.24],[7.29,7.47],[7.54,7.72],[7.77,7.95]].forEach(([k0,k1]) => g.appendChild(el('path',{d:bandPath(246.9, 252.2, tachAng(k0), tachAng(k1), 0), fill:'#e0123a'}))); },
+    nums:[['0',-159,127,28],['1',-205.5,22,13],['2',-187,-91.5,30],['3',-113,-174.5,28],['4',1.5,-205,29],['5',118,-169,30],['6',188,-83.5,28],['7',207,30.5,30],['8',155.5,134,29]],
+    unit:['x1000/min', 3.5, -149.5, 97, 15],
+    auxLabels:[['50',-131,191,12,24],['90',-5,222.5,13,24],['130',116,196.5,13,30]],
+    auxRed:0.875,
+    // coolant: the thermometer in the waves, °C beside it
+    icon:['translate(-24.5,165)', '<path d="M20,4 V19"/><circle cx="20" cy="21.5" r="3" fill="#c9c8cc" stroke="none"/><path d="M23,7 H27 M23,11 H27 M23,15 H26"/><path d="M8,26.5 Q12,24.5 16,26.5 T24,26.5 T32,26.5 M8,31 Q12,29 16,31 T24,31 T32,31"/><text x="8" y="10" font-size="8" fill="#c9c8cc" stroke="none" font-family="Arimo">°C</text>'],
+  });
+  $('speedo').querySelectorAll('.mk-r').forEach(n => n.setAttribute('style', 'fill:#f0122e'));
+
+  // ---- the centre: top row, digital speed, the two views, the bottom row ----
+  const top = $('top-txt');
+  label(top, 804.5, 447.5, 23, '24.0°C', 'txt-dim', { family:'Arimo', w:93 });
+  const clockT = label(top, 1196.5, 450.5, 23, '18:17', 'txt-dim', { family:'Arimo', anchor:'middle', ref:'18:17', w:73 });
+  // the speed limit assist: a speedometer, its needle, the arrow in from the top left (green while cruise control holds a speed)
+  const limitIco = $('limit-ico');
+  limitIco.setAttribute('d', 'M954,462 A14,14 0 1 1 980,462 M967,458 L973,449 M958,453 l1.5,1 M967,446 v2 M976,453 l-1.5,1 M943,435 L952,444 M952,438.5 V444 H946.5');
+  const ds = $('dspeed');
+  const dSpeed = label(ds, 1009, 512, 52, '0', 'num', { anchor:'end', ref:'0', w:46, weight:300 }); dSpeed.style.fill = '#e9a82a';
+  const kmhT = label(ds, 1039.5, 530, 16, 'km/h', 'num', { w:51, weight:500 }); kmhT.style.fill = '#e9a82a';
+  const road = $('road-txt');
+  const tripT = label(road, 994, 624, 26, '1352.5', 'txt', { family:'Arimo', anchor:'middle', ref:'1352.5', w:100 });
+  const odoT = label(road, 992.5, 706.5, 23, '27805', 'txt', { family:'Arimo', anchor:'middle', ref:'27805', w:81 });
+  label(road, 992, 665, 14, 'km', 'txt', { family:'Arimo', w:22 });
+  // the AMG view's labels (the second photo, mapped into this one by a similarity on the belt and S lamps: x2.606, 1.1 deg)
+  const amg = $('amg-txt');
+  label(amg, 990, 611, 28, 'BOOST', 'txt', { w:107, weight:600 });
+  label(amg, 849, 621, 13, 'min', 'txt-dim', { w:40 });
+  label(amg, 1119, 624, 13, 'max', 'txt-dim', { w:46 });
+  label(amg, 858.8, 733.4, 22, 'kW', 'txt', { w:50, weight:500 });
+  label(amg, 858.8, 797.4, 22, 'Nm', 'txt', { w:50, weight:500 });
+  const kwT = label(amg, 1150, 733.4, 23, '0', 'txt', { anchor:'end', ref:'0', weight:500 });
+  const nmT = label(amg, 1150, 797.4, 23, '0', 'txt', { anchor:'end', ref:'0', weight:500 });
+  // the fuel range in the speedo's window
+  const rangeG = $('speedo'), rangeT = label(rangeG, 78, 189.75, 19.5, '320', 'txt', { family:'Arimo', anchor:'end', ref:'320', w:42 });
+  label(rangeG, 101, 192.5, 13, 'km', 'txt', { family:'Arimo', w:22 });
+  // bottom row: the AMG badge (six slashes, the wide letters), lane keeping, R N D
+  const logo = $('amg-logo');
+  for(let i = 0; i < 6; i++){ const x = 884 + i*10.8; logo.appendChild(el('path',{d:`M${f2(x + 8.4)},889 h6.4 l-8.4,19 h-6.4 Z`, fill:'url(#chromeG)'})); }
+  label(logo, 1020, 898.5, 19, 'AMG', 'num', { w:136, weight:800 }).style.fill = 'url(#chromeG)';
+  $('lane-ico').innerHTML = '<path d="M853,948 L864,926 M916,948 L905,926"/><path d="M872,946 V939 Q872,936 874.5,935 L877,930 Q878,928.5 880,928.5 H889 Q891,928.5 892,930 L894.5,935 Q897,936 897,939 V946 Z" fill="#a9a7ad" stroke-width="1"/><path d="M878.5,934.5 L880.5,930.8 H888.5 L890.5,934.5 Z M874.5,940.5 h4 M890.5,940.5 h4" stroke="#121414" stroke-width="1.4" fill="#121414"/>';
+  const col = $('gear-col'), colT = {};
+  [['R',879.5],['N',907],['D',936]].forEach(([s,y]) => { colT[s] = label(col, 1170.5, y, 16.5, s, 'txt-dim', { family:'Arimo', anchor:'middle', ref:'R' }); colT[s].style.fill = '#8e9196'; });
+  placeLabels(); document.fonts.ready.then(placeLabels);
+
+  const rot = (n, a) => n.setAttribute('transform', `rotate(${a.toFixed(2)})`);
+  const setText = (n, s) => { if(n.textContent !== s) n.textContent = s; };
+  const setAttr = (n, k, v) => { if(n.getAttribute(k) !== v) n.setAttribute(k, v); };
+  const viewRoad = $('view-road'), viewAmg = $('view-amg'), boostFill = $('boost-fill'), kwFill = $('kw-fill'), nmFill = $('nm-fill');
+  const gearBoxT = $('gear-box-t'), gearBoxR = $('gear-box-r'), upArrow = $('up-arrow'), progT = $('prog-box-t'), progR = $('prog-box-r'), msgEl = $('msg');
+
+
+  /* ================= SOUND ENGINE: M139 2.0 turbo I4 =================
+     An inline four firing 1-3-4-2 every 180 degrees: its note is the 2nd engine order (27 Hz at the 800 idle, 240 Hz at
+     the 7,200 cut), not a six's 3rd or a V8's 4th - and the four's second-order shake comes through the floor on the same
+     order as a drone. The M139 is turned round (intake at the front, exhaust and turbo against the bulkhead): one twin-
+     scroll turbo, cylinders 1 + 4 on one scroll, 2 + 3 on the other, so each scroll sees a pulse every 360 degrees and the
+     small difference between them leaves a weak 1st order under the 2nd. Its turbine rounds every pulse off until the
+     electronic wastegate opens; behind it the AMG exhaust's flap (shut in Comfort and Slippery and at a light cruise, open
+     in Sport, Sport+ and RACE, through the cold start, and on its own high up under load) decides most of what you hear:
+     shut, a muffled boom; open, a hard, raspy bark that pops and crackles on the overrun. Around it: the direct injectors'
+     tick, the turbo (one whistle on roller bearings, up to 169,000 rpm, and the compressor's rush), the diverter valve's
+     whoosh on a lift, the 8G-DCT's whine and clunk, the upshift's "brap" (Sport+ cuts cylinders through the shift) and
+     the blipped downshifts, the starter and the fuel pump at key-on. The Mercedes chime is synthesised (no recording). */
+  let actx=null, masterGain, soundOn=true, noiseBuf=null;
+  const MASTER_BASE = 0.6;
+  const LOOP_RPM = 3000, LOOP_CYCLES = 96; // 96 four-stroke cycles (3.8 s) with jitter - never audibly repeats
+  let srcSoft, srcHard, softMix, hardMix, engineBus;
+  let scrollLP = [], exhaustGain, exDrive, exPost, mufflerLP, raspEQ, boomEQ, flapShelf, bodyGain, intakeGain, inductionBP, mechGain;
+  let whineOsc1, whineOsc2, whineFilter, whineGain, starterBus, bovBus, shiftBus, chimeBus, limiterWasActive = false, shutdownPending = false;
+  let turboGain, turboAirGain, turboAirBP, whistleA, whistleA2, whistleGain, turboShaft = 0;
+  let pumpGain, pumpOsc;
+  const trims = {};
+  const layerVol = { chime:0.8, fan:0.7, master:1, exhaust:1, body:1, intake:1, turbo:1, bov:1, trans:1, mech:0.8, shiftFx:1, starter:1, limiter:0.85, pump:0.8 };
+
+  // radiator fan: as car-tune.js runs it - on 9C past the thermostat, off again 5C past it
+  let fanGain, fanTrim, fanFilter, fanHum, fanOn = false;
+  function updateFan(){
+    fanOn = ignition && coolantC > CarTune.tstat() + (fanOn ? 5 : 9);
+    if(!actx) return;
+    const t = actx.currentTime, tau = fanOn ? 0.7 : 1.6;
+    fanGain.gain.setTargetAtTime(fanOn ? 0.3 : 0, t, tau);
+    fanFilter.frequency.setTargetAtTime(fanOn ? 1100 : 300, t, tau);
+    fanHum.frequency.setTargetAtTime(fanOn ? 140 : 30, t, tau);
+  }
+
+  // the Mercedes chime (synthesised, no recording to fit): a soft, rounded "ding" - a sine near 1.3 kHz with a faint
+  // 2nd and 3rd partial and a quick bloom, rather than Audi's struck bar. One for a yellow warning, three for a red one
+  const CHIME_F = 1318;
+  function ding(t, k){
+    [[1, 0.11, 1.15], [2.0, 0.012, 0.45], [3.01, 0.006, 0.25]].forEach(([m, a, d]) => {
+      const o = osc('sine', CHIME_F*m), g = gainNode(0.0001);
+      o.connect(g).connect(chimeBus);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a*k, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d*2.2);
+      o.start(t); o.stop(t + d*2.2 + 0.05);
+    });
+  }
+  function playChime(n = 1){
+    if(!actx || layerVol.chime <= 0.01) return;
+    if(actx.state === 'suspended') actx.resume();
+    const t = actx.currentTime + 0.02;
+    for(let i=0;i<n;i++) ding(t + i*0.45, 1);
+  }
+  // key on: the belt reminder's ding with the red belt symbol, while the display runs its self-test
+  let chimeTimer = 0;
+  function playStartChime(){
+    if(!actx || layerVol.chime <= 0.01) return CarService.holdMessages(0);
+    playChime(1);
+    setTimeout(() => CarService.holdMessages(0), 2600);
+  }
+
+  const { makeDistortionCurve, noiseBuffer, gainNode, biquad, shaper, osc, absShaper, loopNoise, seeded, burstLoop: burst } = CarSound.kit(() => actx, () => noiseBuf); // the synth's building blocks (public/js/car-sound.js)
+
+  // one turbine scroll per channel: 1 + 4 left, 2 + 3 right, firing 1-3-4-2 every 180 degrees. kind: 'soft' (part load),
+  // 'hard' (full load: sharper pulses, more gas noise)
+  function renderI4Loop(kind){
+    const hard = kind === 'hard';
+    const sr = actx.sampleRate, cycleS = 120/LOOP_RPM, degS = cycleS/720;
+    const len = Math.round(sr*cycleS*LOOP_CYCLES);
+    const buf = actx.createBuffer(2, len, sr), L = buf.getChannelData(0), R = buf.getChannelData(1);
+    const ORDER = [1,3,4,2];
+    const CYL = [0, 1.0, 0.975, 1.025, 0.99]; // a production engine: a couple of percent apart
+    const rand = seeded(hard ? 3901 : 3900), noise = seeded(hard ? 6881 : 6800);
+    // pulse attack / decay in crank degrees (they sharpen with rpm through playbackRate): a four's pulses are 180 deg
+    // apart, so each one rings longer than a V8's; the turbine softens the attack
+    const TAU = (hard ? 30 : 40)*degS, TAU_A = (hard ? 4.2 : 7)*degS, GRIT = hard ? 0.46 : 0.18, GRIT_LP = hard ? 0.24 : 0.1;
+    const n = Math.floor(TAU*9*sr);
+    for(let c=0;c<LOOP_CYCLES;c++){
+      const cyc = 0.95 + rand()*0.1; // cycle-to-cycle combustion spread
+      ORDER.forEach((cyl, k) => {
+        const t0 = (c + k/4)*cycleS + (rand() - 0.5)*0.8*degS;
+        const amp = CYL[cyl]*cyc*(0.9 + rand()*0.2), tau = TAU*(0.88 + rand()*0.24);
+        const ch = cyl === 1 || cyl === 4 ? L : R, i0 = Math.floor(t0*sr);
+        let grit = 0;
+        for(let j=0;j<n;j++){
+          const t = j/sr, idx = (i0 + j) % len; // wraps: the loop seam is continuous
+          grit += GRIT_LP*((noise()*2 - 1) - grit);
+          ch[idx] += amp*(Math.exp(-t/tau) - Math.exp(-t/TAU_A) - 0.24*Math.exp(-t/(tau*2.6)) + GRIT*grit*Math.exp(-t/(tau*1.2)));
+        }
+      });
+    }
+    // DC out, 2-pole Butterworth at 7 kHz (band-limit for the fast playback), normalise both channels by one peak
+    const w = 2*Math.PI*7000/sr, al = Math.sin(w)/(2*Math.SQRT1_2), cw = Math.cos(w), a0 = 1 + al;
+    const b0 = (1 - cw)/2/a0, b1 = (1 - cw)/a0, a1 = -2*cw/a0, a2 = (1 - al)/a0;
+    let pk = 0;
+    for(const ch of [L, R]){
+      let m = 0; for(let i=0;i<len;i++) m += ch[i]; m /= len;
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for(let pass=0; pass<2; pass++) for(let i=0;i<len;i++){ // the first pass only settles the filter across the loop seam
+        const x = ch[i] - m, y = b0*x + b1*x1 + b0*x2 - a1*y1 - a2*y2;
+        x2 = x1; x1 = x; y2 = y1; y1 = y;
+        if(pass){ ch[i] = y; pk = Math.max(pk, Math.abs(y)); }
+      }
+    }
+    for(const ch of [L, R]) for(let i=0;i<len;i++) ch[i] *= 0.8/pk;
+    return buf;
+  }
+
+  function initAudio(){
+    if(actx) return;
+    actx = new (window.AudioContext||window.webkitAudioContext)();
+    masterGain = gainNode(soundOn ? MASTER_BASE*layerVol.master : 0);
+    const clip = actx.createWaveShaper(); // safety soft clip for the loudest bangs: untouched below -6 dBFS (a compressor's makeup gain would lift it all)
+    clip.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i/512 - 1, a = Math.abs(x); return a < 0.5 ? x : Math.sign(x)*(0.5 + 0.5*Math.tanh(2*a - 1)); });
+    masterGain.connect(clip).connect(actx.destination);
+    noiseBuf = noiseBuffer(2);
+    const trim = (id) => { const g = gainNode(layerVol[id]); (trims[id] = trims[id] || []).push(g); return g; };
+    chimeBus = gainNode(layerVol.chime); chimeBus.connect(masterGain);
+
+    // ---- radiator fan ----
+    fanFilter = biquad('bandpass', 300, 0.6);
+    fanHum = osc('triangle', 30);
+    fanGain = gainNode(0); fanTrim = gainNode(layerVol.fan);
+    loopNoise(0).connect(fanFilter).connect(fanGain);
+    fanHum.connect(gainNode(0.15)).connect(fanGain);
+    fanGain.connect(fanTrim).connect(masterGain);
+    fanHum.start();
+
+    // ---- in-tank fuel pump: it primes for a couple of seconds when the ignition comes on ----
+    pumpGain = gainNode(0.0001);
+    pumpOsc = osc('sawtooth', 190);
+    pumpOsc.connect(biquad('bandpass', 400, 2.5)).connect(pumpGain);
+    loopNoise(1.3).connect(biquad('bandpass', 1800, 3)).connect(gainNode(0.25)).connect(pumpGain);
+    pumpGain.connect(trim('pump')).connect(masterGain);
+    pumpOsc.start();
+
+    // ---- engine bus: every combustion layer meets here so the rev limiter's fuel cut chops them all at once ----
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -11; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.15;
+    engineBus = gainNode(1);
+    engineBus.connect(comp).connect(masterGain);
+
+    // ---- the four: soft and hard loops, sample-locked, crossfaded ----
+    const t0 = actx.currentTime + 0.05;
+    const mkSrc = kind => { const s = actx.createBufferSource(); s.buffer = renderI4Loop(kind); s.loop = true; s.playbackRate.value = 0.25; s.start(t0); return s; };
+    srcSoft = mkSrc('soft'); srcHard = mkSrc('hard');
+    softMix = gainNode(1); hardMix = gainNode(0);
+    const srcBus = gainNode(1);
+    srcSoft.connect(softMix).connect(srcBus); srcHard.connect(hardMix).connect(srcBus);
+    // each scroll: its runner's resonance, the turbine (a lowpass that opens as the wastegate does), then one pipe. The
+    // 2 + 3 scroll's path is a touch longer and quieter: what keeps a weak 1st order under the four's 2nd
+    const split = actx.createChannelSplitter(2), scrolls = gainNode(1.5);
+    [[0, -0.1, 0, 520, 1], [1, 0.1, 0.00028, 470, 0.9]].forEach(([ch, pan, delay, f, lvl], i) => {
+      const d = actx.createDelay(0.01); d.delayTime.value = delay;
+      const p = actx.createStereoPanner(); p.pan.value = pan;
+      scrollLP[i] = biquad('lowpass', 1300, 0.7);
+      split.connect(d, ch); d.connect(biquad('peaking', f, 1.2, 3)).connect(scrollLP[i]).connect(gainNode(lvl)).connect(p).connect(scrolls);
+    });
+    srcBus.connect(split);
+    const env = absShaper(); scrolls.connect(env); // the pulse train's envelope, shared by every gated noise layer
+
+    // exhaust: the pulses + pulse-gated gas noise, through the silencers' echoes, the boom, the four's rasp band, the
+    // flap (a high shelf: shut, the rear silencer takes the top off), saturation by load and a final lowpass
+    const exSum = gainNode(1);
+    scrolls.connect(gainNode(0.75)).connect(exSum);
+    const gasGate = gainNode(0);
+    env.connect(biquad('lowpass', 420, 0.7)).connect(gasGate.gain);
+    loopNoise(1.1).connect(biquad('highpass', 60, 0.7)).connect(biquad('lowpass', 1400, 0.5)).connect(gasGate).connect(gainNode(1.0)).connect(exSum);
+    const muffler = gainNode(1.3); exSum.connect(muffler);
+    [[0.0029, 0.3], [0.0047, 0.24], [0.0073, 0.14]].forEach(([d, fb]) => {
+      const dl = actx.createDelay(0.05); dl.delayTime.value = d;
+      const g = gainNode(fb);
+      exSum.connect(dl).connect(biquad('lowpass', 1600, 0.7)).connect(g).connect(dl); // feedback loop
+      g.connect(muffler);
+    });
+    boomEQ = biquad('peaking', 96, 0.9, 4);
+    raspEQ = biquad('peaking', 1900, 1.3, 0);
+    flapShelf = biquad('highshelf', 650, 0.7, -10);
+    exDrive = gainNode(0.8); exPost = gainNode(1);
+    mufflerLP = biquad('lowpass', 1000, 0.6);
+    exhaustGain = gainNode(0.0001);
+    muffler.connect(boomEQ).connect(biquad('peaking', 190, 0.8, 2.5)).connect(biquad('peaking', 420, 1.2, 1)).connect(raspEQ).connect(biquad('peaking', 5200, 0.8, -7)).connect(flapShelf)
+      .connect(gainNode(0.5)).connect(exDrive).connect(shaper(2.8)).connect(exPost).connect(trim('exhaust')).connect(mufflerLP).connect(exhaustGain).connect(engineBus);
+
+    // body: the pulses below 160 Hz through the bulkhead - the four's second-order drone
+    bodyGain = gainNode(0.0001);
+    scrolls.connect(biquad('lowpass', 160, 0.7)).connect(bodyGain).connect(trim('body')).connect(engineBus);
+
+    // induction: the intake's honk off boost (pulse-driven, resonant), and gated air through the airbox up front
+    intakeGain = gainNode(0.0001);
+    scrolls.connect(biquad('highpass', 180, 0.7)).connect(biquad('peaking', 560, 1.5, 6)).connect(gainNode(0.5)).connect(shaper(1.4)).connect(gainNode(0.4)).connect(intakeGain);
+    inductionBP = biquad('bandpass', 900, 0.9);
+    const inGate = gainNode(0);
+    env.connect(biquad('lowpass', 300, 0.7)).connect(inGate.gain);
+    loopNoise(1.7).connect(inductionBP).connect(inGate).connect(gainNode(1.1)).connect(intakeGain);
+    intakeGain.connect(trim('intake')).connect(engineBus);
+
+    // mechanical: the direct injectors' tick and the cam chain - high noise gated by the sharp front of each pulse
+    const mechGate = gainNode(0);
+    env.connect(biquad('highpass', 30, 0.7)).connect(shaper(3)).connect(biquad('lowpass', 1800, 0.7)).connect(mechGate.gain);
+    loopNoise(0.4).connect(biquad('bandpass', 6400, 2.2)).connect(mechGate);
+    loopNoise(0.9).connect(biquad('bandpass', 3600, 1.2)).connect(gainNode(0.5)).connect(mechGate);
+    mechGain = gainNode(0.0001);
+    mechGate.connect(mechGain).connect(trim('mech')).connect(engineBus);
+
+    // 8G-DCT whine on road speed: its helical gears and the PTU to the rear axle
+    whineFilter = biquad('bandpass', 1300, 1.4);
+    whineGain = gainNode(0.0001);
+    whineFilter.connect(whineGain).connect(trim('trans')).connect(masterGain);
+    whineOsc1 = osc('triangle', 500); whineOsc2 = osc('triangle', 500.6);
+    whineOsc1.connect(whineFilter); whineOsc2.connect(gainNode(0.45)).connect(whineFilter);
+    whineOsc1.start(); whineOsc2.start();
+
+    // the turbo: one whistle (fundamental + a faint partial) and the rush of air through the compressor - the A 45's is
+    // well up in the mix
+    turboGain = gainNode(0.0001); whistleGain = gainNode(1); turboAirGain = gainNode(1);
+    turboGain.connect(trim('turbo')).connect(masterGain);
+    turboAirBP = biquad('bandpass', 2200, 1.1);
+    loopNoise(0.3).connect(biquad('highpass', 700, 0.7)).connect(turboAirBP).connect(biquad('lowpass', 6000, 0.7)).connect(turboAirGain).connect(gainNode(0.9)).connect(turboGain);
+    whistleA = osc('sine', 1800); whistleA2 = osc('sine', 3700);
+    [[whistleA, 0.09], [whistleA2, 0.008]].forEach(([o, v]) => { o.connect(gainNode(v)).connect(whistleGain); o.start(); });
+    whistleGain.connect(turboGain);
+
+    bovBus = trim('bov'); bovBus.connect(masterGain);
+    starterBus = trim('starter'); starterBus.connect(masterGain);
+    shiftBus = trim('shiftFx'); shiftBus.connect(masterGain);
+
+    // expose layers to the shared sound-mixer panel (public/js/car-mixer.js); CarService's check-control messages chime too
+    const setTrim = (id) => (f) => { layerVol[id] = f; (trims[id] || []).forEach(g => g.gain.setTargetAtTime(f, actx.currentTime, 0.03)); };
+    CarService.attachAudio(actx, masterGain, { randomFaults: true, chime: () => playChime(1) });
+    if(window.EngineMixer) window.EngineMixer.register({
+      title: 'M139 2.0 turbo I4',
+      layers: [
+        { id:'master',  label:'Master',               value:layerVol.master,  set:(f)=>{ layerVol.master=f; if(masterGain) masterGain.gain.setTargetAtTime(soundOn?MASTER_BASE*f:0, actx.currentTime, 0.03); } },
+        { id:'exhaust', label:'AMG Exhaust (flap)',   value:layerVol.exhaust, set:setTrim('exhaust') },
+        { id:'body',    label:'Engine Body',          value:layerVol.body,    set:setTrim('body') },
+        { id:'intake',  label:'Induction',            value:layerVol.intake,  set:setTrim('intake') },
+        { id:'turbo',   label:'Twin-scroll Turbo',    value:layerVol.turbo,   set:setTrim('turbo') },
+        { id:'bov',     label:'Diverter Valve',       value:layerVol.bov,     set:setTrim('bov') },
+        { id:'trans',   label:'DCT Whine',            value:layerVol.trans,   set:setTrim('trans') },
+        { id:'shiftFx', label:'Shift Brap / Crackle', value:layerVol.shiftFx, set:setTrim('shiftFx') },
+        { id:'mech',    label:'Injectors / Chain',    value:layerVol.mech,    set:setTrim('mech') },
+        { id:'starter', label:'Starter Motor',        value:layerVol.starter, set:setTrim('starter') },
+        { id:'pump',    label:'Fuel Pump Prime',      value:layerVol.pump,    set:setTrim('pump') },
+        { id:'limiter', label:'Rev Limiter',          value:layerVol.limiter, set:(f)=>{ layerVol.limiter=f; } },
+        { id:'chime',   label:'Mercedes Chime',       value:layerVol.chime,   set:(f)=>{ layerVol.chime=f; chimeBus.gain.setTargetAtTime(f, actx.currentTime, 0.03); } },
+        { id:'fan',     label:'Radiator Fan',         value:layerVol.fan,     set:(f)=>{ layerVol.fan=f; fanTrim.gain.setTargetAtTime(f, actx.currentTime, 0.03); } },
+      ],
+    });
+  }
+
+  // s: { running, cranking, fuel (0 = the overrun cut), load (delivered torque 0..1), thr, boost (bar), limiting, wg (0..1
+  // wastegate open), flap (0..1 exhaust flap open) }
+  function updateSound(rpmK, s){
+    if(!actx) return;
+    const t = actx.currentTime;
+    if(shutdownPending && rpmK < 0.2){ shutdownPending = false; playShutdown(); }
+    if(rpmK < 0.03 || !soundOn){
+      [exhaustGain, bodyGain, intakeGain, mechGain, whineGain].forEach(g => g.gain.setTargetAtTime(0.0001, t, 0.12));
+      return;
+    }
+    const rpm = Math.max(120, rpmK*1000), pr = rpm/LOOP_RPM;
+    [srcSoft, srcHard].forEach(src => src.playbackRate.setTargetAtTime(pr, t, 0.012));
+    const rev = clamp01((rpm - 800)/6400), fired = s.running && s.fuel > 0, load = fired ? s.load : 0, boostK = clamp01(s.boost/2.1), flap = s.flap;
+    // not caught yet / winding down: soft compression puffs; on the overrun cut it only pumps air
+    const comb = s.cranking ? 0.22 : !s.running ? 0.3 : 1, ovr = s.running && !fired ? 0.45 : 1;
+    const hardK = Math.pow(clamp01(load*1.1), 0.8);
+    softMix.gain.setTargetAtTime(1 - hardK*0.85, t, 0.03);
+    hardMix.gain.setTargetAtTime(hardK, t, 0.03);
+    // the turbine: a shut wastegate (spooling, part load) smothers the pulses; open, more of each pulse gets past
+    const lp = Math.min(5600, 900 + rev*1700 + load*900 + s.wg*1500 + flap*400);
+    scrollLP.forEach(b => b.frequency.setTargetAtTime(lp, t, 0.05));
+    // on the limiter: the fuel cut chops the whole engine ~12 times a second (the slider sets how deep), a crack on the first hit
+    const limCut = s.limiting && (t*12 % 1) < 0.45;
+    engineBus.gain.setTargetAtTime(limCut ? Math.max(0.0001, 1 - 0.92*layerVol.limiter) : 1, t, s.limiting ? 0.007 : 0.02);
+    if(s.limiting && !limiterWasActive) playLimiterHit();
+    limiterWasActive = s.limiting;
+
+    const hw = SND_HW; // louder hardware (downpipe, intake, bigger turbo) - car-tune.js
+    // the flap: shut, it's quieter and the rear silencer takes the top end; open, it's loud and raw
+    exhaustGain.gain.setTargetAtTime(comb*ovr*(0.12 + load*0.3 + rev*0.22)*(0.58 + 0.42*flap)*hw.ex, t, 0.04);
+    flapShelf.gain.setTargetAtTime(-10 + 10*flap, t, 0.12);
+    mufflerLP.frequency.setTargetAtTime(Math.min(7000, (fired ? 900 : 650) + rev*(1800 + 1500*flap) + load*1300), t, 0.06);
+    // the four's rasp: up high under load, mostly with the flap open
+    raspEQ.gain.setTargetAtTime(-2 + 9*clamp01((rpm - 3200)/3200)*(0.3 + 0.7*load)*(0.45 + 0.55*flap), t, 0.05);
+    // the boom: the four's 2nd order under load at 2,000-4,000 rpm, strongest with the flap open
+    boomEQ.gain.setTargetAtTime(4 + 4*clamp01((rpm - 1600)/1200)*clamp01((4400 - rpm)/1400)*(0.4 + 0.6*load)*(0.5 + 0.5*flap), t, 0.08);
+    const drive = 0.7 + load*0.95 + rev*0.35 + flap*0.2;
+    exDrive.gain.setTargetAtTime(drive, t, 0.04); exPost.gain.setTargetAtTime(0.9/drive, t, 0.04);
+    bodyGain.gain.setTargetAtTime(comb*ovr*(0.3 - rev*0.12)*(0.6 + load*0.6), t, 0.06);
+    // induction off boost; once the turbo pushes, the compressor's air takes over (updateTurboSound)
+    intakeGain.gain.setTargetAtTime(comb*Math.min(0.14, 0.007 + s.thr*(0.022 + rev*0.08)*(1 - 0.55*boostK))*hw.intake, t, 0.03);
+    inductionBP.frequency.setTargetAtTime(650 + rev*1600 + s.thr*300, t, 0.08);
+    // the injectors tick loudest at idle; with revs and load the exhaust buries them
+    mechGain.gain.setTargetAtTime(comb*(0.01 + rev*0.01)*(1 - 0.5*load), t, 0.08);
+
+    const inGear = gearIdx >= 0, mesh = inGear ? 320 + speed*7.5 : 320;
+    whineOsc1.frequency.setTargetAtTime(mesh, t, 0.06);
+    whineOsc2.frequency.setTargetAtTime(mesh*1.0015, t, 0.06);
+    whineFilter.frequency.setTargetAtTime(Math.min(4800, mesh*1.2), t, 0.08);
+    const whineLoad = (inGear && speed > 2) ? Math.min(1, 0.35 + s.thr*0.65)*Math.max(0.15, 1 - gearIdx*0.09)*clamp01(speed/60) : 0;
+    whineGain.gain.setTargetAtTime(Math.max(0.0001, whineLoad*0.028), t, 0.1);
+  }
+
+  // the turbo: the shaft spins up with the boost and coasts down long after a lift (and after the key is off)
+  let turboSpin = 0, turboIdle = 0;
+  function updateTurboSound(boostBar, running, thr, dt){
+    if(!actx) return;
+    const t = actx.currentTime, boostRaw = clamp01((boostBar + 0.4)/2.5);
+    turboSpin += (boostRaw - turboSpin)*(1 - Math.exp(-dt/(boostRaw > turboSpin ? 0.16 : 1.7))); // roller bearings: quick up
+    const idleT = running ? 1 : 0;
+    turboIdle += (idleT - turboIdle)*(1 - Math.exp(-dt/(idleT > turboIdle ? 1.0 : 2.5)));
+    const pitchMul = 0.05 + 0.95*turboIdle;
+    turboShaft = turboSpin*turboIdle;
+    const f = (1200 + turboShaft*5200)*pitchMul, hw = SND_HW.turbo;
+    whistleA.frequency.setTargetAtTime(f, t, 0.05); whistleA2.frequency.setTargetAtTime(f*2.06, t, 0.05);
+    turboAirBP.frequency.setTargetAtTime((900 + turboShaft*2800)*pitchMul, t, 0.08);
+    turboAirGain.gain.setTargetAtTime(0.25 + 0.75*clamp01(thr*1.4), t, 0.08);
+    whistleGain.gain.setTargetAtTime(0.6 + 0.4*turboShaft, t, 0.1);
+    turboGain.gain.setTargetAtTime(soundOn && turboShaft > 0.01 ? Math.min(0.14, 0.004 + turboShaft*0.03 + turboShaft*turboShaft*0.08)*hw : 0.0001, t, 0.08);
+  }
+  // fuel pump priming at key-on
+  function playPumpPrime(){
+    if(!actx || !soundOn) return;
+    const t = actx.currentTime;
+    pumpGain.gain.cancelScheduledValues(t); pumpGain.gain.setValueAtTime(0.0001, t);
+    pumpGain.gain.exponentialRampToValueAtTime(0.045, t + 0.15); pumpGain.gain.setValueAtTime(0.045, t + 1.6); pumpGain.gain.exponentialRampToValueAtTime(0.0001, t + 2.0);
+    pumpOsc.frequency.setValueAtTime(150, t); pumpOsc.frequency.exponentialRampToValueAtTime(195, t + 0.3);
+  }
+
+  // the diverter valve on a lift: the boost dumped back into the intake - a quick falling "pssh"
+  function playBlowoff(intensity){
+    if(!actx || !soundOn) return;
+    const t = actx.currentTime, hw = SND_HW.turbo;
+    const src = actx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const filter = biquad('bandpass', 3000, 0.9);
+    filter.frequency.setValueAtTime(3000, t); filter.frequency.exponentialRampToValueAtTime(800, t + 0.4);
+    const gain = gainNode(0.0001);
+    src.connect(filter).connect(gain).connect(bovBus);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(Math.min(0.2, 0.045 + intensity*0.12)*hw, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    src.start(t, Math.random()*1.5); src.stop(t + 0.5);
+  }
+  // full-load upshift with the flap open: the ignition cut (Sport+ and RACE cut cylinders through the shift) fires a "brap"
+  function playUpshiftCrack(rpmAtShift, load, k){
+    if(!actx || !soundOn || layerVol.shiftFx <= 0.01) return;
+    const g = clamp01((rpmAtShift - 3.6)/2.8)*clamp01(load*1.3)*k;
+    if(g < 0.12) return;
+    const t = actx.currentTime;
+    burst(shiftBus, t, 0.08, 520, 140, 1.1, 9, 0.3*g*POP_GAIN);
+    burst(shiftBus, t + 0.022, 0.05, 1200, 320, 1.5, 7, 0.15*g*POP_GAIN);
+    CarDyno.pop(0, 0.5 + 0.5*g);
+  }
+  // downshift: the DCT blips the throttle to match revs - a gasp of induction, then a crackle as it shuts again
+  function playBlip(rpmK, k){
+    if(!actx || !soundOn || layerVol.shiftFx <= 0.01) return;
+    const t = actx.currentTime, g = clamp01((rpmK - 1.5)/4.5)*k;
+    burst(shiftBus, t, 0.13, 1500, 600, 0.9, 1.4, 0.03 + 0.05*g);
+    if(g > 0.25) for(let i=0;i<2 + Math.floor(Math.random()*3);i++){ const dt = 0.14 + Math.random()*0.22;
+      burst(shiftBus, t + dt, 0.04, 700 + Math.random()*500, 200, 1.4, 7, (0.05 + Math.random()*0.08)*g*POP_GAIN); CarDyno.pop(dt, 0.5); }
+  }
+  // the clutches taking up drive at a crawl (into D or R): the DCT's dull clunk
+  function playClunk(k){
+    if(!actx || !soundOn || layerVol.shiftFx <= 0.01) return;
+    const t = actx.currentTime + 0.005;
+    burst(shiftBus, t, 0.07, 180, 80, 1.3, 2, 0.1*k);
+  }
+  // overrun: hot exhaust after a hard pull pops and crackles as the fuel cut shuts the injectors - with the flap open
+  // (Sport+, RACE) properly, Sport a little, shut only a faint burble
+  // every pop and brap: at 1 they sat under the engine's own level; 24 puts the Sport+ lift crackle ~10 dB (median) over
+  // the engine bed, as the other petrol cars (tools/pops)
+  const POP_GAIN = 24;
+  let crackleT = 0, crackleHeat = 0;
+  function updateCrackle(dt, overrun, rpmK, heatIn, flap){
+    crackleHeat = Math.max(0, Math.min(1, crackleHeat + heatIn*dt*2 - dt*0.16));
+    if(!actx || !soundOn || !overrun || rpmK < 2.0 || crackleHeat < 0.12) return;
+    if((crackleT -= dt) > 0) return;
+    crackleT = 0.045 + Math.random()*0.18/crackleHeat;
+    const t = actx.currentTime, k = crackleHeat*clamp01((rpmK - 1.8)/3)*SND_HW.ex*Math.min(1.5, burble)*(0.35 + 0.65*flap);
+    const bang = Math.random() < 0.16*flap;
+    burst(shiftBus, t, bang ? 0.08 : 0.025 + Math.random()*0.03, bang ? 300 : 550 + Math.random()*800, bang ? 100 : 170, 1.3, bang ? 9 : 7, (bang ? 0.18 : 0.03 + Math.random()*0.07)*k*POP_GAIN);
+    CarDyno.pop(0, bang ? 1 : 0.5);
+  }
+  // starter: the pinion clacks in, the motor labours through every compression (~8 Hz on four cylinders at ~240 rpm),
+  // then whirs up as the engine catches and throws it out. An ECO start/stop restart is the same, only shorter
+  function playStarter(dur){
+    if(!actx || !soundOn) return;
+    const t = actx.currentTime;
+    const env = gainNode(0.0001); env.connect(starterBus);
+    const motor = osc('sawtooth', 140), mesh = osc('triangle', 1800), lfo = osc('sine', 8.2);
+    lfo.connect(gainNode(22)).connect(motor.frequency);
+    lfo.connect(gainNode(190)).connect(mesh.frequency);
+    const labour = gainNode(0.065); lfo.connect(labour).connect(env.gain);
+    motor.connect(biquad('bandpass', 780, 1.3)).connect(env);
+    mesh.connect(biquad('bandpass', 1800, 5)).connect(gainNode(0.22)).connect(env);
+    burst(starterBus, t, 0.035, 2600, 1200, 2, 3, 0.22);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(0.17, t + 0.04);
+    env.gain.setValueAtTime(0.17, t + dur);
+    motor.frequency.setTargetAtTime(220, t + dur, 0.05);
+    mesh.frequency.setTargetAtTime(2800, t + dur, 0.05);
+    labour.gain.setTargetAtTime(0, t + dur, 0.03);
+    env.gain.setTargetAtTime(0.0001, t + dur + 0.04, 0.08);
+    [motor, mesh, lfo].forEach(o => { o.start(t); o.stop(t + dur + 0.7); });
+  }
+  // limiter: the first slam into the cut - a crack out of the pipes
+  function playLimiterHit(){
+    if(!actx || !soundOn || layerVol.limiter <= 0.01) return;
+    const t = actx.currentTime, k = layerVol.limiter;
+    burst(masterGain, t, 0.08, 520, 150, 1.2, 9, 0.22*k);
+  }
+  // shut-down: the last compression stroke rocks the four on its mounts - one soft thud
+  function playShutdown(){
+    if(!actx || !soundOn) return;
+    const t = actx.currentTime, k = layerVol.body;
+    const o = osc('sine', 44), g = gainNode(0.0001);
+    o.frequency.exponentialRampToValueAtTime(28, t + 0.26);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.22*k), t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(g).connect(engineBus); o.start(t); o.stop(t + 0.32);
+    burst(engineBus, t + 0.01, 0.07, 340, 130, 1, 2, 0.07*k);
+  }
+
+
+  /* ================= STATE + PHYSICS: Mercedes-AMG A 45 S 4MATIC+ (W177 facelift) - M139, 8G-DCT, 4MATIC+ =================
+     The 320d's drivetrain model (as the RS 6, GT-R and F80 pages): the engine's fully-spooled torque curve x what the turbo
+     has built x the pedal, through the gear and final drive to the tyres, less driveline loss; a flat traction limit with
+     ESP and RACE START; the 320d's rev feel - quick to rise, slow to fall, a quick drop into the new gear on an upshift -
+     and the RS 6's drivetrain inertia per gear. The AMG SPEEDSHIFT DCT 8G has no converter: the clutch slips it off the
+     line and creeps it at idle in 1st; upshifts hand over between the clutches with next to no torque gap (the shorter the
+     sportier the program), downshifts blip. AMG DYNAMIC SELECT sets the pedal map, the shift program, the exhaust flap,
+     the dampers and ECO start/stop; manual (M) holds the gear on the limiter, as the car's does. */
+  const savedState = window.__CAR_STATE__ || {};
+  const throttleSlider = $('throttle'), throttleVal = $('throttle-val'), powerBtn = $('power-btn');
+  const mapBtns = [1,2].map(n => $(`map-btn-${n}`));
+  const AMBIENT_C = 24; // the reference photo's outside temperature
+
+  // M139 (A 45 S) full-load torque (Nm), fully spooled. AMG shaped it to climb with the revs like an NA engine: 500 Nm
+  // from 5,000 to 5,250, 421 PS (310 kW) at 6,750, the cut at 7,200 - the curve carries on to 8,000 for a map that revs
+  // on. Below the peak the shape is a guess (AMG publishes the peaks only); turbo lag takes its share off (NA_TORQUE_FRAC)
+  const RPM_TORQUE_TABLE = [[0,0],[700,190],[1000,230],[1500,290],[2000,350],[2500,400],[3000,435],[3500,455],[4000,475],[4500,488],[5000,500],
+    [5250,500],[5500,494],[6000,476],[6500,455],[6750,438.6],[7000,420],[7200,402],[7500,370],[8000,330]];
+  let SND_HW = { ex:1, intake:1, turbo:1 }; // louder hardware (downpipe, intake, bigger turbo) - set by car-tune.js
+  let burble = 1; // the tune's overrun crackle setting
+  function engineTorqueAt(rpm){
+    const t = RPM_TORQUE_TABLE;
+    for(let i=1;i<t.length;i++) if(rpm <= t[i][0]) return t[i-1][1] + (t[i][1]-t[i-1][1])*(rpm-t[i-1][0])/(t[i][0]-t[i-1][0]);
+    return t[t.length-1][1];
+  }
+
+  // ---- AMG SPEEDSHIFT DCT 8G on 245/35 R19s. Mercedes quotes the overall ratios (gear x axle): 15.94 / 11.18 / 7.34 /
+  // 5.15 / 3.74 / 2.93 / 2.29 / 1.81; split here on a 3.75 axle (the 8G-DCT's published 4.257 1st over 15.94) ----
+  let GEAR_RATIOS = [4.251, 2.981, 1.957, 1.373, 0.997, 0.781, 0.611, 0.483]; // the tune's Gearbox map can change them
+  let FINAL_DRIVE = 3.75; const WHEEL_R = 0.323; // the final drive is a part (car-tune.js)
+  const kmhPerKrpm = g => 2*Math.PI*WHEEL_R*60/(GEAR_RATIOS[g]*FINAL_DRIVE);
+  // REV_LIMIT_K is the fuel cut (the tune's), AUTO_SHIFT_RPM_MAX where it shifts flat out; over-rev wear past 7,300
+  const IDLE_RPMK = 0.72, OVERREV_FROM_K = 7.3, PN_LIMIT_K = 5.0; // standing in P or N it won't rev past 5,000
+  let REV_LIMIT_K = 7.2, AUTO_SHIFT_RPM_MAX = 7.0, REDLINE = 7.0, LAUNCH_RPM_K = 4.0, VMAX = 270;
+  let SHIFT_K = GEAR_RATIOS.map(()=> AUTO_SHIFT_RPM_MAX), GEAR_SPAN = GEAR_RATIOS.map((_,g)=> SHIFT_K[g]*kmhPerKrpm(g));
+  let SHIFT_CUT = [0.22, 0.3], heatTuneMul = 1; // the tune's upshift torque dip [s, depth]; how much more heat it makes
+  const GRIP_BASE = 9.6; // m/s^2 of drive before four 245/35 R19s let go - 4MATIC+ puts it through all of them
+  let TC_GRIP = GRIP_BASE;
+  let currentMap = savedState.engineMap === 2 ? 2 : 1;
+  CarTune.init({ engine:'M139', torque:RPM_TORQUE_TABLE, rev:7200, shift:7000, launch:4000, vmax:270, finalDrive:3.75, gears:GEAR_RATIOS.slice(), wheelR:WHEEL_R,
+    slot: currentMap, slots: ['stock', 'stage1'], setMap:(n)=> setMap(n),
+    onChange(T){
+      REV_LIMIT_K = T.rev; AUTO_SHIFT_RPM_MAX = T.shift; VMAX = T.vmax; REDLINE = T.shift; LAUNCH_RPM_K = T.launch; FINAL_DRIVE = T.finalDrive;
+      GEAR_RATIOS = T.gears; SHIFT_K = T.shiftK;
+      GEAR_SPAN = GEAR_RATIOS.map((_,g)=> SHIFT_K[g]*kmhPerKrpm(g));
+      TC_GRIP = GRIP_BASE*T.grip; SHIFT_CUT = T.shiftCut; SND_HW = T.sound; burble = T.burble;
+      heatTuneMul = 1 + Math.max(0, T.powerRatio - 1)*2.5;
+      showMapNames();
+    } });
+  function pickGearForSpeed(spd){ let g = 0; for(let i=0;i<GEAR_SPAN.length-1;i++) if(spd >= GEAR_SPAN[i]) g = i+1; return g; }
+  // in gear the engine turns with the wheels; below idle the clutch slips (it never stalls)
+  const computeGearRpm = (g, spd) => Math.max(0, Math.min(REV_LIMIT_K, spd/kmhPerKrpm(g)));
+
+  const MASS = 1720, AIR_RHO = 1.225, DRAG_CDA = 0.8; // 1,643 kg as tested (AUTO ZEITUNG) + the driver; CdA fitted to the 0-200 (14.5-15.0 s measured)
+  const DRIVELINE_EFF = 0.88, ROLL_RES = 0.13, BRAKE_DECEL = 13.0; // 100-0 in ~34 m with the pedal's ramp (AUTO ZEITUNG: 34.3 m warm)
+  const NA_TORQUE_FRAC = 0.36; // the share of the curve 2 litres make before a 2.1 bar turbo pushes
+  const engineFrictionNm = rpm => 16 + rpm*0.0075; // what it drags when it isn't fuelling - engine braking
+  const CREEP_KMH = 6, CREEP_A = 0.6;
+  // the engine, flywheel, DCT and shafts spin up with the car: the lower the gear, the more of the torque that takes
+  const inertiaOf = g => 1.03 + 0.0007*(GEAR_RATIOS[g]*FINAL_DRIVE)**2;
+
+  // ---- AMG DYNAMIC SELECT: the pedal map (+ Slippery's torque cap), where it upshifts (light -> full pedal), how long and how
+  // low before a coasting downshift, how hard a stab must be to kick down, the shift (cut = the tune's shift time x this,
+  // fx = how much brap / blip / crackle), the exhaust flap (0 shut .. 1 open, before the rpm / load rules), the dampers,
+  // the idle (Sport+ and RACE raise it), ECO start/stop, and the box on the display ----
+  const MODES = {
+    slippery:  { pedal:1.6,  tqCap:0.6, shiftBaseK:1.4, shiftFullK:4.2, coastDownshiftDelay:2.6, coastDownshiftK:1.2, kickdownGap:0.4,  cut:1.25, fx:0.1,  flap:0,   chassis:0, idleUp:0,   ss:true,  start2:true, box:'❄',    col:'#6fb4ff', name:'Slippery' },
+    comfort:   { pedal:1.3,  tqCap:1,   shiftBaseK:1.5, shiftFullK:6.2, coastDownshiftDelay:2.2, coastDownshiftK:1.25, kickdownGap:0.28, cut:1.0,  fx:0.15, flap:0,   chassis:0, idleUp:0,   ss:true,  box:'C',    col:'#c9d0d2', name:'Comfort' },
+    sport:     { pedal:1.12, tqCap:1,   shiftBaseK:2.6, shiftFullK:6.9, coastDownshiftDelay:1.0, coastDownshiftK:2.2, kickdownGap:0.18, cut:0.6,  fx:0.6,  flap:0.7, chassis:1, idleUp:0,   ss:false, box:'S',    col:'#f59036', name:'Sport' },
+    sportplus: { pedal:1.0,  tqCap:1,   shiftBaseK:3.4, shiftFullK:7.0, coastDownshiftDelay:0.5, coastDownshiftK:3.0, kickdownGap:0.12, cut:0.42, fx:1,    flap:1,   chassis:2, idleUp:0.2, ss:false, box:'S+',   col:'#ff5a1f', name:'Sport+' },
+    race:      { pedal:0.95, tqCap:1,   shiftBaseK:4.2, shiftFullK:7.0, coastDownshiftDelay:0.3, coastDownshiftK:3.6, kickdownGap:0.1,  cut:0.32, fx:1,    flap:1,   chassis:2, idleUp:0.2, ss:false, box:'RACE', col:'#ff2a30', name:'RACE' },
+  };
+  const MODE_ORDER = ['slippery', 'comfort', 'sport', 'sportplus', 'race'];
+  let mode = 'comfort';
+  const modeBtns = [...document.querySelectorAll('#mode-seg button')];
+
+  let ignition = false, braking = 0, speed = 0, engineOnTime = 0, powerOnTime = 0;
+  // start-up: START without the brake turns the ignition on; with it (or pushed again) the starter cranks. 'ss': ECO
+  // start/stop has stopped the engine - it restarts as the brake comes off
+  let startPhase = 'off', phaseT = 0, crankS = 0.6, sweepT = 9, ssRestart = false; // off | on | crank | run | ss
+
+  // ---- traction + RACE START: past TC_GRIP the tyres let go. ESP trims the drive back to it, ESP SPORT lets a little slip
+  // through, OFF spins the excess (4MATIC+ shares it, so the revs flare less than a front-driver's). RACE START: in
+  // Sport, Sport+ or RACE, warm, left foot on the brake, floor it - it holds the launch revs (a paddle moves them) until
+  // the brake comes off; otherwise holding W + S just brake-torques the clutch at ~2,000 ----
+  const SURFACE = { dry:1.0, wet:0.7, snow:0.28 };
+  const SCREECH_MUL = { dry:1, wet:0.8, snow:0.4 }; // wet tarmac squeals less, snow mostly hisses
+  let dsc = 'on', surface = 'dry';
+  let tcIntervening = false, wheelspinK = 0, tyreSlip = 0, launchState = 'idle', launchTimer = 0, launchAdj = 0, frontShare = 1; // launchState: idle | armed | engage | go
+  const LAUNCH_ENGAGE_S = 0.12;
+  const lcModes = () => mode === 'sport' || mode === 'sportplus' || mode === 'race';
+  const lcOn = () => lcModes() && oilC > 65 && coolantC > 70; // the engine and gearbox at operating temperature
+  const dscBtns = [...document.querySelectorAll('#dsc-seg button')], surfBtns = [...document.querySelectorAll('#surface-seg button')];
+  const segSelect = (btns, v) => btns.forEach(b => b.classList.toggle('active', b.dataset.val === v));
+  function setDsc(v, quiet){ dsc = v; segSelect(dscBtns, v); if(!quiet && ignition) showMsg({ on:'ESP ON', dtc:'ESP SPORT', off:'ESP OFF' }[v], v === 'on' ? 0 : 1); }
+  function setSurface(v){ surface = v; segSelect(surfBtns, v); }
+  function setMode(v){ mode = v; segSelect(modeBtns, v); setView(lcModes() ? 'amg' : 'road'); if(ignition) showMsg(MODES[v].name); }
+  const cycleDsc = () => setDsc({ on:'dtc', dtc:'off', off:'on' }[dsc]);
+  const cycleMode = back => setMode(MODE_ORDER[(MODE_ORDER.indexOf(mode) + (back ? MODE_ORDER.length - 1 : 1)) % MODE_ORDER.length]);
+  dscBtns.forEach(b => b.addEventListener('click', () => { setDsc(b.dataset.val); b.blur(); }));
+  surfBtns.forEach(b => b.addEventListener('click', () => { setSurface(b.dataset.val); b.blur(); }));
+  modeBtns.forEach(b => b.addEventListener('click', () => { setMode(b.dataset.val); b.blur(); }));
+  function updateLaunch(dt, running){
+    const brakeHeld = sDown || spaceDown || mouseBrakeDown;
+    const wasArmed = launchState === 'armed';
+    if(!running || !wDown || transmissionMode !== 'D'){ if(launchState === 'go' && running && !wDown) showMsg('RACE START Canceled'); launchState = 'idle'; launchAdj = 0; }
+    else if(launchState === 'idle' && brakeHeld && speed < 1){ launchState = 'armed'; if(lcOn()) showMsg('RACE START Release brake to start', 0, 3.5); else if(lcModes()) showMsg('RACE START Not Possible'); }
+    else if(launchState === 'armed' && !brakeHeld){ launchState = 'engage'; launchTimer = LAUNCH_ENGAGE_S; braking = 0; if(lcOn()) showMsg('RACE START Active'); } // brake released - the clutch bites
+    else if(launchState === 'engage'){ if(brakeHeld) launchState = 'idle'; else if((launchTimer -= dt) <= 0) launchState = 'go'; }
+    else if(launchState === 'go' && (brakeHeld || speed > 100)) launchState = 'idle';
+    if(wasArmed && launchState === 'idle') launchAdj = 0;
+  }
+  // a = forward drive accel (m/s^2) before drag
+  function applyTraction(a){
+    if(launchState === 'engage') return 0; // clutch still biting - revs held, no pull yet
+    const grip = TC_GRIP*SURFACE[surface]*(window.surfaceGrip || 1); // and drive.html's weather
+    if(a <= grip){ tyreSlip = Math.max(0, (a/grip - 0.85)/0.15)*0.22; return a; } // a squeal as they near the limit
+    const over = (a - grip)/grip;
+    if(launchState === 'go' && lcOn()){ tyreSlip = 0.3; return grip*1.03; } // RACE START: held at the optimal slip
+    if(dsc === 'on'){ tcIntervening = true; tyreSlip = 0.22 + Math.min(0.25, over*0.5); return grip*0.97; }
+    if(dsc === 'dtc'){ wheelspinK = Math.min(0.35, over*0.5); if(a > grip*1.3) tcIntervening = true; tyreSlip = 0.28 + wheelspinK; return grip; }
+    wheelspinK = Math.min(0.9, over*1.8); tyreSlip = 0.3 + wheelspinK; // off: all four spin up together - the revs flare
+    return grip*0.94;
+  }
+
+  // ---- headlights: L / Lights (the green lamp), H / High (the blue one) ----
+  const lightsBtn = $('lights-btn'), highBeamBtn = $('highbeam-btn');
+  let lightsOn = false, highBeamOn = false;
+  function setLights(on, high){
+    lightsOn = on; highBeamOn = on && high;
+    lightsBtn.classList.toggle('active', lightsOn);
+    highBeamBtn.classList.toggle('active', highBeamOn);
+  }
+  const toggleLights = ()=> setLights(!lightsOn, highBeamOn);
+  const toggleHighBeam = ()=> setLights(highBeamOn ? lightsOn : true, !highBeamOn);
+  lightsBtn.addEventListener('click', ()=>{ toggleLights(); lightsBtn.blur(); });
+  highBeamBtn.addEventListener('click', ()=>{ toggleHighBeam(); highBeamBtn.blur(); });
+
+  // ---- ECO start/stop: on by default; X or the button switches it off. It only works in Comfort and Slippery ----
+  const ssBtn = $('ss-btn');
+  let ssEnabled = true, ssBrakeT = 0;
+  function setSs(on, quiet){ ssEnabled = on; ssBtn.classList.toggle('on', on); if(!quiet && ignition) showMsg(on ? 'ECO start/stop on' : 'ECO start/stop off'); }
+  ssBtn.addEventListener('click', ()=>{ setSs(!ssEnabled); ssBtn.blur(); });
+  setSs(true, true);
+
+  // the centre display follows DYNAMIC SELECT: the trip / odometer road view (the reference photo) in Slippery and
+  // Comfort, the AMG menu's boost / kW / Nm (the second) in Sport and up
+  let view = 'road';
+  function setView(v){ view = v; viewRoad.setAttribute('opacity', v === 'road' ? 1 : 0); viewAmg.setAttribute('opacity', v === 'amg' ? 1 : 0); }
+
+  // the odometer starts where the reference photo's reads: 27,805 km, the trip at 1,352.5
+  let odometer = savedState.odometer ?? 27805.4, trip = 1352.5, tripFuelUsedL = 0.0, tripDistKm = 0, fuelFrac = savedState.fuelLevel ?? 1.0;
+  let coolantC = AMBIENT_C, oilC = AMBIENT_C, overheatBuildup = 0;
+  let boostBar = -0.6, boostThrottleHighTime = 0; // boost starts at idle vacuum; how long the pedal has been open (turbo lag)
+  let prevThrottleForBov = 0, bovCooldown = 0;
+  let wearPct = savedState.wearPct ?? 0;
+  let egrC = AMBIENT_C, oilPressureBar = 0;
+  let throttleTrendForKickdown = 0, dispKw = 0, dispTq = 0, shiftCooldown = 0, upshiftCutT = 0, upshiftDropT = 0, zeroThrottleTime = 0, lastLoad = 0;
+  let flapK = 0, avgCons = 9.8, tempManualT = 0, epb = true; // the electric parking brake: on as the car was left
+  const TANK_SIZE_L = 51, RESERVE_L = 7; // in the reserve the pump symbol lights and the chime sounds; it runs until dry
+  const REFUEL_RATE = 0.12;
+  let refueling = false;
+
+  const wl = Object.fromEntries(['belt','srs','elec','lights','highbeam','fog','park','brake','abs','escoff','esc','engine','tpms'].map(k => [k, $('wl-'+k)]));
+  // lamp set + bulb check after the W177 owner's manual's "Indicator and warning lamps" (no oil lamp: a display message)
+  const BULBS = /[?&]bulbs\b/.test(location.search); // ?bulbs or window.__bulbs = true holds every lamp on (the display check)
+  let bulbsHeld = false;
+  const activeCode = re => { for(const c of CarService.codes.values()) if(c.status === 'active' && re.test(c.code)) return true; return false; };
+  const lamp = (n, cls) => { const c = cls ? 'wl ' + cls : 'wl'; if(n.className !== c) n.className = c; };
+  // one-liners in the centre (DYNAMIC SELECT, ESP, RACE START, warnings), with the chime: n = 1 yellow, 3 red
+  let msgT = 0, msgText = '';
+  function showMsg(text, chimes = 0, sec = 2.4){ if(!text) return; msgText = text; msgT = sec; if(chimes) playChime(chimes); }
+
+  function shutDown(){
+    if(startPhase === 'run') shutdownPending = true; // the thud once it has wound down
+    ignition = false; startPhase = 'off'; ssRestart = false;
+    powerBtn.classList.remove('active', 'busy', 'on');
+    throttleSlider.value = 0; throttleSlider.dispatchEvent(new Event('input'));
+    setTransmission(speed > 3 ? 'N' : 'P');
+    if(speed < 3) epb = true; // switched off at a stand: the parking brake applies itself
+    Object.values(wl).forEach(w => lamp(w, ''));
+    setCruise(false);
+  }
+  function ignitionOn(){
+    ignition = true; startPhase = 'on'; powerOnTime = 0; sweepT = 0;
+    powerBtn.classList.add('on');
+    initAudio();
+    if(actx.state === 'suspended') actx.resume();
+    playPumpPrime();
+    CarService.holdMessages(12); clearTimeout(chimeTimer); chimeTimer = setTimeout(() => { if(ignition) playStartChime(); }, 900);
+  }
+  function crank(quick){
+    engineOnTime = 0; phaseT = 0; ssRestart = !!quick;
+    crankS = quick ? 0.3 : 0.55 + clamp01((40 - coolantC)/30)*0.25; // a cold four cranks a little longer; an ECO restart is quick
+    startPhase = 'crank';
+    powerBtn.classList.add('active');
+    initAudio();
+    if(actx.state === 'suspended') actx.resume();
+    playStarter(crankS);
+  }
+  // START / I: a press turns the ignition on, a second press starts it; held, or with the brake down, it starts straight
+  // through (CarService.startButton, as every car's). Stopped by ECO start/stop, a press switches it all off
+  CarService.startButton({ button: powerBtn, brake: () => sDown || spaceDown || mouseBrakeDown,
+    state: () => !ignition ? 'off' : startPhase === 'on' ? 'on' : 'running', on: ignitionOn, start: () => crank(false), stop: shutDown });
+  const SND_ON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z"/><path d="M17 8a5 5 0 0 1 0 8"/><path d="M19.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  const SND_OFF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9v6h4l5 4V5L9 9H5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>';
+  const muteBtn = $('mute-btn');
+  muteBtn.innerHTML = SND_ON_ICON;
+  muteBtn.addEventListener('click', ()=>{
+    soundOn = !soundOn;
+    muteBtn.classList.toggle('muted', !soundOn);
+    muteBtn.innerHTML = soundOn ? SND_ON_ICON : SND_OFF_ICON;
+    muteBtn.blur();
+    if(masterGain) masterGain.gain.setTargetAtTime(soundOn?MASTER_BASE*layerVol.master:0, actx.currentTime, 0.05);
+  });
+  const refuelBtn = $('refuel-btn');
+  const setRefueling = on => { refueling = on && fuelFrac < 1; refuelBtn.classList.toggle('active', refueling); };
+  refuelBtn.style.touchAction = 'none';
+  refuelBtn.addEventListener('contextmenu', e => e.preventDefault());
+  refuelBtn.addEventListener('pointerdown', e => { refuelBtn.setPointerCapture(e.pointerId); setRefueling(true); });
+  ['pointerup','pointercancel','lostpointercapture','blur'].forEach(ev => refuelBtn.addEventListener(ev, () => setRefueling(false)));
+  refuelBtn.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); if(!e.repeat) setRefueling(true); } });
+  refuelBtn.addEventListener('keyup', e => { if(e.key === 'Enter') setRefueling(false); });
+  // the trip reads 0.0 again with a click on it
+  tripT.style.cursor = 'pointer'; tripT.addEventListener('click', ()=>{ trip = 0; tripFuelUsedL = 0; tripDistKm = 0; });
+
+  // ---- the selector (DIRECT SELECT: P R N D), the paddles and M. M switches to manual and holds it; a paddle in D takes it
+  // into manual for a while and hands back to the automatic once it's cruising ----
+  const transPBtn = $('trans-p-btn'), transRBtn = $('trans-r-btn'), transNBtn = $('trans-n-btn'), transDBtn = $('trans-d-btn'), shiftUpBtn = $('shift-up-btn'), shiftDownBtn = $('shift-down-btn'), mBtn = $('m-btn');
+  let gearIdx = -1, rpmK = 0, dispConsumption = 0, transmissionMode = 'P', shiftMode = 'A', manualGate = false, manualGearIdx = 0, refuseT = 0; // gearIdx -1: no drive gear
+  function setTransmission(mode_){
+    if(mode_ === 'P' && speed > 3) return;
+    if(mode_ !== transmissionMode && (mode_ === 'D' || mode_ === 'R') && ignition && speed < 5) clunkPending = true; // a clutch taking up drive
+    if(mode_ === 'D' && transmissionMode !== 'D' && !manualGate) shiftMode = 'A';
+    transmissionMode = mode_;
+    [[transPBtn,'P'],[transRBtn,'R'],[transNBtn,'N'],[transDBtn,'D']].forEach(([b, m]) => b.classList.toggle('active', m === mode_));
+    mBtn.classList.toggle('active', manualGate);
+  }
+  let clunkPending = false;
+  setTransmission('P');
+  // K: into D (and out of a temporary manual); M: manual on / off (into D first if need be). Not D: the driving page steers with A and D
+  const selectDrive = ()=>{
+    if(!ignition) return;
+    if(transmissionMode === 'D'){ if(shiftMode === 'M' && !manualGate) shiftMode = 'A'; return; }
+    if(transmissionMode !== 'R' || speed < 5) setTransmission('D');
+  };
+  const toggleManual = ()=>{ if(!ignition) return; manualGate = !manualGate; if(transmissionMode !== 'D') selectDrive();
+    shiftMode = manualGate ? 'M' : 'A'; if(manualGate) manualGearIdx = Math.max(0, gearIdx); setTransmission(transmissionMode); };
+  const selectR = ()=>{ if(!ignition) return; if(transmissionMode === 'R') setTransmission('N'); else if(speed < 3){ if(cruiseActive) setCruise(false); setTransmission('R'); } };
+  transPBtn.addEventListener('click', ()=>{ setTransmission('P'); transPBtn.blur(); });
+  transRBtn.addEventListener('click', ()=>{ selectR(); transRBtn.blur(); });
+  transNBtn.addEventListener('click', ()=>{ setTransmission('N'); transNBtn.blur(); });
+  transDBtn.addEventListener('click', ()=>{ selectDrive(); transDBtn.blur(); });
+  mBtn.addEventListener('click', ()=>{ toggleManual(); mBtn.blur(); });
+  // paddles: the box won't take a shift that throws the revs past the cut (or down toward stalling) - the box flashes red.
+  // Armed for RACE START, they move the launch revs
+  const refuseShift = ()=>{ refuseT = 0.6; };
+  function paddle(up){
+    if(launchState === 'armed' && lcOn()){ launchAdj = Math.max(-1.5, Math.min(1.0, launchAdj + (up ? 0.25 : -0.25))); return; }
+    if(transmissionMode !== 'D') return;
+    if(shiftMode === 'A'){ shiftMode = 'M'; manualGearIdx = gearIdx >= 0 ? gearIdx : 0; }
+    tempManualT = 0;
+    if(up){ if(manualGearIdx >= GEAR_RATIOS.length-1 || (speed > 5 && computeGearRpm(manualGearIdx+1, speed) < 1.0)) return refuseShift(); manualGearIdx += 1; }
+    else if(manualGearIdx > 0){ if(computeGearRpm(manualGearIdx-1, speed) >= REV_LIMIT_K - 0.1) return refuseShift(); manualGearIdx -= 1; }
+  }
+  shiftUpBtn.addEventListener('click', ()=>{ paddle(true); shiftUpBtn.blur(); });
+  shiftDownBtn.addEventListener('click', ()=>{ paddle(false); shiftDownBtn.blur(); });
+  const brakeBtn = $('brake-btn');
+  brakeBtn.addEventListener('mousedown', ()=>{ if(cruiseActive) setCruise(false); mouseBrakeDown=true; startBrakeLoop(); });
+  brakeBtn.addEventListener('mouseup', ()=>mouseBrakeDown=false);
+  brakeBtn.addEventListener('mouseleave', ()=>mouseBrakeDown=false);
+  brakeBtn.addEventListener('touchstart', ()=>{ if(cruiseActive) setCruise(false); mouseBrakeDown=true; startBrakeLoop(); });
+  brakeBtn.addEventListener('touchend', ()=>mouseBrakeDown=false);
+  throttleSlider.addEventListener('input', ()=>{
+    throttleVal.textContent = Math.round(throttleSlider.value)+'%';
+    throttleSlider.style.setProperty('--pct', throttleSlider.value+'%');
+  });
+
+  const wearPctTxt = $('wear-pct'), wearBarFill = $('wear-bar-fill');
+  $('repair-btn').addEventListener('click', ()=>{ wearPct = 0; updateWearDisplay(); });
+  function updateWearDisplay(){ wearPctTxt.textContent = Math.round(wearPct)+'%'; wearBarFill.style.width = Math.min(100,wearPct)+'%'; }
+  updateWearDisplay();
+  // Map 1 / Map 2 are the tune's two calibration slots (car-tune.js); the AMG menu's kW / Nm bars span the map's peaks
+  let kwMax = 310, nmMax = 500;
+  function setMap(n){
+    currentMap = n;
+    mapBtns.forEach((b,i)=> b.classList.toggle('active', i+1===n));
+    CarTune.setSlot(n);
+    showMapNames();
+    const p = CarTune.predict(n);
+    kwMax = Math.max(100, p.hp*0.7355); nmMax = Math.max(100, p.tq);
+    CarDyno.init({ hpMax: Math.ceil(p.hp/10)*10, tqMax: Math.ceil(p.tq/10)*10 });
+  }
+  // map readout, button titles, spec line and the fitted hardware: the slot's calibration and what it's predicted to make
+  function showMapNames(){
+    const [name, hp, tq] = CarTune.label(currentMap).split(' · ');
+    const ps = hp.replace('hp', 'PS'); // car-tune's metric hp is the PS Mercedes quotes
+    $('map-name').innerHTML = `<small>${name}</small>${ps} · ${tq}`;
+    $('spec-power').textContent = `${ps} · ${tq}`;
+    $('map-mods').textContent = CarTune.mods();
+    mapBtns.forEach((b,i)=> { b.title = `Map ${i+1}: ${CarTune.label(i+1)} (${i+1})`; });
+  }
+  mapBtns.forEach((b,i)=> b.addEventListener('click', ()=>{ setMap(i+1); b.blur(); }));
+
+  /* ---------------- dyno chart + telemetry ---------------- */
+  const dynoGraphWrap = $('dyno-graph-wrap');
+  CarDyno.init({ fuel:'petrol', turbo:true, rpmMax:8000 }); // power/torque scale follows the map - see setMap
+  const TELE_HISTORY_LEN = 90, TELE_SAMPLE_EVERY = 6;
+  let teleFrameCounter = 0;
+  const teleHistory = { temp:[], cons:[], fuel:[], boost:[], avgspeed:[], fuelused:[], egr:[], oil:[] };
+  const teleEls = Object.fromEntries(Object.keys(teleHistory).map(k => [k, {line:$(`tele-${k}-line`), val:$(`tele-${k}-val`)}]));
+  function teleUpdateLine(key, minVal, maxVal){
+    const hist = teleHistory[key];
+    if(hist.length<2){ teleEls[key].line.setAttribute('points',''); return; }
+    teleEls[key].line.setAttribute('points', hist.map((v,i)=>{
+      const x = 6 + (i/(TELE_HISTORY_LEN-1))*(194-6), y = 60 - clamp01((v-minVal)/(maxVal-minVal))*50;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' '));
+  }
+  function telePush(key, value){ const h = teleHistory[key]; h.push(value); if(h.length > TELE_HISTORY_LEN) h.shift(); }
+  const dynoToggleBtn = $('dyno-toggle-btn'), dynoPanel = document.querySelector('.dyno-panel');
+  function setDynoOpen(open){
+    dynoPanel.classList.toggle('dyno-collapsed', !open);
+    dynoToggleBtn.classList.toggle('active', open);
+    if(open) dynoGraphWrap.classList.remove('dyno-hidden');
+  }
+  dynoToggleBtn.addEventListener('click', ()=> setDynoOpen(dynoPanel.classList.contains('dyno-collapsed')));
+  $('dyno-close-btn').addEventListener('click', ()=> setDynoOpen(false));
+  window.addEventListener('keydown', (e)=>{ if(e.key==='Escape' && !dynoPanel.classList.contains('dyno-collapsed')) setDynoOpen(false); });
+
+  // needles (the 320d's): a critically-damped tracking filter - sits right on the value while it climbs and only rounds
+  // off sudden changes. springDown: on the way down it's a plain spring, so the quick rev drop of an upshift eases out
+  function needleTrack(k, springDown = false){
+    let x = 0, v = 0, prev = 0; const c = 2*Math.sqrt(k);
+    return (target, dt) => {
+      if(dt <= 0) return x;
+      let tv = (target - prev)/dt; prev = target;
+      if(springDown && tv < 0) tv = 0;
+      v += (k*(target - x) + c*(tv - v))*dt; x += v*dt;
+      return Math.max(0, x);
+    };
+  }
+  const speedNeedleTrack = needleTrack(25), tachNeedleTrack = needleTrack(90, true);
+  // key-on: both needles sweep to their stops and back while the display wakes
+  const sweep = t => t < 0.75 ? Math.sin(t/0.75*Math.PI/2) : t < 0.9 ? 1 : t < 1.65 ? Math.cos((t - 0.9)/0.75*Math.PI/2) : 0;
+  let lastT = performance.now(), clockShown = '';
+  const coolHot = () => coolantC > 120;
+
+  // ---- the automatic's shift schedule: CarGearbox.auto (public/js/car-gearbox.js) runs it, on the program's numbers;
+  // these are this car's rules: held on the speed limiter it takes the next gear if that one still turns 5,300 (vmax),
+  // Sport+ and RACE brake into corners on the box (brakeAt), the cooldowns ----
+  const GEARBOX = { vmaxRpm: 5.3, brakeAt: 30, cd: { tip: 0.3, up: 0.25, vmax: 0.5, lift: 0.25, coast: 0.25, brake: 0.3 } };
+  function frame(now){
+    const dt = Math.min(0.05, (now-lastT)/1000);
+    lastT = now;
+
+    // ---- start sequence: key on, crank, catch; ECO start/stop stops and restarts it ----
+    if(ignition){
+      powerOnTime += dt; sweepT += dt;
+      if(startPhase === 'crank' && (phaseT += dt) >= crankS){ startPhase = 'run'; phaseT = 0; engineOnTime = 0; }
+    }
+    const brakeHeld = sDown || spaceDown || mouseBrakeDown || braking > 20;
+    const mcfg = MODES[mode];
+    if(startPhase === 'run'){
+      // stopped in D on the brake, warm, in Comfort or Slippery: it switches the engine off after a moment
+      const ssOK = ssEnabled && mcfg.ss && transmissionMode === 'D' && shiftMode === 'A' && speed < 0.5 && brakeHeld && coolantC > 60
+        && engineOnTime > 8 && launchState === 'idle' && !wDown && !CarDyno.on;
+      ssBrakeT = ssOK ? ssBrakeT + dt : 0;
+      if(ssBrakeT > 0.5){ startPhase = 'ss'; ssBrakeT = 0; shutdownPending = true; }
+    } else if(startPhase === 'ss'){
+      const throttleIn = parseFloat(throttleSlider.value) > 2;
+      if(transmissionMode === 'R' || !mcfg.ss || shiftMode === 'M' || !ssEnabled || speed > 2 || (transmissionMode !== 'P' && (!brakeHeld || throttleIn))) crank(true);
+    }
+    const running = ignition && startPhase === 'run', cranking = ignition && startPhase === 'crank', ssStopped = ignition && startPhase === 'ss';
+    if(running) engineOnTime += dt;
+    powerBtn.classList.toggle('busy', cranking);
+    powerBtn.classList.toggle('active', running || cranking || ssStopped);
+    clusterEl.classList.toggle('lit', ignition); // the display wakes with the ignition
+
+    // ---- cruise control: PI controller drives the throttle slider to hold the set speed ----
+    if(cruiseActive){
+      if(!running || braking || transmissionMode !== 'D' || gearIdx === -1) setCruise(false);
+      else {
+        const error = cruiseTargetSpeed - speed;
+        cruiseIntegral = Math.max(-100, Math.min(100, cruiseIntegral + error*dt));
+        throttleSlider.value = Math.round(Math.max(0, Math.min(1, error*0.04 + cruiseIntegral*0.01))*100);
+        throttleSlider.dispatchEvent(new Event('input'));
+      }
+    }
+
+    const cfg = mcfg;
+    const throttleRaw = running ? (parseFloat(throttleSlider.value)/100) : 0;
+    const throttlePct = Math.pow(throttleRaw, cfg.pedal); // Slippery / Comfort soft, Sport+ / RACE sharp
+    tcIntervening = false; wheelspinK = 0; tyreSlip = 0;
+    updateLaunch(dt, running);
+    // the parking brake lets go by itself as it drives away
+    if(epb && running && (transmissionMode === 'D' || transmissionMode === 'R') && throttleRaw > 0.05) epb = false;
+    const v_ms = speed/3.6;
+
+    // ---- turbo boost (the 320d's): real lag - it only builds once the pedal has been open a moment, part throttle builds
+    // part boost; the full-pedal target at this rpm is the tune's boost map, capped by the turbo ----
+    const boostFull = running ? CarTune.boostAt(rpmK) : -0.6;
+    if(throttlePct > 0.01) boostThrottleHighTime += dt; else boostThrottleHighTime = Math.max(0, boostThrottleHighTime - dt*2.5);
+    const lagFactor = clamp01((boostThrottleHighTime - 0.06)/0.2); // roller bearings: quick to spool
+    // no load, no boost: free-revving in P / N the exhaust can't spin the turbine up much; held for a launch, a little more
+    const loadK = transmissionMode === 'D' && (launchState === 'armed' || launchState === 'engage') ? 0.7 : (transmissionMode === 'P' || transmissionMode === 'N' || transmissionMode === 'R') ? 0.4 : 1;
+    const desiredBoost = running ? -0.6 + throttlePct*lagFactor*(boostFull + 0.6)*loadK : -0.6 + 0.6*clamp01(rpmK/0.5);
+    boostBar += (desiredBoost - boostBar)*(desiredBoost > boostBar ? 0.055 : 0.09);
+    boostBar = Math.max(-1, Math.min(3.5, boostBar));
+    updateTurboSound(boostBar, running, throttlePct, dt);
+    const boostDemand = throttlePct*Math.max(0, boostFull + 0.6);
+    const boost01 = boostDemand < 0.05 ? 1 : clamp01((boostBar + 0.6)/boostDemand);
+    const wg = boostFull > 0.2 ? clamp01((boostBar - 0.75*boostFull)/(0.25*boostFull)) : 0; // the wastegate cracking open at target
+    if(bovCooldown > 0) bovCooldown = Math.max(0, bovCooldown - dt);
+    if(running && prevThrottleForBov > 0.22 && throttlePct < prevThrottleForBov - 0.15 && boostBar > 0.4 && bovCooldown <= 0){
+      playBlowoff(Math.min(1, boostBar/2.1));
+      bovCooldown = 0.4;
+    }
+    prevThrottleForBov = throttlePct;
+
+    // cold, it makes less power - 70% by 30C, full power only at operating temp; a fast idle until it's warm, and for the
+    // first half minute of a cold start a higher one still, to light the catalyst. warmShift: the fitted thermostat.
+    // Sport+ and RACE raise the idle
+    const warmShift = CarTune.tstat() - 92;
+    const coldPowerMul = 0.7 + 0.3*clamp01((coolantC - 30)/(60 + warmShift));
+    const wearPowerMul = (1 - (wearPct/100)*0.1)*coldPowerMul;
+    const catHeat = coolantC < 45 + warmShift ? 0.25*clamp01(1 - engineOnTime/35) : 0;
+    const idleK = IDLE_RPMK + cfg.idleUp + 0.45*clamp01((70 + warmShift - coolantC)/55) + catHeat;
+
+    const dragA = 0.5*AIR_RHO*DRAG_CDA*v_ms*v_ms/MASS, rollA = speed > 0.5 ? ROLL_RES : 0;
+    // gravity along the road: the driving page (drive.html) sets roadGrade = sin(slope), + = nose up; 0 everywhere else
+    const gradeA = 9.81*(window.roadGrade || 0);
+    upshiftCutT = Math.max(0, upshiftCutT - dt);
+    upshiftDropT = Math.max(0, upshiftDropT - dt);
+    const gearRpmNow = gearIdx >= 0 ? computeGearRpm(gearIdx, speed) : 0;
+    const standing = (transmissionMode === 'P' || transmissionMode === 'N') && speed < 3;
+    const revCap = standing ? PN_LIMIT_K : REV_LIMIT_K;
+    const revLimiterHit = (gearIdx >= 0 && gearRpmNow >= REV_LIMIT_K - 0.1) || rpmK >= revCap - 0.02;
+    const rpmNow = Math.max(rpmK, running ? idleK : 0)*1000;
+    // the tune: torque multiplier on the stock curve, its cuts (speed limiter, misfires), exhaust temp, fuel use
+    const fuelCut = running && throttlePct < 0.02 && rpmK > idleK + 0.3 && gearIdx >= 0 && speed > 8; // overrun: injectors off
+    const tune = CarTune.tick({ dt, ignition: running, rpm: rpmNow, pedal: throttlePct, boost: boostBar, speed, gear: gearIdx, coolant: coolantC, fuelCut });
+    const tqFrac = (running && !revLimiterHit) ? throttlePct*(NA_TORQUE_FRAC + (1 - NA_TORQUE_FRAC)*boost01)*tune.cut*cfg.tqCap : 0;
+    // the ECU fuels to cover friction as soon as the pedal asks for torque - only a closed pedal engine-brakes
+    const engineTq = running ? engineTorqueAt(rpmNow)*tune.tqMul*tqFrac*wearPowerMul - engineFrictionNm(rpmNow)*Math.max(0, 1 - tqFrac/0.05) : 0;
+
+    const driveGear = (transmissionMode === 'D' && gearIdx >= 0);
+    if(!ignition){
+      speed = Math.max(0, speed - 40*dt); // key off: it pulls up
+    } else if(braking){
+      speed = Math.max(0, speed - (BRAKE_DECEL*(braking/100)*CarService.brakeMul() + dragA + rollA + gradeA)*3.6*dt);
+    } else if(transmissionMode === 'P' || epb){
+      speed = Math.max(0, speed - 30*dt); // the parking lock / brake
+    } else if(transmissionMode === 'R' && running){
+      // reverse: its own short ratio, capped to a low speed; it creeps at idle like D
+      const REVERSE_MAX_SPEED = 25, revSpeedFrac = Math.min(1, speed/REVERSE_MAX_SPEED);
+      const creep = throttlePct < 0.02 ? CREEP_A*0.75*clamp01(1 - speed/(CREEP_KMH*0.75)) : 0;
+      const a = (3.4*throttlePct + creep)*wearPowerMul*(1 - revSpeedFrac*0.85) - (dragA + rollA - gradeA); // backing up a slope is going downhill
+      speed = Math.max(0, Math.min(REVERSE_MAX_SPEED, speed + a*3.6*dt));
+    } else if(driveGear && running){
+      // in gear: wheel force = engine torque x gear x final drive / tyre radius, less driveline loss, over the mass and the
+      // drivetrain's inertia; the slipping clutch passes the engine's torque straight through off the line
+      let a = engineTq*GEAR_RATIOS[gearIdx]*FINAL_DRIVE*(engineTq > 0 ? DRIVELINE_EFF : 1)/WHEEL_R/MASS/inertiaOf(gearIdx);
+      if(engineTq < 0) a *= clamp01(speed/10); // at a crawl the clutch opens: no engine braking to a stop
+      if(throttlePct < 0.02 && speed < CREEP_KMH && gearIdx <= 1) a = Math.max(a, CREEP_A*clamp01(1 - speed/CREEP_KMH)); // creep
+      if(a > 0) a = applyTraction(a);
+      if(upshiftCutT > 0 && a > 0) a *= 1 - SHIFT_CUT[1]*cfg.cut*Math.sin(Math.PI*(1 - upshiftCutT/(SHIFT_CUT[0]*cfg.cut))); // the clutches handing over
+      speed = Math.max(0, speed + (a - dragA - rollA - gradeA)*3.6*dt);
+    } else {
+      speed = Math.max(0, speed - (dragA + rollA + gradeA)*3.6*dt); // N (or stopped by ECO start/stop): it just rolls
+    }
+    speed = Math.max(0, Math.min(speed, 400));
+    if(window.crashSpeed != null){ speed = Math.min(speed, window.crashSpeed); window.crashSpeed = null; } // a hit on the driving page (drive.html), km/h
+    if(window.speedLoss){ speed = Math.max(0, speed - window.speedLoss); window.speedLoss = 0; } // taken off by the handbrake on the driving page, km/h
+
+    // ---- gear selection (the 320d's schedule with the program's numbers) ----
+    if(shiftCooldown > 0) shiftCooldown = Math.max(0, shiftCooldown - dt);
+    if(throttlePct < 0.02) zeroThrottleTime += dt; else zeroThrottleTime = 0;
+    const coastDownshiftReady = zeroThrottleTime >= cfg.coastDownshiftDelay;
+    throttleTrendForKickdown += (throttlePct - throttleTrendForKickdown)*Math.min(1, dt/0.4);
+    const kickdownTriggered = !CarDyno.on && throttleRaw >= 0.97 && (throttlePct - throttleTrendForKickdown) > cfg.kickdownGap; // through the detent with a stab
+    // a paddle in D: manual for a while; cruising steadily (or a kickdown) for 8 s hands it back to the automatic
+    if(shiftMode === 'M' && !manualGate){ tempManualT = throttlePct < 0.9 && !kickdownTriggered ? tempManualT + dt : 0; if(tempManualT > 8 || kickdownTriggered) shiftMode = 'A'; }
+    const GEARS = GEAR_SPAN.length;
+    const topK = Math.min(AUTO_SHIFT_RPM_MAX, REV_LIMIT_K - 0.15);
+    let newGearIdx;
+    if(!running || transmissionMode !== 'D'){
+      newGearIdx = -1;
+    } else if(shiftMode === 'M'){
+      // manual holds your gear on the limiter (the car's does: "does not shift up in manual mode even when the engine's
+      // limiting speed is reached"); it only drops one for you when the revs fall toward stalling. RACE START shifts
+      // itself up while the pedal stays down
+      if(speed <= 0.4) manualGearIdx = cfg.start2 ? 1 : 0;
+      else if(launchState === 'go' && lcOn() && throttleRaw > 0.95 && manualGearIdx < GEARS-1 && shiftCooldown <= 0 && computeGearRpm(manualGearIdx, speed) >= Math.min(SHIFT_K[manualGearIdx], REV_LIMIT_K - 0.2)){ manualGearIdx += 1; shiftCooldown = 0.25; }
+      else if(shiftCooldown <= 0 && manualGearIdx > 0 && computeGearRpm(manualGearIdx, speed) < 1.0){ manualGearIdx -= 1; shiftCooldown = 0.25; }
+      newGearIdx = manualGearIdx;
+    } else {
+      // automatic: light throttle shifts early, a floored pedal holds each gear to the shift point; a coasting downshift
+      // only after the pedal has been shut a while. Stopped, it waits in 1st (Slippery pulls away in 2nd)
+      // the shift schedule (CarGearbox.auto, public/js/car-gearbox.js) on this frame's program and this car's GEARBOX rules
+      const shift = CarGearbox.auto({ ...GEARBOX, speed, pedal: throttlePct, floored: throttleRaw >= 0.97, lead: throttlePct - throttleTrendForKickdown, braking,
+        cooldown: shiftCooldown, zeroT: zeroThrottleTime, coastReady: coastDownshiftReady, shiftK: SHIFT_K, tq: engineTorqueAt, ratio: c => GEAR_RATIOS[c],
+        g: gearIdx === -1 ? pickGearForSpeed(speed) : gearIdx, gears: GEARS, rpm: c => computeGearRpm(c, speed), idleK,
+        base: cfg.shiftBaseK, full: cfg.shiftFullK, coastK: cfg.coastDownshiftK, gap: cfg.kickdownGap, upCap: topK, tipMax: topK, coastMax: topK,
+        stopGear: cfg.start2 ? 1 : 0, vmaxUp: VMAX > 0 && speed > VMAX - 2, liftUp: cfg.ss, brakeDown: cfg.fx >= 1, brakeMax: Math.min(6.2, topK) }); // economy lift-offs in Comfort / Slippery
+      newGearIdx = shift.g; shiftCooldown = shift.cooldown;
+    }
+    if(newGearIdx !== gearIdx){
+      if(gearIdx >= 0 && newGearIdx > gearIdx){ // upshift: the clutches hand over (the tune's shift time, x the program), the revs drop into the new gear
+        upshiftCutT = SHIFT_CUT[0]*cfg.cut; upshiftDropT = 0.5;
+        playUpshiftCrack(rpmK, lastLoad, cfg.fx*(0.3 + 0.7*flapK));
+        boostBar -= Math.max(0, boostBar)*(0.06 + 0.06*cfg.cut); // the shift's ignition cut dips the boost a little
+      } else if(gearIdx >= 0 && newGearIdx >= 0 && newGearIdx < gearIdx && speed > 5){
+        playBlip(computeGearRpm(newGearIdx, speed), (0.2 + cfg.fx*0.8)*(0.4 + 0.6*flapK)); // down: the blip carries the revs up to match
+      } else if(gearIdx === -1 && newGearIdx >= 0 && speed < 5 && clunkPending){ playClunk(0.8); clunkPending = false; }
+      gearIdx = newGearIdx;
+      shiftCooldown = Math.max(shiftCooldown, 0.25);
+    }
+    if(clunkPending && transmissionMode === 'R' && running){ playClunk(0.8); clunkPending = false; }
+
+    // ---- rpm (the 320d's): quick to rise, slow to fall back, a quick drop into the new gear through an upshift ----
+    let targetRpmK;
+    if(!running) targetRpmK = cranking ? 0.24 + 0.03*Math.sin(phaseT*50) : 0; // starter labouring through each compression
+    else if(transmissionMode === 'N' || transmissionMode === 'P') targetRpmK = idleK + throttlePct*(revCap - idleK); // no load: revs to the (P/N) cut
+    else if(transmissionMode === 'R') targetRpmK = idleK + throttlePct*2.2;
+    else if(gearIdx === -1) targetRpmK = idleK;
+    else {
+      // in gear: the clutch slips it off the line (revs held up with the pedal), less and less until it locks by ~22 km/h
+      const slip = (idleK + throttlePct*2.4)*(1 - Math.min(1, (speed/22)**2));
+      targetRpmK = Math.max(idleK, slip, computeGearRpm(gearIdx, speed));
+    }
+    // it catches: the M139's start flare to ~1,800 cold (a little less warm), settling to the fast idle; an ECO restart barely flares
+    if(running && engineOnTime < 1.6 && speed < 3){
+      const flare = ssRestart ? 0.1 : coolantC < 50 ? 1.1 : 0.6;
+      targetRpmK = Math.max(targetRpmK, idleK + flare*(engineOnTime < 0.22 ? 1 : Math.exp(-(engineOnTime - 0.22)/0.4)));
+    }
+    const launchK = Math.max(2.5, Math.min(REV_LIMIT_K - 0.5, LAUNCH_RPM_K + launchAdj));
+    if(launchState === 'armed' || launchState === 'engage') targetRpmK = lcOn() ? launchK : 2.0; // RACE START / plain brake-torquing
+    else if(launchState === 'go' && lcOn()) targetRpmK = Math.max(targetRpmK, launchK); // the clutch slips at the launch revs until 1st catches up
+    else if(wheelspinK > 0) targetRpmK = Math.min(REV_LIMIT_K, targetRpmK + wheelspinK);
+    if(running){
+      // a brief hold right after a shift, then a quick (~0.07 s) drop into the new gear on an upshift, then the slow
+      // natural decay - per frame, as the 320d. Clutch locked in gear (and not mid-shift) the engine can't lag the wheels
+      const locked = driveGear && speed > 12 && shiftCooldown <= 0 && launchState === 'idle';
+      const fallRate = (upshiftDropT > 0 && shiftCooldown < 0.16) ? 1 - Math.exp(-dt/0.065) : (shiftCooldown > 0 && shiftCooldown < 0.16) ? 0.045 : locked ? 1 - Math.exp(-dt/0.06) : 0.015;
+      rpmK += (Math.max(0, targetRpmK) - rpmK)*(targetRpmK > rpmK ? (locked ? Math.max(0.14, 1 - Math.exp(-dt/0.03)) : 0.14) : fallRate);
+    } else rpmK += (targetRpmK - rpmK)*(1 - Math.exp(-dt*(cranking ? 12 : 4))); // cranking, or winding down once switched off
+    if(!running && !cranking && rpmK < 0.02) rpmK = 0;
+    rpmK = Math.max(0, Math.min(Math.max(revCap, running ? 0 : 1), rpmK));
+
+    // ---- needles: key on, both sweep to their stops and back; the light trail follows each ----
+    const sw = ignition ? sweep(sweepT) : 0;
+    const tachK = Math.max(Math.min(tachNeedleTrack(rpmK, dt), TACH_MAX), sw*8);
+    speedo.set(spdAng(Math.max(Math.min(speedNeedleTrack(speed, dt), SPD_MAX), sw*300)));
+    tach.set(tachAng(tachK));
+    $('led-speed-txt').textContent = Math.round(speed);
+    $('led-rpm-txt').textContent = Math.round(rpmK*1000);
+
+    // ---- fuel: BSFC on the power actually made, plus idle flow; nothing on the overrun ----
+    const IDLE_FLOW_LPH = 0.9, PETROL_BSFC_LPH_PER_HP = 0.5*3.785/6.3;
+    const currentPowerW = running ? Math.max(0, engineTq)*rpmNow*Math.PI/30 : 0;
+    const currentPowerHp = currentPowerW/735.5;
+    const rpmLossMul = 1 + Math.max(0, rpmK - 3)*0.05;
+    const fuelFlowLph = running && !fuelCut ? (IDLE_FLOW_LPH + currentPowerHp*PETROL_BSFC_LPH_PER_HP*rpmLossMul*tune.fuelMul)*(1 + (wearPct/100)*0.06) : 0;
+    const consumptionL100 = running && speed >= 3 ? Math.min(40, fuelFlowLph/speed*100) : 0;
+    const inReserve = fuelFrac*TANK_SIZE_L <= RESERVE_L;
+    CarService.tick({ dt, speed, braking, slip: speed > 0.5 || wheelspinK > 0 ? tyreSlip*SCREECH_MUL[surface] : 0, engineWear: wearPct, ignition, lowFuel: inReserve });
+    if(ignition){
+      const km = speed*dt/3600;
+      odometer += km; trip += km; tripDistKm += km;
+      const litersUsed = fuelFlowLph*dt/3600;
+      fuelFrac = Math.max(0, fuelFrac - litersUsed/TANK_SIZE_L);
+      tripFuelUsedL += litersUsed;
+      if(speed > 5 && consumptionL100 > 0) avgCons += (Math.min(30, consumptionL100) - avgCons)*Math.min(1, dt/600); // the range's slow average
+    }
+    if(refueling){ fuelFrac = Math.min(1, fuelFrac + REFUEL_RATE*dt); if(fuelFrac >= 1) setRefueling(false); }
+    $('fuel-bar-fill').style.width = (fuelFrac*100)+'%'; $('fuel-pct').textContent = Math.round(fuelFrac*TANK_SIZE_L)+' L';
+    if(ignition && fuelFrac <= 0) shutDown(); // ran dry
+    dispConsumption = running ? dispConsumption + (consumptionL100 - dispConsumption)*(1 - Math.exp(-dt*2.2)) : 0;
+
+    // ---- coolant: warms to the thermostat; past it only through slow heat-soak from time spent at the top of the rev range ----
+    const heatMul = heatTuneMul;
+    const isCoastCooling = throttlePct < 0.05 && rpmK < 3.5 && speed > 15 && coolantC > 88;
+    if(running){
+      if(rpmK >= REDLINE) overheatBuildup = Math.min(1, overheatBuildup + dt*0.0026*heatMul);
+      else overheatBuildup = Math.max(0, overheatBuildup - dt*(isCoastCooling ? 0.02 : 0.006));
+      const baseTarget = isCoastCooling ? 82 : 92;
+      const soak = Math.max(0, (overheatBuildup - 0.18)/0.82);
+      const targetC = baseTarget + soak*(160-baseTarget);
+      const idleRate = 0.0009, loadRate = (rpmK/REV_LIMIT_K)*0.0035*heatMul, coastRate = isCoastCooling ? 0.007 : 0;
+      const heating = targetC > coolantC;
+      const approachRate = !heating ? idleRate + loadRate + coastRate
+        : coolantC < 91 ? (idleRate + loadRate)*0.6*Math.min(1, engineOnTime/4) + coastRate
+        : idleRate*0.4 + 0.0007*heatMul + coastRate;
+      coolantC += (targetC - coolantC)*approachRate*dt*60;
+    } else {
+      coolantC += (AMBIENT_C - coolantC)*(ssStopped ? 0.00015 : 0.0006)*dt*60;
+      overheatBuildup = Math.max(0, overheatBuildup - dt*0.003);
+    }
+    if(tune.coolant != null) coolantC = tune.coolant; // car-tune.js's cooling: heat from the fuel burned, out through the radiator, pump + thermostat
+    coolantC = Math.max(AMBIENT_C - 5, Math.min(170, coolantC));
+    // the oil follows the coolant, slower, and runs past it under load (the AMG menu's warm-up page)
+    oilC += ((running ? coolantC + 10*lastLoad*clamp01(rpmK/5) : coolantC) - oilC)*(1 - Math.exp(-dt/(running ? 25 : 400)));
+    updateFan();
+    if(running){
+      const wearRate = Math.max(0, rpmK - OVERREV_FROM_K)*0.03 + Math.max(0, coolantC - 112)*0.01 + tune.wear;
+      if(wearRate > 0){ wearPct = Math.min(100, wearPct + wearRate*CarService.oilMul()*dt); updateWearDisplay(); }
+    }
+    engTempReadout.textContent = Math.round(coolantC) + '°C';
+    engTempReadout.classList.toggle('hot', coolantC > 112); engTempReadout.classList.toggle('cold', coolantC < 70);
+    oilTempReadout.textContent = Math.round(oilC) + '°C';
+    oilTempReadout.classList.toggle('cold', oilC < 80); // blue, as the warm-up page: don't use full power yet
+
+    boostReadout.textContent = (boostBar >= 0 ? '+' : '') + boostBar.toFixed(2) + ' bar';
+    const egrTargetC = running ? tune.egt : AMBIENT_C;
+    egrC += (egrTargetC - egrC)*(1 - Math.exp(-dt*(running ? 1.8 : 0.6)));
+    const oilTargetBar = running || cranking ? Math.max(0, (cranking ? 0.4 : 1.1) + rpmK*0.6 + Math.max(0,(60-coolantC))*0.015)*(1 - (wearPct/100)*0.3)*tune.oilPress : 0;
+    oilPressureBar += (oilTargetBar - oilPressureBar)*(1 - Math.exp(-dt*(running ? 9 : 5)));
+
+    // ---- 4MATIC+: front-driven cruising; up to 50:50 as it pulls hard or the fronts slip, more rearward in Sport+ / RACE ----
+    const shareT = !running || !driveGear ? 1 : Math.max(0.5, 1 - clamp01(lastLoad*1.2)*0.5*(cfg.chassis >= 2 ? 1 : 0.85) - wheelspinK*0.5 - tyreSlip*0.4 - (launchState === 'go' ? 0.5 : 0));
+    frontShare += (shareT - frontShare)*(1 - Math.exp(-dt*6));
+    awdReadout.textContent = `${Math.round(frontShare*100)} : ${Math.round((1 - frontShare)*100)}`;
+
+    // ---- live power / torque (damped like a real gauge, snap to 0 when off) ----
+    const livePowerHp = currentPowerW/735.5;
+    const liveTorqueNm = (running && rpmK>0.3) ? Math.max(0, engineTq) : 0;
+    if(!running){ dispKw = 0; dispTq = 0; }
+    else { const k = 1 - Math.exp(-dt*4); dispKw += (currentPowerW/1000 - dispKw)*k; dispTq += (liveTorqueNm - dispTq)*k; }
+    hpReadout.textContent = Math.round(dispKw) + ' kW';
+    tqReadout.textContent = Math.round(dispTq) + ' Nm';
+
+    // ---- the display: digital speed, the views, the gauges, the transmission column, the program box, messages ----
+    setText(dSpeed, String(Math.round(speed)));
+    if(view === 'road'){ setText(tripT, (trip % 10000).toFixed(1)); setText(odoT, String(Math.floor(odometer) % 1000000)); }
+    else {
+      setAttr(boostFill, 'width', f2(311*clamp01(boostBar/2.4)));
+      setAttr(kwFill, 'width', f2(181*clamp01(dispKw/kwMax))); setAttr(nmFill, 'width', f2(181*clamp01(dispTq/nmMax)));
+      // the figure stops at the map's peak for a moment while the bar carries on, as the car's
+      setText(kwT, String(Math.round(Math.min(dispKw, kwMax)))); setText(nmT, String(Math.round(Math.min(dispTq, nmMax))));
+    }
+    const swN = sw; // the gauges run up with the needles at key-on
+    speedo.gauge(!ignition ? 0 : Math.max(swN, fuelFrac));
+    tach.gauge(!ignition ? 0 : Math.max(swN, clamp01((coolantC - 50)/80)));
+    setText(rangeT, String(Math.max(0, Math.round(fuelFrac*TANK_SIZE_L/Math.max(6, avgCons)*100))));
+    tach.ico.style.stroke = BULBS || window.__bulbs || ignition && coolHot() ? '#ff2a30' : '';
+    speedo.ico.style.stroke = BULBS || window.__bulbs || ignition && inReserve ? '#ffae1e' : '';
+    limitIco.style.stroke = cruiseActive ? '#3ee05a' : '';
+    const d = new Date(), clk = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    if(clk !== clockShown){ clockShown = clk; setText(clockT, clk); }
+    // the transmission: R N D down the side, the engaged position boxed - in D or M with the gear
+    const shownGear = (gearIdx >= 0 ? gearIdx : shiftMode === 'M' ? manualGearIdx : 0) + 1;
+    const gearTxt = !ignition ? '' : transmissionMode !== 'D' ? transmissionMode : (shiftMode === 'M' ? 'M' : 'D') + shownGear;
+    setText(gearBoxT, gearTxt || 'P');
+    setAttr(gearBoxR, 'width', gearTxt.length > 1 ? '54' : '43');
+    setAttr(gearBoxT, 'x', gearTxt.length > 1 ? '1216' : '1210.5');
+    ['R','N','D'].forEach(s => { colT[s].style.fill = transmissionMode === s ? '#e8e6ea' : '#8e9196'; });
+    refuseT = Math.max(0, refuseT - dt);
+    // manual: the upshift arrow at the shift point; a refused paddle flashes the box red
+    const shiftNow = running && shiftMode === 'M' && transmissionMode === 'D' && gearIdx >= 0 && gearIdx < GEARS-1 && rpmK >= Math.min(SHIFT_K[gearIdx], REV_LIMIT_K - 0.15) - 0.2;
+    setAttr(upArrow, 'opacity', shiftNow ? '1' : '0');
+    setAttr(gearBoxR, 'stroke', refuseT > 0 && (refuseT*10 % 2) < 1 || shiftNow ? '#ff3a30' : '#c9d0d2');
+    // the DYNAMIC SELECT program, in its colour
+    setText(progT, cfg.box); setAttr(progR, 'stroke', cfg.col);
+    setAttr(progR, 'width', cfg.box.length > 2 ? '66' : cfg.box.length > 1 ? '48' : '40'); setAttr(progT, 'x', cfg.box.length > 2 ? '1286' : cfg.box.length > 1 ? '1277' : '1273');
+    msgT = Math.max(0, msgT - dt);
+    const prompt = ignition && startPhase === 'on' && msgT <= 0;
+    setText(msgEl, prompt ? 'To start engine, depress brake' : msgText);
+    setAttr(msgEl, 'opacity', ignition && (msgT > 0 || prompt) ? '1' : '0');
+    const gearLabel = !ignition ? '' : gearTxt;
+    $('led-gear-txt').textContent = gearLabel || '-';
+
+    // gearLabel R: the driving page (drive.html) rolls the car backwards on it
+    CarDyno.tick({ dt, tc: tcIntervening, spin: wheelspinK, ignition: running, rpm: rpmK*1000, throttle: throttlePct, hp: livePowerHp, tq: liveTorqueNm, gear: gearIdx,
+      gearLabel: gearLabel || 'P', speed, coolant: coolantC, boost: boostBar, egt: egrC, ambient: AMBIENT_C,
+      chassis: cfg.chassis }); // DYNAMIC SELECT's dampers, Comfort (0) to Sport+ (2): the driving page's body roll and pitch
+
+    // ---- tell-tales: the bulb check at key-on, then live; red warnings come with three chimes ----
+    const held = BULBS || window.__bulbs;
+    if(!ignition && !held && bulbsHeld) Object.values(wl).forEach(w => lamp(w, ''));
+    if(held !== bulbsHeld) turnLamps.forEach(w => w.classList.toggle('on-green', !!held)); // the arrows are drive.html's otherwise
+    bulbsHeld = held;
+    if(ignition || held){
+      const all = held || powerOnTime < 2.6, dead = !running && !ssStopped; // cranking, stalled or blown: no charge, ESP not ready
+      const oilLow = engineOnTime > 2 && running && oilPressureBar < 0.5;
+      lamp(wl.belt, held || powerOnTime < 6 ? 'on-red' : ''); // the belt reminder, until it's buckled
+      lamp(wl.srs, held || powerOnTime < 4 ? 'on-red' : ''); // the restraint system's self-test runs a little longer
+      lamp(wl.elec, all || dead || activeCode(/^P0620$/) ? 'on-red' : ''); // P0620: the belt drive is gone, nothing charges
+      lamp(wl.engine, all || dead || wearPct > 50 || CarTune.warnLight() || activeCode(/^P(?!2B0A|250F|2560|0620|0562)/) ? 'on-amber' : '');
+      lamp(wl.park, all || epb ? 'on-red' : ''); // the electric parking brake, applied
+      lamp(wl.brake, all || CarService.brakeMul()/(window.surfaceGrip || 1) < 0.8 ? 'on-red' : ''); // the brakes, not a wet road
+      lamp(wl.abs, all ? 'on-amber' : '');
+      lamp(wl.esc, all || dead ? 'on-amber' : tcIntervening ? 'on-amber blink' : '');
+      lamp(wl.escoff, all || dsc !== 'on' ? 'on-amber' : '');
+      lamp(wl.tpms, all ? 'on-amber' : '');
+      lamp(wl.lights, held || lightsOn ? 'on-green' : '');
+      lamp(wl.highbeam, held || highBeamOn ? 'on-blue' : '');
+      lamp(wl.fog, held ? 'on-amber' : '');
+      if(inReserve && !lowFuelShown && running){ lowFuelShown = true; showMsg('Reserve fuel', 1); } else if(!inReserve) lowFuelShown = false;
+      if(running && coolHot() && !hotShown){ hotShown = true; showMsg('Coolant too hot - stop vehicle', 3); } else if(coolantC < 112) hotShown = false;
+      if(oilLow && !oilShown){ oilShown = true; showMsg('Engine oil pressure - stop vehicle', 3); } else if(!oilLow) oilShown = false;
+    }
+
+    teleFrameCounter++;
+    if(teleFrameCounter >= TELE_SAMPLE_EVERY){
+      teleFrameCounter = 0;
+      const avgSpeedKmh = engineOnTime > 1 ? tripDistKm*3600/engineOnTime : 0;
+      telePush('temp', coolantC); telePush('cons', dispConsumption); telePush('fuel', fuelFrac*TANK_SIZE_L); telePush('boost', boostBar);
+      telePush('avgspeed', avgSpeedKmh); telePush('fuelused', tripFuelUsedL); telePush('egr', egrC); telePush('oil', oilPressureBar);
+      teleUpdateLine('temp', 0, 140); teleUpdateLine('cons', 0, 40); teleUpdateLine('fuel', 0, TANK_SIZE_L); teleUpdateLine('boost', -1, 3);
+      teleUpdateLine('avgspeed', 0, 300); teleUpdateLine('fuelused', 0, 10); teleUpdateLine('egr', 0, 1000); teleUpdateLine('oil', 0, 8);
+      teleEls.temp.val.textContent = coolantC.toFixed(1)+'°C';
+      teleEls.cons.val.textContent = dispConsumption.toFixed(1)+' L/100km';
+      teleEls.fuel.val.textContent = (fuelFrac*TANK_SIZE_L).toFixed(1)+' L';
+      teleEls.boost.val.textContent = (boostBar >= 0 ? '+' : '')+boostBar.toFixed(2)+' bar';
+      teleEls.avgspeed.val.textContent = Math.round(avgSpeedKmh)+' km/h';
+      teleEls.fuelused.val.textContent = tripFuelUsedL.toFixed(2)+' L';
+      teleEls.egr.val.textContent = Math.round(egrC)+'°C';
+      teleEls.oil.val.textContent = oilPressureBar.toFixed(1)+' bar';
+    }
+
+    // ---- the exhaust flap: shut in Comfort and Slippery, open in Sport+ and RACE, mostly in Sport, through a cold start, and
+    // (Comfort) high up under load ----
+    const load = running && !fuelCut ? clamp01(revLimiterHit ? throttlePct : engineTq/Math.max(1, engineTorqueAt(rpmNow)*wearPowerMul)) : 0;
+    lastLoad = load;
+    const coldOpen = running && coolantC < 40 && engineOnTime < 45;
+    const flapT = !running ? flapK : coldOpen || cfg.flap >= 1 ? 1
+      : cfg.flap > 0 ? (rpmK > 3.0 || load > 0.5 ? 1 : cfg.flap)
+      : (rpmK > 4.5 && load > 0.7 ? 1 : 0);
+    flapK += (flapT - flapK)*(1 - Math.exp(-dt/0.25));
+    updateSound(rpmK, { running, cranking, fuel: running && !fuelCut ? 1 : 0, load, thr: throttlePct, boost: boostBar, wg, flap: flapK,
+      limiting: running && rpmK >= revCap - 0.15 && throttlePct > 0.05 });
+    updateCrackle(dt, fuelCut, rpmK, load*clamp01((rpmK - 3.0)/2.5)*(0.15 + 0.85*cfg.fx), flapK);
+    requestAnimationFrame(frame);
+  }
+  let lowFuelShown = false, hotShown = false, oilShown = false;
+  const clusterEl = document.querySelector('.cluster');
+  const engTempReadout = $('engtemp-readout'), oilTempReadout = $('oiltemp-readout'), boostReadout = $('boost-readout'), hpReadout = $('hp-readout'), tqReadout = $('tq-readout');
+  const awdReadout = $('awd-readout'), turnLamps = [...document.querySelectorAll('[data-turn]')];
+  requestAnimationFrame(frame);
+  speedo.set(spdAng(0)); tach.set(tachAng(0)); speedo.gauge(0); tach.gauge(0);
+
+  /* ================= KEYBOARD CONTROLS =================
+     W ramps the throttle and S/Space/the brake button ramp braking, both linearly */
+  let wDown = false, throttleKeyRAF = null, throttleKeyLastT = null;
+  const THROTTLE_KEY_RATE = 100;
+  function throttleKeyStep(now){
+    if(throttleKeyLastT === null) throttleKeyLastT = now;
+    const dt = (now - throttleKeyLastT)/1000; throttleKeyLastT = now;
+    // the drive page's throttle limiter (window.throttleLimit, 0.2-1): W opens as fast as ever, but only that far
+    const lim = window.throttleLimit || 1, target = wDown ? 100*lim : 0;
+    let current = parseFloat(throttleSlider.value);
+    if(current < target) current = Math.min(target, current + THROTTLE_KEY_RATE*dt);
+    else if(current > target) current = Math.max(target, current - THROTTLE_KEY_RATE*dt);
+    throttleSlider.value = current;
+    throttleSlider.dispatchEvent(new Event('input'));
+    if(wDown || current !== target) throttleKeyRAF = requestAnimationFrame(throttleKeyStep);
+    else { throttleKeyRAF = null; throttleKeyLastT = null; }
+  }
+  function startThrottleKeyLoop(){ if(throttleKeyRAF === null){ throttleKeyLastT = null; throttleKeyRAF = requestAnimationFrame(throttleKeyStep); } }
+  let sDown = false, spaceDown = false, mouseBrakeDown = false, brakeRAF = null, brakeLastT = null;
+  const BRAKE_RATE = 250; // %/sec -> 0.4 s for a full 0-100 sweep: the brakes bite straight away
+  function brakeStep(now){
+    if(brakeLastT === null) brakeLastT = now;
+    const dt = (now - brakeLastT)/1000; brakeLastT = now;
+    const lim = window.brakeLimit || 1, active = sDown || spaceDown || mouseBrakeDown, target = active ? 100*lim : 0;
+    if(braking < target) braking = Math.min(target, braking + BRAKE_RATE*dt);
+    else if(braking > target) braking = Math.max(target, braking - BRAKE_RATE*dt);
+    if(active || braking !== target) brakeRAF = requestAnimationFrame(brakeStep);
+    else { brakeRAF = null; brakeLastT = null; }
+  }
+  function startBrakeLoop(){ if(brakeRAF === null){ brakeLastT = null; brakeRAF = requestAnimationFrame(brakeStep); } }
+
+  // ---- cruise control: F sets the current speed (>30 km/h, in D); braking, leaving D or switching off cancel it ----
+  let cruiseActive = false, cruiseTargetSpeed = 0, cruiseIntegral = 0;
+  function setCruise(active){ cruiseActive = active; cruiseIntegral = 0; cruiseTargetSpeed = active ? speed : 0; }
+  const nudgeCruise = d => { if(cruiseActive) cruiseTargetSpeed = Math.max(0, Math.min(270, cruiseTargetSpeed + d)); };
+
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === ' ' || e.code === 'Space') e.preventDefault();
+    if(e.repeat) return;
+    switch(e.key){
+      case 'p': case 'P': setTransmission('P'); break;
+      case 'n': case 'N': setTransmission('N'); break;
+      case 'k': case 'K': selectDrive(); break;
+      case 'm': case 'M': toggleManual(); break;
+      case 'r': case 'R': selectR(); break;
+      case '1': case '2': setMap(parseInt(e.key,10)); break;
+      case 't': case 'T': cycleDsc(); break;
+      case 'g': case 'G': cycleMode(e.shiftKey); break;
+      case 'x': case 'X': setSs(!ssEnabled); break;
+      case '-': case '_': case 'q': case 'Q': paddle(false); break;
+      case '=': case '+': case 'e': case 'E': paddle(true); break;
+      case 'l': case 'L': toggleLights(); break;
+      case 'h': case 'H': toggleHighBeam(); break;
+      case 'f': case 'F':
+        if(!ignition) break;
+        if(cruiseActive) setCruise(false);
+        else if(speed > 30 && transmissionMode === 'D' && gearIdx >= 0) setCruise(true);
+        break;
+      case ',': case '<': nudgeCruise(-5); break;
+      case '.': case '>': nudgeCruise(5); break;
+      case 'w': case 'W': if(cruiseActive) setCruise(false); wDown = true; startThrottleKeyLoop(); break;
+      case 's': case 'S': if(cruiseActive) setCruise(false); sDown = true; startBrakeLoop(); break;
+      case ' ': if(cruiseActive) setCruise(false); spaceDown = true; startBrakeLoop(); break;
+    }
+  });
+  window.addEventListener('keyup', (e)=>{
+    switch(e.key){
+      case 'w': case 'W': wDown = false; throttleSlider.value = 0; throttleSlider.dispatchEvent(new Event('input')); break;
+      case 's': case 'S': sDown = false; break;
+      case ' ': spaceDown = false; break;
+    }
+  });
+  setMap(currentMap);
+  setView(lcModes() ? 'amg' : 'road');
+
+  // autosave: periodically and on tab close, so progress survives a refresh
+  function currentSaveData(){ return { odometer, fuel_level: fuelFrac, engine_wear_pct: wearPct, engine_map: currentMap }; }
+  setInterval(()=> CarAPI.save(currentSaveData()), 10000);
+  window.addEventListener('pagehide', ()=> CarAPI.save(currentSaveData()));
+  window.saveCarState = ()=> CarAPI.save(currentSaveData());
+})();
+</script>
+</body>
+</html>

@@ -2,7 +2,8 @@
 // Already nose-first (+z) and left-hand drive, as built (drive.html keeps it that way). Two changes, as the GT-R's: its
 // wheels come as ~140 little meshes each and its calipers as 25-60, ~720 draw calls - every wheel and caliper is merged
 // into one mesh per material, the pieces' own transforms baked in (the right side's mirror flips the triangles'
-// winding); and the steering wheel is cut out of the interior meshes into cabin_steering nodes (further down).
+// winding); and the steering wheel is cut out of the interior meshes into cabin_steering nodes (further down). Its cabin
+// material is masked, not blended.
 import { readGlb, writeGlb, accessor, mul, local, meshNodes } from './glb.mjs';
 const [src, out] = process.argv.slice(2);
 const { json, bin } = readGlb(src);
@@ -139,6 +140,10 @@ for (const gname of GROUPS) {
   }
 }
 
+// InteriorA (nearly the whole cabin) comes alpha BLEND, but its alpha is baked AO (0.3-1) plus the stitching's and
+// the button glyphs' cut-outs (~0): blended, the cabin drew with no depth - seats, hub and console showing through
+// each other. Masked below the AO it's solid and the cut-outs stay
+for (const m of json.materials) if (/InteriorA_Material1/.test(m.name)) Object.assign(m, { alphaMode: 'MASK', alphaCutoff: 0.2 });
 // its one skin binds nothing (no node uses it, no mesh has joint weights) and its joints' indices die in the compaction
 delete json.skins;
 // compact: only the nodes reachable from the scene, the meshes they use, the accessors those use, the images
@@ -161,6 +166,6 @@ let blob = Buffer.alloc(0); const newViews = [];
 for (const { v, data } of views) { while (blob.length % 4) blob = Buffer.concat([blob, Buffer.alloc(1)]); newViews.push({ ...v, byteOffset: blob.length, byteLength: data.length }); blob = Buffer.concat([blob, data]); }
 Object.assign(json, { nodes: keepNode, meshes: keepMesh, accessors: keepAcc, bufferViews: newViews });
 json.buffers = [{ byteLength: blob.length }];
-json.asset.extras = { ...json.asset.extras, prepared: 'sim-app drive.html: each wheel and caliper merged into one mesh per material, the steering wheel cut out (prep-rs6.mjs)' };
+json.asset.extras = { ...json.asset.extras, prepared: 'sim-app drive.html: each wheel and caliper merged into one mesh per material, the steering wheel cut out, the cabin masked not blended (prep-rs6.mjs)' };
 writeGlb(out, json, blob);
 console.log(`merged ${before} wheel/caliper primitives into ${after}; nodes ${keepNode.length}, meshes ${keepMesh.length}, bytes ${blob.length}`);
