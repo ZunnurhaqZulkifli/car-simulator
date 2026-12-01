@@ -1,22 +1,22 @@
-// loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. Uses: roads, world, render, settings, carpage, ui, state, car, input, physics, camera, audio, config, fx, weather, traffic, three.
+// loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). Uses: roads, world, render, settings, carpage, ui, state, car, input, physics, camera, audio, config, fx, weather, traffic, three.
 import * as THREE from 'three';
 import { CAR } from './config.js';
 import { setHD, HD0, steerInput, drift, driftMode, roadGrip, HD, CH, roadMu, wet, tyreWet } from './physics/tyres.js';
 import { gfx, camSet } from './settings.js';
 import { scene, renderer, camera, sun, hemi } from './render.js';
-import { KK, KP, LP, E2, JP, eachNear, onRoad, inBasement, inCarPark, CP } from './roads/index.js';
+import { KK, KP, LP, E2, JP, eachNear, onRoad, inBasement, inCarPark, CP, UG, rampY } from './roads/index.js';
 import { state, inUgBay, atHome, homeGarage, inPit, inGarage } from './state.js';
 import { turnFerris } from './world/ferris.js';
 import { surfaceAt, terrainAt } from './world/terrain.js';
-import { ugShell } from './world/basement.js';
+import { ugShell, ugTubes } from './world/basement.js';
 import { turnSkyway } from './world/karak.js';
 import { kTileKey, kBuild, kDrop, karakTick } from './world/karak-tiles.js';
 import { JOHOR_TILES, johorTick } from './world/johor-tiles.js';
 import { move } from './physics/collide.js';
 import { car, WHEEL_R, wheels, steeringWheel, tailMat, hmbl, EYE, body, dashAnchor } from './car/body.js';
 import { modelTail, modelTailGlow, modelReverse } from './car/model.js';
-import { rig, rigStep, rigPose } from './car/rig.js';
-import { ugTick, ugWarmed } from './car/parked.js';
+import { rig, rigStep, rigPose, trailer } from './car/rig.js';
+import { ugTick, ugWarmed, ugCars } from './car/parked.js';
 import { keys, orbitPitch, PITCH, orbitYaw, CAM_DIST, RIG_CAM, CHASE_GAP } from './input/look.js';
 import { crash, signal, FLASH, showSignal } from './audio.js';
 import { carPage, frame, limits } from './carpage/frame.js';
@@ -29,14 +29,15 @@ import { setPull, pull, lastRoll, handedBack, setLastRoll, setHandedBack, speedF
 import { drawMap, ovEl, drawOverview } from './ui/map.js';
 import { lapTimer, dragTimer } from './ui/timers.js';
 import { drawTele } from './ui/telemetry.js';
-import { smoke, fumesTick, flames, shake, jit, setShake } from './fx/smoke.js';
-import { tyres } from './fx/skids.js';
+import { smoke, fumesTick, flames, shake, jit, setShake, puffs, flameSprites, fumes } from './fx/smoke.js';
+import { tyres, marks, tyreSmoke } from './fx/skids.js';
 import { rollersEl, setSteerIn, steerIn, AXLE, TRACK2, tilt, suspension, setWheelSpin, wheelSpin, X_AXIS, steerQ, Y_AXIS, pumpEl, eyeQ, setCamYaw, camYaw, setCamPitch, camPitch } from './car/suspension.js';
 import { headlightsTick } from './car/lights.js';
 import { traction, rearShare } from './carpage/switches.js';
 import { glintTick } from './world/reflectors.js';
+import { lampPools } from './world/streetlights.js';
 import { trafficTick } from './traffic/tick.js';
-import { skyTick, setUgLit, ugLit } from './weather/sky.js';
+import { skyTick, setUgLit, ugLit, rain, snow } from './weather/sky.js';
 import { settingsEl, setTab, drawPadStatus, fpsEl } from './ui/settings.js';
 import { padSilent } from './input/pad.js';
 // one frame drawn while loading with nothing culled or hidden, so every shader and every object's GPU pipeline is built
@@ -72,6 +73,31 @@ export const FAR_SQUARES = [];
 // in the Genting Sempah tunnel: the road's height there (undefined outside); the light inside, eased in and out
 export const kTunnelAt = (x, z, y) => { let h; eachNear(x, z, 1, (r, i) => { if (r === KK && KK.tunnel(i) && Math.hypot(r.P[i].x - x, r.P[i].z - z) < 18 && Math.abs(r.P[i].y - y) < 6) h = r.P[i].y; }); return h; };
 export let kDim = 0;
+// in the basement the outdoors is drawn only while the camera could see it: in the first ramp's flight, or on the top
+// level's bottom aisle at its foot, with the ramp's mouth - at the garage's back wall, the one way out - in its view
+// (from anywhere else down there walls and slabs stand between them). Otherwise a frame draws only what's down there,
+// INDOORS: the shell and its tubes, the cars (yours, the parked), your car's smoke, flames and skid marks, the rain round
+// the camera, the lamp pools (its tubes' among them), the cluster's hole - and every light: one fewer would recompile
+// every material. Anything new that shows down there goes in INDOORS. No object's own visible flag is touched:
+// scene.children is swapped for that one render call (tools/ugpark/hide.mjs: pixel for pixel as a full draw)
+export const ugMouth = new THREE.Box3(new THREE.Vector3(UG.x0 - 1, -1, UG.z1 - 7), new THREE.Vector3(UG.x1 + 1, UG.h + 1, UG.z1 - 4.5));
+export const INDOORS = new Set([...ugShell, ...ugTubes, car, hole, trailer, lampPools, rain, snow, marks, ...tyreSmoke, ...puffs, ...flameSprites, ...fumes]);
+export const sight = new THREE.Frustum(), sightM = new THREE.Matrix4(), indoorList = [];
+export function seesOut() {
+  const c = camera.position;
+  if (!inBasement(c.x, c.z, c.y)) return true;
+  if (c.y < rampY(0, c.z) - 0.3 || (c.x > UG.x1 && c.z > UG.z0 + 9)) return false; // (under the first ramp, or on a deck short of its foot)
+  camera.updateMatrixWorld();
+  return sight.setFromProjectionMatrix(sightM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), THREE.WebGLCoordinateSystem, camera.reversedDepth).intersectsBox(ugMouth);
+}
+export function drawWorld() {
+  if (seesOut()) return renderer.render(scene, camera);
+  const all = scene.children;
+  indoorList.length = 0;
+  for (const o of all) if (o.isLight || INDOORS.has(o) || (o.isGroup && ugCars.some(p => p.g === o))) indoorList.push(o); // (a parked car: a group)
+  scene.children = indoorList;
+  try { renderer.render(scene, camera); } finally { scene.children = all; }
+}
 export const clock = new THREE.Clock(), meter = { n: 0, t: 0, cpu: 0 };
 export let frameDue = 0, padShown = 0, lastTs = 0, vsyncMs = 16.7, worldAt = 0;
 renderer.setAnimationLoop(() => {
@@ -248,7 +274,7 @@ renderer.setAnimationLoop(() => {
   // the car menu all but covers the view (its page is .86 dark): the road behind it is drawn 10 times a second, not
   // every frame - the GPU's biggest job, for a view hardly seen. The car still drives (all of the above runs), and a
   // parked car's warm-up draw (ugWarmed) still goes out in its frame
-  if (!panelOpen || ugWarmed || ts - worldAt >= 100) worldAt = ts, renderer.render(scene, camera);
+  if (!panelOpen || ugWarmed || ts - worldAt >= 100) worldAt = ts, drawWorld();
   cssRenderer.render(cssScene, panelOpen ? panelCam : cssCam);
   if (!settingsEl.hidden && setTab === 'pad' && t0 - padShown > 250) padShown = t0, drawPadStatus();
   if (gfx.meter) { // the FPS meter, every half second: frames, the time between them, this page's own work in one

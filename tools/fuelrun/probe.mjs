@@ -68,7 +68,7 @@ const pending = new Map(), send = (method, params = {}) => new Promise(r => { co
 const problems = [], blocked = [];
 let fuelLevel; // the car page's tank, as a fraction (undefined: as the database has it)
 const hook = ['renderer.setAnimationLoop(() => {', 'renderer.setAnimationLoop(() => { window.__ap?.();']; // (js/drive/loop.js; window.__dbg is built in)
-const CAM = ['renderer.render(scene, camera);\n  cssRenderer.render(', '(window.__cam?.(camera), renderer.render(scene, camera));\n  cssRenderer.render('];
+const CAM = ['drawWorld();\n  cssRenderer.render(', '(window.__cam?.(camera), drawWorld());\n  cssRenderer.render('];
 const stage = staging({ page: process.env.PAGE, patches: [hook, CAM] });
 const fulfil = (requestId, body, type = 'application/json', code = 200) => send('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body).toString('base64') });
 ws.on('message', async raw => {

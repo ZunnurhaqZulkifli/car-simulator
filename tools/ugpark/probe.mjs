@@ -20,7 +20,7 @@ const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('
 const [out, stepsFile, extra = ''] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const hook = ['renderer.setAnimationLoop(() => {', 'renderer.setAnimationLoop(() => { window.__ap?.();']; // (in js/drive/loop.js) window.__ap(): a probe's autopilot, each frame
-const CAM = ['renderer.render(scene, camera);\n  cssRenderer.render(', '(window.__cam?.(camera), renderer.render(scene, camera));\n  cssRenderer.render(']; // window.__cam(camera): a probe's own view
+const CAM = ['drawWorld();\n  cssRenderer.render(', '(window.__cam?.(camera), drawWorld());\n  cssRenderer.render(']; // window.__cam(camera): a probe's own view
 const stage = staging({ page: process.env.PAGE, patches: [hook, CAM] });
 const port = 9300 + Math.floor(Math.random() * 500), dir = fs.mkdtempSync('/Users/zunnur/Development/projects/sim-app/storage/framework/testing/ugpark-chrome-');
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
