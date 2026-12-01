@@ -11,7 +11,7 @@ import { frame } from '../carpage/frame.js';
 import { panelOpen } from '../ui/panel.js';
 import { country } from '../config.js';
 import { weather, SEASONS, SKIES, sunAt, hhmm, saveWeather } from './state.js';
-import { lampHeads, lampPools, runwayLights, lampGlows, nearLightsTick } from '../world/streetlights.js';
+import { lampPools, lampGlows, nightLamps, nearLightsTick } from '../world/streetlights.js';
 // rain (streaks) and snow (flakes): DROPS of them in a BOX x TALL m box that wraps round the camera, each fixed in the
 // world as it falls, so they stream past a moving car
 export const DROPS = 6000, BOX = 60, TALL = 30, FALL = { rain: 9, snow: 1.1 }, dropAt = Float32Array.from({ length: DROPS * 3 }, (_, i) => Math.random() * (i % 3 === 1 ? TALL : BOX));
@@ -127,7 +127,7 @@ export function skyTick(dt) {
   scene.environmentIntensity = 0.05 + 0.95 * d * (1 - 0.5 * sk.k); // no daylight in the paint at night
   for (const [m, k] of envLit) m.envMapIntensity = k * scene.environmentIntensity;
   const lit = 1 - THREE.MathUtils.smoothstep(el, -4, 4); // the street lamps come on round sunset
-  lampHeads.visible = lampPools.visible = runwayLights.visible = lampGlows.visible = lit > 0.01;
+  for (const o of nightLamps) o.visible = lit > 0.01; // (every piece's heads, pools and halos, the runway's lights)
   lampPools.material.opacity = lampGlows.material.opacity = lit;
   for (const [m, k] of nightLit) m.emissiveIntensity = k * lit;
   nearLightsTick(Math.max(lit, ugLit));

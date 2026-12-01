@@ -36,7 +36,7 @@ import { rollersEl, setSteerIn, steerIn, AXLE, TRACK2, tilt, suspension, setWhee
 import { headlightsTick } from './car/lights.js';
 import { traction, rearShare } from './carpage/switches.js';
 import { glintTick } from './world/reflectors.js';
-import { lampPools } from './world/streetlights.js';
+import { poolMeshes } from './world/streetlights.js';
 import { trafficTick } from './traffic/tick.js';
 import { skyTick, setUgLit, ugLit, rain, snow } from './weather/sky.js';
 import { settingsEl, setTab, drawPadStatus, fpsEl } from './ui/settings.js';
@@ -79,11 +79,11 @@ export let kDim = 0;
 // level's bottom aisle at its foot, with the ramp's mouth - at the garage's back wall, the one way out - in its view
 // (from anywhere else down there walls and slabs stand between them). Otherwise a frame draws only what's down there,
 // INDOORS: the shell and its tubes, the cars (yours, the parked), your car's smoke, flames and skid marks, the rain round
-// the camera, the lamp pools (its tubes' among them), the cluster's hole - and every light: one fewer would recompile
+// the camera, the lamp pools (every piece's: its tubes' among core's), the cluster's hole - and every light: one fewer would recompile
 // every material. Anything new that shows down there goes in INDOORS. No object's own visible flag is touched:
 // scene.children is swapped for that one render call (tools/ugpark/hide.mjs: pixel for pixel as a full draw)
 export const ugMouth = new THREE.Box3(new THREE.Vector3(UG.x0 - 1, -1, UG.z1 - 7), new THREE.Vector3(UG.x1 + 1, UG.h + 1, UG.z1 - 4.5));
-export const INDOORS = new Set([...ugShell, ...ugTubes, car, hole, trailer, lampPools, rain, snow, marks, ...[...tyreSmoke, ...puffs, ...fumes].map(p => p.s), ...flameSprites]); // (the smoke pools hold { s: the sprite, ... })
+export const INDOORS = new Set([...ugShell, ...ugTubes, car, hole, trailer, ...poolMeshes, rain, snow, marks, ...[...tyreSmoke, ...puffs, ...fumes].map(p => p.s), ...flameSprites]); // (the smoke pools hold { s: the sprite, ... })
 export const sight = new THREE.Frustum(), sightM = new THREE.Matrix4(), indoorList = [];
 export function seesOut() {
   const c = camera.position;
