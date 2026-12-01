@@ -12,6 +12,7 @@ import { ugShell, ugTubes } from './world/basement.js';
 import { turnSkyway } from './world/karak.js';
 import { kTileKey, kBuild, kDrop, karakTick } from './world/karak-tiles.js';
 import { JOHOR_TILES, johorTick } from './world/johor-tiles.js';
+import { placeObject } from './world/build.js';
 import { move } from './physics/collide.js';
 import { car, WHEEL_R, wheels, steeringWheel, tailMat, hmbl, EYE, body, dashAnchor } from './car/body.js';
 import { modelTail, modelTailGlow, modelReverse } from './car/model.js';
@@ -62,6 +63,7 @@ export const FAR_SQUARES = [];
   const sq = new Map();
   for (const o of [...scene.children]) {
     const b = new THREE.Box3().setFromObject(o);
+    placeObject(o, b); // (a run's: to the town or square it's in - world/build)
     if (b.isEmpty() || b.max.z >= -5200) continue;
     o.traverse(c => { c.updateMatrix(); c.matrixAutoUpdate = false; });
     const c = b.getCenter(new THREE.Vector3()), k = Math.floor(c.x / 12000) + ',' + Math.floor(c.z / 12000);

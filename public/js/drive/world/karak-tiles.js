@@ -4,8 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import KARAK from '../../karak.js?v=6';
 import { gfx } from '../settings.js';
 import { scene, camera } from '../render.js';
-import { KARAK_ROADS, LP, RNR, HOME4, HOME3, onRoad } from '../roads/index.js';
-import { solid } from './build.js';
+import { KARAK_ROADS, LP, RNR, HOME4, HOME3, onRoad, squareAt } from '../roads/index.js';
+import { solid, setPiece, piece, claim } from './build.js';
 import { ground } from './road-meshes.js';
 import { KT_W, KARAK_GRID, noise } from './terrain.js';
 import { KSTRIPS, PLAZAS } from './karak.js';
@@ -37,9 +37,9 @@ export const kClear = [
   ...KARAK.buildings.map(([foot]) => { const x = foot.reduce((a, p) => a + p[0], 0) / foot.length, z = foot.reduce((a, p) => a + p[1], 0) / foot.length; return [x, z, Math.max(...foot.map(p => Math.hypot(p[0] - x, p[1] - z))) + 10]; }),
 ];
 export const kRnd = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
-// a run's tiles (its land grid, roads, where no tree grows, which tiles are an oil palm estate, the road the estate's
+// a run's tiles (the run, its land grid, roads, where no tree grows, which tiles are an oil palm estate, the road the estate's
 // rows follow): key(x, z) the tile there, samples (tile -> road -> its samples there), tiles, built, build, drop, tick
-export function tileRun({ grid, roads, clear, estate, palms }) {
+export function tileRun({ run, grid, roads, clear, estate, palms }) {
   const T = grid.T, W = grid.W, key = (x, z) => Math.floor((x - T.x0) / W) * 4096 + Math.floor((z - T.z0) / W), samples = new Map();
   for (const r of roads) for (let i = 0; i < r.N; i++) {
     const k = key(r.P[i].x, r.P[i].z);
@@ -50,7 +50,8 @@ export function tileRun({ grid, roads, clear, estate, palms }) {
   }
   const tiles = [...new Set([...T.tiles.map(([i, j]) => i * 4096 + j), ...samples.keys()])], built = new Map(), solids = new Set();
   function build(key) {
-    const ti = Math.floor(key / 4096), tj = key - ti * 4096, ox = T.x0 + ti * W, oz = T.z0 + tj * W, g = new THREE.Group(), c = new THREE.Color();
+    const ti = Math.floor(key / 4096), tj = key - ti * 4096, ox = T.x0 + ti * W, oz = T.z0 + tj * W, g = new THREE.Group(), c = new THREE.Color(), was = piece;
+    setPiece(squareAt(run, ox + W / 2, oz + W / 2)); // (all of it its square's: world/build, roads/pieces)
     g.position.set(ox, 0, oz);
     const t = grid.index.get(ti + ',' + tj), isEstate = estate(ox); // (past Karak: the LPT's)
     if (t !== undefined) { // the land
@@ -146,10 +147,12 @@ export function tileRun({ grid, roads, clear, estate, palms }) {
     }
     if (g.children.length) scene.add(g); // (a tile with nothing drawn - a road's over the old hills' own land, the plain - not even looked at)
     built.set(key, g);
+    setPiece(was);
   }
   function drop(key) {
     const g = built.get(key);
     scene.remove(g);
+    claim(g, null);
     g.traverse(o => o.geometry?.dispose());
     built.delete(key);
   }
@@ -170,5 +173,5 @@ export function tileRun({ grid, roads, clear, estate, palms }) {
   }
   return { key, samples, tiles, built, solids, build, drop, tick };
 }
-export const KARAK_TILES = tileRun({ grid: KARAK_GRID, roads: KARAK_ROADS, clear: kClear, estate: ox => ox + KT_W / 2 < LP.P[0].x, palms: LP });
+export const KARAK_TILES = tileRun({ run: 'karak', grid: KARAK_GRID, roads: KARAK_ROADS, clear: kClear, estate: ox => ox + KT_W / 2 < LP.P[0].x, palms: LP });
 export const kTileKey = KARAK_TILES.key, kSamples = KARAK_TILES.samples, kTiles = KARAK_TILES.tiles, kBuilt = KARAK_TILES.built, kSolids = KARAK_TILES.solids, kBuild = KARAK_TILES.build, kDrop = KARAK_TILES.drop, karakTick = KARAK_TILES.tick;

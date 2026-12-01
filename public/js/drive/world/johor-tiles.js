@@ -10,5 +10,5 @@ import './johor.js';
 for (const [, , , , , color, , lit] of KSTRIPS) kMat(color, lit); // (its stripes' too, made now, for the weather to find)
 export const jClear = [...JPLAZAS.map(p => [p.r.P[p.i].x, p.r.P[p.i].z, p.w + 40]),
   ...JRNR.flatMap(p => [1, -1].map(s => { const j = p.i + 20; return [p.r.P[j].x + p.r.L[j].x * s * 35, p.r.P[j].z + p.r.L[j].z * s * 35, 90]; }))];
-export const JOHOR_TILES = tileRun({ grid: JOHOR_GRID, roads: JOHOR_ROADS, clear: jClear, estate: () => true, palms: E2 });
+export const JOHOR_TILES = tileRun({ run: 'johor', grid: JOHOR_GRID, roads: JOHOR_ROADS, clear: jClear, estate: () => true, palms: E2 });
 export const johorTick = JOHOR_TILES.tick;
