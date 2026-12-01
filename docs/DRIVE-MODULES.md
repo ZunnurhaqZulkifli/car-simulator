@@ -13,6 +13,7 @@ modules are the source now - edit them, not `tools/modular/manifest.mjs` (which 
 - [Adding a car](#adding-a-car)
 - [Adding a road](#adding-a-road)
 - [Countries](#countries)
+- [Pieces](#pieces)
 - [Adding a module](#adding-a-module)
 - [Debugging](#debugging)
 - [Caching](#caching)
@@ -84,35 +85,36 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `roads/fuel.js` | 39 | fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). |
 | `roads/lists.js` | 50 | STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on. |
 | `roads/cells.js` | 37 | the roads in 40 m cells: eachNear, onRoad (the road under a point, its height). |
-| `roads/index.js` | 37 | the road registry: every road file, in the order they are built (export *). |
+| `roads/pieces.js` | 62 | the world in pieces (PIECES), each what can be built and dropped as one: core, ring, and the two runs - each its long roads, its towns and its squares; every road tagged with the one it's in (tag, r.piece), pieceAt / pieceNear. |
+| `roads/index.js` | 38 | the road registry: every road file, in the order they are built (export *). |
 | `state.js` | 39 | the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). |
-| `world/build.js` | 78 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches. |
-| `world/road-meshes.js` | 176 | the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. |
-| `world/lamps.js` | 50 | street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. |
-| `world/towns.js` | 326 | the towns' buildings, landmarks and street lamps; the airfield's. |
-| `world/bridge.js` | 28 | the bridge over the autobahn. |
-| `world/runway.js` | 27 | the runway: asphalt, markings, numbers. |
-| `world/carpark.js` | 81 | the multi-storey car park built: slabs, walls, ramps, bays. |
-| `world/ferris.js` | 39 | Midtown's big wheel. |
+| `world/build.js` | 120 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE). |
+| `world/road-meshes.js` | 181 | the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. |
+| `world/lamps.js` | 51 | street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. |
+| `world/towns.js` | 328 | the towns' buildings, landmarks and street lamps; the airfield's. |
+| `world/bridge.js` | 29 | the bridge over the autobahn. |
+| `world/runway.js` | 28 | the runway: asphalt, markings, numbers. |
+| `world/carpark.js` | 82 | the multi-storey car park built: slabs, walls, ramps, bays. |
+| `world/ferris.js` | 40 | Midtown's big wheel. |
 | `world/sites.js` | 52 | sites things stand on in their own axes; start lines and pit garages. |
-| `world/tracks.js` | 123 | the racetrack, the Nordschleife, the drift park, the drag strip and the mall built. |
-| `world/terrain.js` | 131 | the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh, the trees; the car rests on the roads (self-checks). |
+| `world/tracks.js` | 126 | the racetrack, the Nordschleife, the drift park, the drag strip and the mall built. |
+| `world/terrain.js` | 135 | the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh, the trees; the car rests on the roads (self-checks). |
 | `world/merge.js` | 30 | a site's meshes merged by kind, its boxes made solid on the land. |
-| `world/resort.js` | 46 | the Genting Highlands resort and Gohtong Jaya buildings. |
-| `world/stations.js` | 33 | fuel stations built (STATIONS). |
-| `world/ring-uturn.js` | 44 | the Ring road's U-turn built. |
-| `world/depot.js` | 100 | the fuel depot built, the tanker bays' tanks. |
-| `world/homes.js` | 40 | the homes built: garage and house. |
-| `world/basement.js` | 63 | the basement built (ugShell). |
-| `world/workshops.js` | 41 | workshops built (SHOPS). |
-| `world/crossovers.js` | 64 | the crossovers built. |
-| `world/west-road.js` | 54 | the west road built. |
-| `world/karak.js` | 544 | the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. |
-| `world/karak-tiles.js` | 175 | a run's land and roads drawn tile by tile near the car (tileRun; the Karak run's kBuild, karakTick). |
-| `world/johor.js` | 99 | the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops. |
+| `world/resort.js` | 47 | the Genting Highlands resort and Gohtong Jaya buildings. |
+| `world/stations.js` | 35 | fuel stations built (STATIONS). |
+| `world/ring-uturn.js` | 45 | the Ring road's U-turn built. |
+| `world/depot.js` | 102 | the fuel depot built, the tanker bays' tanks. |
+| `world/homes.js` | 42 | the homes built: garage and house. |
+| `world/basement.js` | 64 | the basement built (ugShell). |
+| `world/workshops.js` | 43 | workshops built (SHOPS). |
+| `world/crossovers.js` | 65 | the crossovers built. |
+| `world/west-road.js` | 55 | the west road built. |
+| `world/karak.js` | 547 | the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. |
+| `world/karak-tiles.js` | 178 | a run's land and roads drawn tile by tile near the car (tileRun; the Karak run's kBuild, karakTick). |
+| `world/johor.js` | 104 | the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops. |
 | `world/johor-tiles.js` | 15 | the run to Johor Bahru's land, roads and trees drawn tile by tile near the car (JOHOR_TILES, johorTick). |
-| `world/village.js` | 92 | the village's buildings. |
-| `world/solids.js` | 8 | every box in the world that stands at bumper height made solid. |
+| `world/village.js` | 93 | the village's buildings. |
+| `world/solids.js` | 10 | every box in the world that stands at bumper height made solid. |
 | `physics/collide.js` | 64 | collisions: the car's three circles against the solids and the traffic (collide), a knock with an NPC, a frame's move in short steps. |
 | `physics/checks.js` | 140 | collision self-checks: walls stop the car, every lane clear of solids, every car's U-turn at the Ring road, a rig's swept path round the depot and house loops, the basement's bays. |
 | `car/body.js` | 173 | the car: its groups (car, body), materials, the stand-in X1 built from primitives until the model loads, the cabin, wheels, the dash anchor. |
@@ -129,7 +131,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `ui/fuel.js` | 145 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
 | `ui/menus.js` | 97 | the garage, mechanic, home, pit and departures menus: their car lists, swapCar, home's countries, the departures board and a flight (fly), when each opens. |
 | `camera.js` | 82 | the view: in-car or chase (setView), the windows tinted from inside, the sense of speed (FOV, lag), the wind's sound. |
-| `ui/map.js` | 364 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
+| `ui/map.js` | 365 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
 | `ui/timers.js` | 108 | the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. |
 | `car/suspension.js` | 42 | the body on its springs: pitch, roll and bounce (suspension), the steering wheel's and wheels' turn; the camera's yaw and pitch state. |
 | `ui/telemetry.js` | 122 | the telemetry panel: g-meter, pedals, temperatures, worn parts (drawTele, drawWear). |
@@ -140,11 +142,11 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `car/lights.js` | 45 | the headlights (SpotLights at the lamps, dipped or high beam), their level per car, high-beam flashing, pop-up lamps (headlightsTick). |
 | `carpage/switches.js` | 46 | the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. |
 | `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
-| `world/reflectors.js` | 106 | reflector posts, plates and their glints in the headlights. |
-| `world/streetlights.js` | 105 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
+| `world/reflectors.js` | 108 | reflector posts, plates and their glints in the headlights. |
+| `world/streetlights.js` | 111 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
 | `traffic/lanes.js` | 176 | TRAFFIC: which roads carry traffic, their lanes, speeds and density, the side each keeps to (keep); top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
 | `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
-| `traffic/signals.js` | 168 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
+| `traffic/signals.js` | 170 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
 | `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
 | `traffic/models.js` | 33 | the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. |
 | `traffic/tick.js` | 234 | trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. |
@@ -153,9 +155,9 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
 | `input/keyboard.js` | 77 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
-| `loop.js` | 288 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
+| `loop.js` | 290 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
 | `main.js` | 84 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8638 | (131 files) |
+| | 8802 | (132 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -208,7 +210,7 @@ edge (5.6 for a two-lane road), `dip` the ditch beside it.
 2. One line in `public/js/drive/roads/index.js`, above the marked line (after the roads it's built from):
    `export * from './quarry.js';`
 
-That's all: `addRoad` puts it in `ADDED`, and from there it's driven on (`ROADS`: `onRoad`, the cells, the land shaped
+That's all: `addRoad` puts it in `ADDED` (core's piece, unless `roads/pieces.js` tags it into another: [Pieces](#pieces)), and from there it's driven on (`ROADS`: `onRoad`, the cells, the land shaped
 round it), drawn as a two-lane road (asphalt, dashed centre line, edges, gravel, rails - none within 25 m of its ends,
 and a two-lane road it ends on opens its rails there), on the mini map and the overview (`map: false` to leave it off)
 and, given `traffic`, driven by NPCs that join it from the roads it meets. Pass no `traffic` for a road with none.
@@ -316,12 +318,61 @@ set and `?at=` dropped (the only param naming a place, one in the country left, 
 saves on its way out, nothing else is sent). Germany plugs in here: its entry without `soon`, and the roads and world
 modules it loads. `node tools/menus/probe.mjs` checks the desk, the board, the flight and the picker.
 
+## Pieces
+
+The world is cut into pieces (`roads/pieces.js`: `PIECES`), each what can be built and dropped as one - what the
+streaming will build near the car and let go of far from it. For now they're only declared, and what each builds is
+recorded; nothing streams, and Malaysia is built as before (the same scene in the same order, the same random draws:
+`tools/modular/fingerprint.mjs`).
+
+- `core`: everything near the start - home and the basement, the city, Midtown and Southgate, the circuits, the
+  autobahn, the west road and Westhaven, the airfield, the village and the mountain, the Ring road (NA, NU): always built
+- `ring`: the Nordschleife (NR), its pit lane and garages (NPL, NPG)
+- a run, `karak` or `johor`: its long roads (the KL-Karak and the LPT; the city link, the E2 and the road to Batu
+  Pahat) and what's built along its places at once (the Karak run's piers, one mesh)
+- a run's towns: `kuantan`, `genting` (the Genting Highlands, from Genting Sempah up), `melaka`, `batu-pahat`,
+  `johor-bahru` - its streets and everything off them, 400 m round
+- a run's squares, `<run>:<a>,<b>`: 12 x 12 of its land tiles (`SQUARE_TILES`, 11.5 km) - what its tiles (land, the
+  roads' stripes, trees) and its stretch of the run hold
+
+A piece is `{ id, kind, box: [x0, z0, x1, z1], roads, run }`: its box (its roads' extent; a square's, the square) for
+distance tests. Every road in `ROADS` is in exactly one (`r.piece`, `tag(id, ...roads)`): the Nordschleife's in the
+ring, a run's road in the town or square it lies wholly in (else the run's own), the rest in core. `pieceAt(run, x, z)`
+is a run's place at a point (its town, else its square, else the run), `pieceNear(x, z)` the nearest road's piece (a
+run's: its place there). A teleport carries its piece as `TELEPORTS`' sixth field, a pit garage as `PITS`' `piece`.
+
+What each piece built is in `PIECE[id]` (`world/build.js`): while `setPiece(id)` is in force, everything built is its -
+`solids` (each solid's cells: `i0, i1, j0, j1`, four numbers a solid), `poles`, `pools` and `glows` (index ranges
+`[from, to)` in `POLES`, `POOLS`, `GLOWS`: `recordList`), `trees` (the terrain's tree instances, ranges) and `scene`
+(every object added to the scene: `scene.add`). Each world module sets its piece before it builds; a loop over things
+in several pieces sets each one's (`SIDE`, `FUEL_SITES`, `HOMES`, the streets' lamps, the reflectors' roads: the road's
+`piece`). A batch keeps each strip's piece, and each of its 6 km square meshes is its strips' one piece's (else
+`shared`). While a run is the piece (`world/karak.js`, `world/johor.js`) each thing goes to the town or square it stands
+in - a solid by its middle, a lamp by its spot, a scene object by its box once the warm-up has them all (`placeObject`,
+by `loop.js`'s far squares) - and one bigger than a square stays the run's; a run's tile (`tileRun`) is its square's.
+`setPiece(null)` ends it (`world/solids.js`, after the world): the car, the traffic, the sky and the parked cars are no
+piece's. `shared` is what's built for several pieces at once, to be split before they stream: the terrain mesh (core's
+and the ring's land), the terrain's trees (one mesh; their instances are recorded each its piece's), the street lamps'
+instanced posts, heads, pools and halos (`world/streetlights.js`), the reflector posts and plates (a mesh per 6 km
+square, every piece's in it) and their glints, and the traffic lights (`traffic/signals.js`).
+
+**Anything new is built inside its piece**: a module sets its piece before it builds, and a loop over things in
+several pieces sets each one's. `node tools/stream/pieces-check.mjs [out.json]` holds it to that once the page has
+booted: every road in exactly one piece and inside its box; every solid, pole, pool, glow, terrain tree and scene object
+owned by exactly one piece (or `shared`; the engine's - lights, the car, the traffic, smoke, rain - counted by type);
+each place's objects inside its box (a warning: the towns' sea and river reach past theirs); every teleport in a piece.
+It prints a table per piece - roads, km, solids, poles, pools, glows, trees, objects, triangles and rough GPU MB
+(buffers, instances, textures) - with `shared` last: what the streaming plans against. `ALL=1` builds every tile of both
+runs once, a square at a time, so each square shows what it would stream. `__dbg.PIECES`, `__dbg.PIECE`,
+`__dbg.pieceAt` for a probe of its own.
+
 ## Adding a module
 
 1. The file under `public/js/drive/`, a one-line header (`// <path> - what it owns. Uses: what it imports.`), every
    top-level name exported (so `__dbg` sees it).
 2. Its import in `main.js`, in its layer's place, and its namespace in the `expose({...})` call below them.
 3. `node tools/modular/check.mjs`: no cycles, no TDZ hazards, every import resolved.
+4. A module that builds part of the world calls `setPiece(<its piece>)` first ([Pieces](#pieces)).
 
 ## Debugging
 
