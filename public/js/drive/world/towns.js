@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
-import { STREETS, KUANTAN_STREETS, CP, CITY_T, RB, MID, SOUTH, WEST, eachNear } from '../roads/index.js';
+import { STREETS, KUANTAN_STREETS, CP, CITY_T, RB, MID, SOUTH, WEST, eachNear, DESK } from '../roads/index.js';
 import { solid, setSolidBend, bentSolids } from './build.js';
 import { gapOf } from './road-meshes.js';
-import { floodlit, litWalls, lampPost, roadPool } from './lamps.js';
+import { floodlit, litWalls, lampPost, roadPool, POOLS, nightLit } from './lamps.js';
 // the towns' buildings, each the same every drive (its own seeded random): 3-12 storey blocks round the sides of its
 // blocks (none out past the ring's curves), towers in the middle ones, and its landmarks; then the airfield's. Window
 // bays 4 m wide, storeys 3.5 m, all in one mesh. Street lamps along every street's pavements
@@ -286,6 +286,26 @@ import { floodlit, litWalls, lampPost, roadPool } from './lamps.js';
     jet(new THREE.BoxGeometry(6, 9, 0.5).translate(0, 4.5, 0).rotateZ(0.45).translate(-22, 6.5, 0), 0x1c4f8a);
     jet(new THREE.CylinderGeometry(0.25, 0.25, 2.6, 8).translate(12, 1.3, 0), 0x3a3d42);
     solid(264, -920, 264, -920, 0.5);
+  }
+  { // the departures drop-off (DESK) on the forecourt between the road in and the terminal's north end: asphalt at the
+    // ground's height (-0.1: the car rests on it), a pavement along the terminal, the yellow box to stop in, glass doors
+    // under a canopy, the sign over them (lit at night) and a lamp
+    piece(new THREE.PlaneGeometry(36, 29).rotateX(-Math.PI / 2).translate(320, -0.089, -773.5), 0x3a3a3c);
+    piece(new THREE.PlaneGeometry(36, 2).rotateX(-Math.PI / 2).translate(320, -0.085, -789), 0x9a9890);
+    for (const [w, d, x, z] of [[7, 0.2, 0, 1.4], [7, 0.2, 0, -1.4], [0.2, 3, 3.4, 0], [0.2, 3, -3.4, 0]]) piece(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(DESK.x + x, -0.08, DESK.z + z), 0xffc94a);
+    piece(new THREE.BoxGeometry(12, 3.4, 0.1).translate(320, 1.7, -789.95), 0x1d2731);
+    piece(new THREE.BoxGeometry(24, 0.4, 4.5).translate(320, 4.4, -787.75), 0xe6e6e2);
+    const c = document.createElement('canvas'), g = c.getContext('2d'), plane = new Path2D('M12 2c.9 0 1.5 1 1.5 2.5V9l8 5v2l-8-2.5V19l2.5 2v1.5L12 21.6l-4 .9V21l2.5-2v-5.5l-8 2.5v-2l8-5V4.5C10.5 3 11.1 2 12 2z');
+    c.width = 1024; c.height = 192;
+    g.fillStyle = '#14202c'; g.fillRect(0, 0, 1024, 192);
+    g.save(); g.translate(40, 24); g.scale(6, 6); g.fillStyle = '#ffc94a'; g.fill(plane); g.restore();
+    g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = 'bold 88px system-ui, sans-serif'; g.fillText('Departures', 230, 74);
+    g.fillStyle = '#ffc94a'; g.font = '600 46px system-ui, sans-serif'; g.fillText('Berlepas', 232, 150);
+    const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace }), sign = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0 });
+    nightLit.push([sign, 0.8]);
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(16, 3), sign).translateX(320).translateY(6.4).translateZ(-789.9));
+    lampPost(306, -0.1, -789, DESK.x, DESK.z, 1, 1, true);
+    POOLS.push([new THREE.Matrix4().makeScale(16, 1, 12).setPosition(DESK.x, 0.05, DESK.z), 1, true]);
   }
   const masts = [-1035, -975, -915, -855, -795]; // floodlight masts down the apron's runway side, lighting it out to the terminal
   floodlit(new THREE.Object3D(), masts.map(z => [186, z, 300, z]), masts.map(z => [236, z, 100, 80]), 2, 1.4);
