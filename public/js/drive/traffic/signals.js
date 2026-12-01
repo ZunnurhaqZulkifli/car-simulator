@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, camera } from '../render.js';
 import { STREETS, AV, RB, BR, BV, AR, TOWN_STREETS, eachNear } from '../roads/index.js';
-import { squares } from '../world/build.js';
+import { squares, setPiece } from '../world/build.js';
 import { gapOf } from '../world/road-meshes.js';
 import { blob } from '../car/body.js';
 import { trafficOf, waysOf, maxLane, lanePos, dirOf, laneSet } from './lanes.js';
@@ -79,6 +79,7 @@ export const SIG_LAMP = [[1, 0.12, 0.06], [1, 0.6, 0.04], [0.1, 1, 0.42]].map(c 
 export const sigHeads = []; // [x, y, z, yaw, J, phase]
 export const sigLamps = [3.36, 3.05, 2.74]; // each lamp's height: red, amber, green
 export let sigPoles, sigHousings, sigLit, sigGlow;
+setPiece('shared'); // (world/build: every town's lights and stop lines in these meshes)
 {
   const poles = [], lines = [], m = new THREE.Matrix4();
   const at = (r, s, o) => { const i = Math.min(Math.floor(s), r.N - 1), t = s - i, a = r.P[i], b = r.P[i + 1], L = r.L[i]; return [a.x + (b.x - a.x) * t + L.x * o, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t + L.z * o]; };
@@ -122,6 +123,7 @@ export let sigPoles, sigHousings, sigLit, sigGlow;
   for (const o of [sigPoles, sigHousings, ...sigLit, sigGlow]) o.frustumCulled = false;
   scene.add(sigPoles, sigHousings, ...sigLit, sigGlow);
 }
+setPiece(null);
 export function sigStep(J, dt, now) { // a junction's lights on dt s (now: this frame's number, for who's wanted): st[p] 0 green, 1 amber, 2 red
   const p = J.ph, want = q => J.dem[q] >= now - 1;
   J.t += dt;

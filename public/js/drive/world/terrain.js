@@ -6,7 +6,7 @@ import JOHOR from '../../johor.js?v=1';
 import { karakLandIn, johorLandIn } from '../config.js';
 import { scene, renderer } from '../render.js';
 import { ROADS, STREETS, T, TR, W, X4, GB, SB, KARAK_ROADS, JOHOR_ROADS, KU, D3, Y3, D4, Y4, HOME, D, XK, XW, KS, WS, NW, UTURNS, CP_ROADS, eachNear, onRoad, BR, CITY, inCity, AV, VIL, CR, SL, VL, UG_RAMPS, UG, UG_ROADS, NR, NPL, NA, NU, M, K1, K2, A, K3, BP1, BP2, V, S, TD, TDA, HT, FUEL_SITES, RW, SIDE, JSIDE, SIGHTS, ON } from '../roads/index.js';
-import { nearStation, solid } from './build.js';
+import { nearStation, solid, setPiece, piece, PIECE, addSpan } from './build.js';
 import { ground } from './road-meshes.js';
 // The land round the mountains and the Nordschleife: a terrain mesh over the box below, flat at its edges where it
 // meets the plain (y 0).
@@ -60,6 +60,7 @@ export function terrainAt(x, z) {
 export const surfaceAt = (x, z, near) => { const r = onRoad(x, z, near); return r.on ? r.y : terrainAt(x, z); };
 
 export let terrain;
+setPiece('shared'); // (world/build: the land under core and ring both)
 { // the terrain mesh, ~15 m grid, coloured grass, then rock where steep or high, then snow (high only round the
   // mountain loop: the Nordschleife's hills, as high, stay green)
   const w = LAND.x1 - LAND.x0, h = LAND.z1 - LAND.z0;
@@ -106,6 +107,8 @@ export const m = new THREE.Matrix4();
 for (let k = 0; k < trees.count; k++) {
   const hills = k >= 6000 && k < 9200, track = k >= 9200 && k < 10000, ring = k >= 10000 && k < 16000, west = k >= 16000;
   const r = west ? W : ring ? NR : track ? T : hills ? [M, M, K1, K2, CR, SL][k % 6] : A;
+  if (piece !== (ring ? 'ring' : 'core')) setPiece(ring ? 'ring' : 'core'); // (each tree - its solid, its instance - its piece's: the mesh is shared)
+  addSpan(PIECE[piece].trees, k);
   let x, z, y, i, o, g, tries = 0;
   do {
     i = Math.floor(Math.random() * r.N);
@@ -117,6 +120,7 @@ for (let k = 0; k < trees.count; k++) {
   trees.setMatrixAt(k, m.makeTranslation(x, y, z));
   solid(x, z, x, z, 1.8); // the cone, at bumper height
 }
+setPiece('shared');
 scene.add(trees);
 
 // self-checks: the car rests exactly on the mountain and link roads, the drive and the lay-by, the village's roads, the

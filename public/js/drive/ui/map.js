@@ -1,5 +1,5 @@
 // ui/map.js - the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). Uses: roads, world, state, ui/panel, carpage.
-import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS, ADDED, JOHOR_ROADS, E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JP, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet, DESK } from '../roads/index.js';
+import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS, ADDED, JOHOR_ROADS, E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JP, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet, DESK, pieceNear } from '../roads/index.js';
 import { state, pitSpot, HOME_SPOT, HOME2_SPOT, HOME4_SPOT, HOME3_SPOT } from '../state.js';
 import { STATIONS } from '../world/stations.js';
 import { SHOPS } from '../world/workshops.js';
@@ -86,7 +86,7 @@ export const TP_KINDS = {
   road: ['#3d8bfd', '<path d="M8 3L5 21M16 3l3 18M12 4v3M12 11v3M12 18v2"/>'], // (the overview map's autobahn & expressways)
   town: ['#b8c0ca', '<path d="M3 21h18M5 21V8l5-3v16M10 21V10h9v11M13 13h3M13 17h3"/>'],
 };
-export const TELEPORTS = [ // name, where, the spot, its region (a REGIONS key), its kind (a TP_KINDS key) - the menu groups them; the pad and probes go by index, so add at the end of a run's own lines
+export const TELEPORTS = [ // name, where, the spot, its region (a REGIONS key), its kind (a TP_KINDS key), its piece (below) - the menu groups them; the pad and probes go by index, so add at the end of a run's own lines
   ['Racetrack', 'the start / finish line', spotOn([T], T.P[ISF].x, T.P[ISF].z, pitSpot(PITS[0]).heading), 'tracks', 'start'],
   ['Racetrack pits', 'outside the team garage', pitSpot(PITS[0]), 'tracks', 'mech'],
   ['Nordschleife', 'on the grid, behind the start line', spotOn([NR], NR.P[RIG - 3].x, NR.P[RIG - 3].z, pitSpot(PITS[1]).heading), 'tracks', 'start'],
@@ -137,6 +137,7 @@ export const TELEPORTS = [ // name, where, the spot, its region (a REGIONS key),
     [JOHOR_BAHRU, JB_STREETS, 'Jalan Tebrau', 'Jalan Wong Ah Fook, by JB Sentral']].map(([T, streets, name, where]) => { const r = townStreet(streets, name); return [T.name, where, kTo(r, Math.min(r.N - 2, Math.max(2, nearestSample(r, T.o[0], T.o[1]))), 2.25), 'johor', 'town']; }),
   ['Airport departures', "the terminal's drop-off, to fly abroad", { x: DESK.x, y: 0, z: DESK.z, heading: Math.PI / 2 }, 'tracks', 'road'], // (in the box facing east: the kerb on the left, as Malaysia drives)
 ];
+for (const t of TELEPORTS) t[5] = pieceNear(t[2].x, t[2].z); // its piece (roads/pieces.js): the nearest road's, there
 export const teleportEl = document.getElementById('teleport');
 // grouped by region: its tabs, the one you're in (the nearest teleport's) open on opening; the search box finds a place
 // in every region by its name or line, each card then saying which region

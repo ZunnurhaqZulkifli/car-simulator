@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { eachNear, A, KK, LP, EX1, EN1, EX2, EN2, EC, GH, GRR, GU, TL, JR, RR, GA, GD, W, K1, K2, K3, TR, PL, T, ON, BP1, BP2, KS, WS, XK, XW, NW, DS, UTURNS, NPL, NA, NR, M, CR, SL, VL, V, E2, JSLIPS, JOVER, JRINGS, JP, JRNR } from '../roads/index.js';
-import { SQ } from './build.js';
+import { SQ, setPiece } from './build.js';
 import { lampPost, roadPool } from './lamps.js';
 import { plazaAt, atRnr } from './karak.js';
 import { blob } from '../car/body.js';
@@ -41,12 +41,13 @@ for (const [roads, every, first, sides, out, [reach, w, d], size = 1, k = 1, whi
   [[V], 8, 4, [1], 8.1, [3, 10, 12], 0.6, 0.55],
   [[NR], 26, 6, [1], 8.25, [3.5, 10, 12], 0.6, 0.5], [[NR], 26, 20, [-1], 8.25, [3.5, 10, 12], 0.6, 0.5], // (even samples: the posts below take the odd)
   [[E2], 16, 8, [1, -1], 0, [7.5, 14, 48], 1.4, 1.1, false, 3, i => [JP.sungaiBesiToll, JP.skudaiToll, JP.ayerKerohExit, JP.ayerHitamExit, ...JRNR].some(p => Math.abs(i - p.i) < 300)], [JSLIPS, 12, 6, [1], 4.6, [2.6, 9, 12], 0.9, 0.9], [JOVER, 8, 4, [1, -1], 5.3, [3, 9, 12], 0.8, 0.85], [JRINGS, 4, 2, [1], 6.6, [2.5, 8, 10], 0.8, 0.9], // (the run to Johor Bahru's, as the LPT's and Genting Sempah's: the E2 lit only through its plazas, exits and rest areas, as the real one)
-]) for (const r of roads) for (let i = first; i < r.N; i += every) for (const s of sides) {
+]) for (const r of roads) { setPiece(r.piece); for (let i = first; i < r.N; i += every) for (const s of sides) { // (each road's lamps its piece's: world/build)
   const p = r.P[i], o = s * out, x = p.x + r.L[i].x * o, z = p.z + r.L[i].z * o, toward = out ? -s : s; // the way its head reaches across
   if (!on(i) || !clearOf(x, z, r, o, m)) continue;
   lampPost(x, p.y, z, x + r.L[i].x * toward, z + r.L[i].z * toward, size, k, white);
   roadPool(r, i, o + toward * reach, w, d, k, white);
-}
+} }
+setPiece('shared'); // (the posts' and plates' meshes, in 6 km squares, and the glints: every piece's at once)
 // reflector posts just over the rails, a black band round each reflector: Lambert, so only the car's own headlights
 // light them, where its beams reach. The Nordschleife's white, facing its one way; elsewhere, as on left-hand-traffic
 // roads, red where the post is on the driver's left and white on the right - both ways on two-lane roads, each
@@ -86,6 +87,7 @@ export const glints = new THREE.Points(new THREE.BufferGeometry()
   new THREE.PointsMaterial({ size: 0.8, map: blob('rgba(255,255,255,1)', 0.15), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 glints.frustumCulled = false;
 scene.add(glints);
+setPiece(null);
 export const glintFace = REFLECTOR_PLATES.map(([at]) => new THREE.Vector3(0, 0, 1).transformDirection(at)), glintFrom = new THREE.Vector3(), glintAim = new THREE.Vector3();
 export let glintsOn = true; // (cleared once when the lights go off)
 export function glintTick() {

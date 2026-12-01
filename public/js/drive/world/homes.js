@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
-import { HOMES, HOME } from '../roads/index.js';
+import { HOMES, HOME, pieceNear } from '../roads/index.js';
 import { floodlit, glowAt, POOLS, homeGlass } from './lamps.js';
 import { mergeSite } from './merge.js';
+import { setPiece } from './build.js';
 // home: the garage, open to the drive (north), with the house beside it. Local +Z is north, +X east
 for (const H of HOMES) {
+  setPiece(pieceNear(H.x, H.z)); // (its drive's piece: world/build)
   const home = new THREE.Group();
   home.position.set(H.x, H.y ?? 0, H.z);
   home.rotation.y = H.rot ?? 0;

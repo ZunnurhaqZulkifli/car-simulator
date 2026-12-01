@@ -1,9 +1,42 @@
-// world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches. Uses: config, roads, render, three.
+// world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE). Uses: config, roads, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR } from '../config.js';
 import { scene } from '../render.js';
-import { CELL, A_STATIONS } from '../roads/index.js';
+import { CELL, A_STATIONS, PIECES, RUNS, pieceAt } from '../roads/index.js';
+// The pieces (roads/pieces.js) and what each built, PIECE[id]: while setPiece(id) is in force everything built is that
+// piece's - each solid (the cells it's in: i0, i1, j0, j1 a solid), the POLES, POOLS and GLOWS pushed (index ranges
+// [from, to)), the terrain's trees (instance ranges: world/terrain.js) and every object added to the scene. A run's
+// (karak, johor) goes to the town or square it stands in (pieceAt): a solid by its middle, a lamp by its spot, an object
+// by its box once the warm-up has them all (placeObject, loop.js) - one bigger than a square stays the run's. 'shared':
+// built for several pieces at once, to split when they stream. setPiece(null) ends it: the car, the traffic, the sky
+export const PIECE = Object.fromEntries([...PIECES.map(p => p.id), 'shared'].map(id => [id, { solids: [], scene: new Set(), poles: [], pools: [], glows: [], trees: [] }]));
+export let piece = null;
+export const OWNER = new WeakMap(), RECORDED = {}, BATCHED = new WeakMap(); // an object's piece; the lists recordList keeps; a batched strip's piece
+export const ownerOf = o => OWNER.get(o) ?? null;
+export const pieceHere = (x, z) => RUNS[piece] ? pieceAt(piece, x, z) : piece; // (the piece being built: a run's, its place at x, z)
+export const owners = name => { const o = []; for (const id in PIECE) for (const [a, b] of PIECE[id][name]) for (let k = a; k < b; k++) o[k] = id; return o; }; // (a recorded list's items' pieces, by index)
+export const addSpan = (ranges, k) => { const r = ranges.at(-1); if (r?.[1] === k) r[1]++; else ranges.push([k, k + 1]); };
+export const recordList = (name, list, xz) => (RECORDED[name] = { list, xz, from: list.length }); // what's pushed onto list from now on: each the piece's it was pushed in (xz: where it stands)
+export function setPiece(id) {
+  for (const [name, t] of Object.entries(RECORDED)) {
+    if (piece) for (let k = t.from; k < t.list.length; k++) addSpan(PIECE[RUNS[piece] ? pieceAt(piece, ...t.xz(t.list[k])) : piece][name], k);
+    t.from = t.list.length;
+  }
+  return (piece = id);
+}
+export function claim(o, id) { // object o handed to piece id (null: to none)
+  const was = OWNER.get(o);
+  if (was) PIECE[was].scene.delete(o);
+  if (id) PIECE[id].scene.add(o), OWNER.set(o, id); else OWNER.delete(o);
+}
+export function placeObject(o, box) { // a run's object to its place, by its box's middle - or where it stands, drawing nothing - unless it's bigger than a square
+  const run = OWNER.get(o);
+  if (!RUNS[run]) return;
+  const s = box.getSize(new THREE.Vector3()), c = box.isEmpty() ? o.position : box.getCenter(new THREE.Vector3());
+  if (Math.max(s.x, s.z) <= RUNS[run].S) claim(o, pieceAt(run, c.x, c.z));
+}
+{ const add = scene.add; scene.add = function (...o) { if (piece) for (const x of o) claim(x, piece); return add.apply(this, o); }; } // (what's added while a piece is built is its)
 // Collisions: what stands in the car's way - walls, guardrails, buildings, posts, trees - kept as capsules (a segment
 // a-b and r round it; a = b for a post or a tree) standing from y0 to y1, in 40 m cells, each in every cell that a car
 // circle touching it could be centred in. The car is three circles along its length (collide, below)
@@ -11,13 +44,14 @@ export const CAR_R = (CAR.width ?? 1.9) / 2, solids = new Map();
 export let solidBend = null; export const setSolidBend = v => (solidBend = v); export const bentSolids = []; // while a town is built (planned square): its bend; what it put down, bent (the self-check)
 export function solid(ax, az, bx, bz, r = 0, y0 = -Infinity, y1 = Infinity) {
   if (solidBend) { [ax, az] = solidBend(ax, az); [bx, bz] = solidBend(bx, bz); bentSolids.push(ax, az, bx, bz, r); }
-  const m = r + CAR_R, cell = v => Math.floor(v / CELL);
-  for (let i = cell(Math.min(ax, bx) - m); i <= cell(Math.max(ax, bx) + m); i++)
-    for (let j = cell(Math.min(az, bz) - m); j <= cell(Math.max(az, bz) + m); j++) {
+  const m = r + CAR_R, cell = v => Math.floor(v / CELL), i0 = cell(Math.min(ax, bx) - m), i1 = cell(Math.max(ax, bx) + m), j0 = cell(Math.min(az, bz) - m), j1 = cell(Math.max(az, bz) + m);
+  for (let i = i0; i <= i1; i++)
+    for (let j = j0; j <= j1; j++) {
       const k = i + ',' + j;
       if (!solids.has(k)) solids.set(k, []);
       solids.get(k).push(ax, az, bx, bz, r, y0, y1);
     }
+  if (piece) PIECE[pieceHere((ax + bx) / 2, (az + bz) / 2)].solids.push(i0, i1, j0, j1);
 }
 
 // ribbon along a road between two (offset, height) edges; flat for paint, upright for walls (solid if they stand
@@ -40,17 +74,20 @@ export function strip(r, o1, y1, o2, y2, color, on = () => true) {
   if (batch) {
     if (!batch.has(color)) batch.set(color, []);
     batch.get(color).push(g);
+    BATCHED.set(g, piece);
   } else squares(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
 }
 // geometry g (unindexed, positions) drawn in 6 km squares: its triangles by the square of their first corner, each
-// square a mesh of its own about its middle
+// square a mesh of its own about its middle. by (a batch's): [first triangle, piece] of each geometry merged into g - a
+// square's mesh is the piece's its triangles all are, else 'shared'
 export const SQ = 6000;
-export function squares(g, material) {
-  const p = g.attributes.position.array, parts = new Map();
-  for (let t = 0; t < p.length; t += 9) {
+export function squares(g, material, by = null) {
+  const p = g.attributes.position.array, parts = new Map(), own = new Map();
+  for (let t = 0, q = 0, lk, lq; t < p.length; t += 9) {
     const k = Math.floor(p[t] / SQ) * 1e5 + Math.floor(p[t + 2] / SQ);
     if (!parts.has(k)) parts.set(k, []);
     parts.get(k).push(t);
+    if (by) { while (q + 1 < by.length && by[q + 1][0] * 9 <= t) q++; if (k !== lk || q !== lq) (own.get(k) ?? own.set(k, new Set()).get(k)).add(by[q][1]), lk = k, lq = q; }
   }
   for (const [k, ts] of parts) {
     const ox = (Math.floor(k / 1e5 + 0.5) + 0.5) * SQ, oz = (k - Math.floor(k / 1e5 + 0.5) * 1e5 + 0.5) * SQ, v = new Float32Array(ts.length * 9);
@@ -59,12 +96,17 @@ export function squares(g, material) {
     geo.computeVertexNormals();
     mesh.position.set(ox, 0, oz);
     scene.add(mesh);
+    if (by) claim(mesh, own.get(k).size > 1 ? 'shared' : [...own.get(k)][0]);
   }
 }
 // while batch is set (colour -> geometries), strips gather there, to be drawn by endBatch as one mesh per colour
 export let batch; export const setBatch = v => (batch = v);
 export function endBatch() {
-  for (const [color, geos] of batch) squares(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+  for (const [color, geos] of batch) {
+    let t = 0;
+    const by = geos.map(g => { const at = t; t += g.attributes.position.count / 3; return [at, BATCHED.get(g) ?? piece]; }); // (each strip's piece, by its first triangle)
+    squares(mergeGeometries(geos), new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }), by);
+  }
   batch = undefined;
 }
 export const dashed = i => [1, 0.5, 0, 0][i % 4]; // 4.5 m dash, 7.5 m gap (JKR's broken lane line, Malaysia)

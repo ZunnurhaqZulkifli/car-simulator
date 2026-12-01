@@ -6,9 +6,10 @@ import { PARKED } from '../cars/index.js';
 import { CAR } from '../config.js';
 import { scene } from '../render.js';
 import { UG, UG_RAMPS, UG_BAYS, ugSpot } from '../roads/index.js';
-import { setBatch, strip, solid, endBatch } from './build.js';
+import { setBatch, strip, solid, endBatch, setPiece } from './build.js';
 import { GLOWS, POOLS, roadPool } from './lamps.js';
 import { deckBox, deckWall } from './carpark.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the basement (UG), in the car park's concrete: a slab under every deck and one over the top under the land, the decks'
 // outer and end walls; each ramp's floor, underside and walls - open onto the decks where it's flat, a deck's way on and
 // off (the bottom deck's north end closed: no ramp on down) - the first one roofed from the garage, its walls standing a

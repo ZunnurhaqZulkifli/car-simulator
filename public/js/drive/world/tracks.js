@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { T, TR, ISF, PL, PIT, NR, RIG, NPL, NA, NR_PIT, nearestSample, DP, DS, DRAG, MP } from '../roads/index.js';
-import { opens, spot, strip, paint, solid } from './build.js';
+import { opens, spot, strip, paint, solid, setPiece } from './build.js';
 import { floodlit } from './lamps.js';
 import { startLine, site, pitGarages } from './sites.js';
+setPiece('core'); // (world/build: the piece each is built in - the Nordschleife, ring)
 // the racetrack: asphalt with white edge lines, red and white kerbs through the bends, gravel on their outsides, a
 // concrete wall all round 45 m out (open where the track road comes in, and along the pits), the start / finish line
 // under its gantry, a grandstand over the main straight and the pit lane and garages across from it. Walls and
@@ -49,6 +50,7 @@ import { startLine, site, pitGarages } from './sites.js';
 // the ditch, Armco either side - on the left, along the pits, concrete out to the pit lane instead, and a wall between
 // them. The pit lane: asphalt, white edges (open where the Ring road comes in), concrete in front of the garages; the
 // start / finish line across the track from the team's garage
+setPiece('ring');
 {
   const TURN = Array.from({ length: NR.N }, (_, i) => { // 1 bending left here, -1 right, 0 straight (or wider than 300 m)
     const a = NR.P[i + 1], b = NR.P[(i + 2) % NR.N], k = ((b.x - a.x) * NR.L[i].x + (b.z - a.z) * NR.L[i].z) / Math.hypot(b.x - a.x, b.z - a.z);
@@ -73,6 +75,7 @@ import { startLine, site, pitGarages } from './sites.js';
   startLine(site(NR.P[RIG].x, NR.P[RIG].y, NR.P[RIG].z, NR_PIT.rot), 9.5);
   pitGarages(site(NR_PIT.x, NR_PIT.y, NR_PIT.z, NR_PIT.rot));
 }
+setPiece('core');
 // the drift park: asphalt, a painted figure of eight, concrete walls round three sides (open to the street), floodlit
 {
   strip(DP, -60, 0.011, 60, 0.011, 0x38383a);

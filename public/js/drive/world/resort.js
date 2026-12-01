@@ -4,9 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import KARAK from '../../karak.js?v=6';
 import { scene } from '../render.js';
 import { onRoad } from '../roads/index.js';
-import { solid } from './build.js';
+import { solid, setPiece } from './build.js';
 import { litWalls } from './lamps.js';
 import { karakLand, terrainAt } from './terrain.js';
+setPiece('genting'); // (world/build: the piece it's built in)
 // the Genting Highlands resort and Gohtong Jaya (OSM's footprints and storeys, on the land): walls in window bays as
 // the towns', flat roofs; First World's in its bands of colour. None where a road runs
 {

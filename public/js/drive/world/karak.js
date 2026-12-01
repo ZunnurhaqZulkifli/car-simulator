@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { KP, GH, KK, LP, GB, GU, GA, GD, TL, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KARAK_ROADS, ease, nearestSample, RNR, eachNear, onRoad, D4, SIGHTS, KQ_PARKS, KQ, KUANTAN_STREETS, KU, JTOLLS, JRNR } from '../roads/index.js';
-import { solid, opens, awayFrom, dashed, spot, strip, setBatch, batch, endBatch, paint } from './build.js';
+import { solid, opens, awayFrom, dashed, spot, strip, setBatch, batch, endBatch, paint, setPiece } from './build.js';
 import { sideSpots } from './road-meshes.js';
 import { floodlit, glowAt, litWalls } from './lamps.js';
 import { site, siteBox } from './sites.js';
@@ -11,6 +11,7 @@ import { karakLand, terrainAt } from './terrain.js';
 import { mergeSite } from './merge.js';
 import { fuelStation, away } from './stations.js';
 import { workshop } from './workshops.js';
+setPiece('karak'); // (world/build: the run's - each thing to the town or square it stands in; Kuantan's own town, below)
 // the run to the Genting Highlands and Kuantan: its land and its roads are drawn tile by tile (960 m, the land's), only
 // near the car (karakTiles, below) - each stripe a spec now, [road, offset 1, height 1, offset 2, height 2, colour, on,
 // lit] (offsets m left of the centre line, or by sample), walls solid everywhere from the start
@@ -481,6 +482,7 @@ export function townMeshes(T, streets, landmarks = () => {}) { // (a town from O
   geo.computeVertexNormals();
   at(geo, litWalls(windows));
 }
+setPiece('kuantan');
 townMeshes(KQ, KUANTAN_STREETS, ({ piece, drum }) => {
   const [ox, oz] = KQ.o;
   const [mx, mz, rot] = KQ.mosque, mm = new THREE.Matrix4().makeRotationY(rot).setPosition(mx, 0, mz), wall = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(mm);
@@ -504,6 +506,7 @@ townMeshes(KQ, KUANTAN_STREETS, ({ piece, drum }) => {
   piece(new THREE.CylinderGeometry(0.4, 1.5, 24, 8).translate(0, 176, 0), 0xc9cdd2, tm);
   solid(ox + KQ.tower[0], oz + KQ.tower[1], ox + KQ.tower[0], oz + KQ.tower[1], 16);
 });
+setPiece('karak');
 // Kuantan's car parks off its streets (KQ_PARKS, from karak.js's kuantan.places): the beach car park at Teluk
 // Cempedak - three rows of bays, food stalls along its back facing the last, lamps, its board - and the lookout by the
 // sea off Jalan Padang Golf, at Tanjung Tembeling - a kerb and a rail round its edge, coin binoculars, its board. Each

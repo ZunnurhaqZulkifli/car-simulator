@@ -16,7 +16,7 @@ export const NPL = onGrade(makeRoad([[-130, 3], [-115, 8], [-100, 16], [-85, 22]
 export const NPG = makeRoad([-37, 0, 37].map(k => nAt(RIG + k, 37)), false, 8, 0.05); // the garages' floors (not drawn)
 export const tNR = NR.curve.getTangentAt(RIG / NR.N);
 export const NR_PIT = { x: NR.P[RIG].x + NR.L[RIG].x * 38, y: NR.P[RIG].y, z: NR.P[RIG].z + NR.L[RIG].z * 38, rot: Math.atan2(-tNR.z, tNR.x) }; // local +x along the lane
-export const PITS = [{ ...PIT, rot: 0, at: 'pits' }, { ...NR_PIT, at: 'ring' }]; // the team's garages, each with its ?at= for a car swapped there
+export const PITS = [{ ...PIT, rot: 0, at: 'pits', piece: 'core' }, { ...NR_PIT, at: 'ring', piece: 'ring' }]; // the team's garages, each with its ?at= for a car swapped there and its piece (roads/pieces.js)
 export const [njx, , njz] = nAt(RIG - 65, 22), NJ = nearestSample(NPL, njx, njz); // where the Ring road meets the pit lane
 export const nplAt = o => [NPL.P[NJ].x + NPL.L[NJ].x * o, NPL.P[NJ].y, NPL.P[NJ].z + NPL.L[NJ].z * o];
 export const NA = makeRoad([atM(4560, 1720), [4548, 295.5, 1780], [4545, 295, 1860], [4550, 294.5, 1960], [4580, 282, 2150], [4640, 262, 2450],

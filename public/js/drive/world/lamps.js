@@ -1,6 +1,6 @@
 // world/lamps.js - street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. Uses: world/build, three.
 import * as THREE from 'three';
-import { solid } from './build.js';
+import { solid, recordList } from './build.js';
 // street lamps and floodlights, each [matrix, brightness, white (LED, not sodium)], drawn and lit at night by the weather
 // (below): POLES, a post (its scale the instance's) with its head out the way it shines; POOLS, the light it throws on
 // the ground, 1 m square scaled to its size
@@ -26,6 +26,7 @@ export function floodlit(g, posts, pools, size = 1.2, k = 1.3, white = true) {
 // what can light the car itself when it's near (nearLights, below), [x, y, z, intensity, reach, white]: each lamp's
 // head, and the ceiling lights over the places it stops, put here in a site's own axes
 export const GLOWS = [];
+recordList('poles', POLES, ([at]) => [at.elements[12], at.elements[14]]); recordList('pools', POOLS, ([at]) => [at.elements[12], at.elements[14]]); recordList('glows', GLOWS, g => [g[0], g[2]]); // (each its piece's: world/build)
 export function glowAt(g, list, white = true) {
   g.updateMatrixWorld();
   for (const [x, y, z, I, reach] of list) { const p = g.localToWorld(new THREE.Vector3(x, y, z)); GLOWS.push([p.x, p.y, p.z, I, reach, white]); }

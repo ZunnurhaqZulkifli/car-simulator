@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { A, W, eachNear, XK, XW, NW, KS, WS, CLOSED, nearestSample } from '../roads/index.js';
-import { setBatch, strip, paint, endBatch, solid } from './build.js';
+import { setBatch, strip, paint, endBatch, solid, setPiece } from './build.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the crossovers: asphalt, edge lines and parapets (down to the ground at the edges where low), the deck's underside
 // and piers as the U-turns' - each where clear of the roads under and beside - and a pier in the autobahn's median
 // where they cross it; the slip as the on-ramp, gravel shoulders and guardrails; the closed lanes' barriers, a

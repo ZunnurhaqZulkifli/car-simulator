@@ -1,13 +1,14 @@
 // world/johor.js - the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops. Uses: 7 files of world/, roads, three.
 import * as THREE from 'three';
 import { E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JOHOR_ROADS, JRNR, JP, JSIDE, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet, nearestSample } from '../roads/index.js';
-import { strip, solid } from './build.js';
+import { strip, solid, setPiece } from './build.js';
 import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
 import { fuelStation, away } from './stations.js';
 import { workshop } from './workshops.js';
 import { floodlit } from './lamps.js';
 import { lpStrips, linkStrips, laneStrips, ringStrips, plazaStrips, plazaBooths, JPLAZAS, piers, restArea, kSign, kBoard, townMeshes, CONC } from './karak.js';
+setPiece('johor'); // (world/build: the run's - each thing to the town or square it stands in; the towns' own, below)
 // the roads (as the Karak run's: the E2 as the LPT, the links as the Gombak link, slips and the bridges over the E2 as
 // Genting Sempah's, roundabouts), the toll plazas - Sungai Besi at the start, Skudai near the end, each exit's on its
 // road out - and the bridges' piers
@@ -46,6 +47,7 @@ for (const p of JRNR) for (const s of [1, -1]) restArea(p, s);
 // the towns (as Kuantan's: water, sand and parks, a paved patch at each junction, bridges, the buildings), their
 // landmarks merged in; their fuel stations and workshops on their aprons
 const ground = (T, x, z) => [T.o[0] + x, T.o[1] + z];
+setPiece('melaka');
 townMeshes(MELAKA, MK_STREETS, ({ piece, drum }) => { // St Paul's Hill with St Paul's Church's ruins on top, the Porta de Santiago at its foot, Menara Taming Sari
   const { hill, ruin, gate, tower } = MELAKA.marks, M = new THREE.Matrix4(), top = (x, z) => hill.h * Math.sqrt(Math.max(0, 1 - ((x - hill.at[0]) ** 2 + (z - hill.at[1]) ** 2) / hill.r ** 2));
   piece(new THREE.SphereGeometry(1, 32, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(hill.r, hill.h, hill.r).translate(hill.at[0], -0.4, hill.at[1]), 0x5f8a45, M);
@@ -63,13 +65,16 @@ townMeshes(MELAKA, MK_STREETS, ({ piece, drum }) => { // St Paul's Hill with St 
   drum(2.4, 1.4, tower.h, tower.h + 3, 0xc9cdd2, tm, 12);
   solid(...ground(MELAKA, ...tower.at), ...ground(MELAKA, ...tower.at), 7);
 });
+setPiece('batu-pahat');
 townMeshes(BATU_PAHAT, BP_STREETS);
+setPiece('johor-bahru');
 townMeshes(JOHOR_BAHRU, JB_STREETS, ({ piece, drum }) => { // Bangunan Sultan Ibrahim's tower over its block, 64 m
   const { sultanIbrahim: b } = JOHOR_BAHRU.marks, tm = new THREE.Matrix4().makeTranslation(b.at[0], 0, b.at[1]).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4));
   drum(10, 10, 0, 52, 0xcdb894, tm, 4);
   drum(8.6, 8.6, 52, 58, 0xc4ad86, tm, 4);
   piece(new THREE.ConeGeometry(7.5, 6, 4).translate(0, 61, 0), 0x3f6b5e, tm);
 });
+setPiece('johor');
 { // Batu Pahat's Dataran Penggaram: its square paved, a flag and its name; the Causeway's end at the border
   const [x, z] = ground(BATU_PAHAT, ...BATU_PAHAT.marks.square.at), g = site(x, 0, z, 0);
   siteBox(g, 36, 0.06, 36, 0xc9c1b1, 0, 0.03, 0);

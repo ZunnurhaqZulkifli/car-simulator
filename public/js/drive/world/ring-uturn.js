@@ -1,9 +1,10 @@
 // world/ring-uturn.js - the Ring road's U-turn built. Uses: roads, world/build, world/sites, world/merge, three.
 import * as THREE from 'three';
 import { NA, NU, naAt } from '../roads/index.js';
-import { strip, paint } from './build.js';
+import { strip, paint, setPiece } from './build.js';
 import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the Ring road's U-turn: its bulbs paved, an edge line and guardrail round their outsides (none across the Ring road
 // or the pit lane's way in), the median - a 0.35 m kerbed island, black and white, solid lines along it - from 33 m short
 // of the pit lane's middle back 90 m, a U-turn sign on its end, and U-turn arrows on the northbound lane before it

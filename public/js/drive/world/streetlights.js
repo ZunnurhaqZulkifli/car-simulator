@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { RW } from '../roads/index.js';
 import { POLES, POOLS, GLOWS } from './lamps.js';
-import { SQ } from './build.js';
+import { SQ, setPiece, piece, claim, owners } from './build.js';
 import { blob, car } from '../car/body.js';
 // the street lamps: their posts, and at night each head lit (warm sodium, or LED white) and the pools of their light.
 // The run to Johor Bahru's (south of z -5200: FAR) in 6 km squares of their own, children of these, so they're left out
@@ -30,10 +30,13 @@ export const lampSquares = list => list.reduce((m, it) => { const e = it[0].elem
   };
   for (const [k, list] of lampSquares(POLES.filter(FAR))) { square(k, streetLamps, list); square(k, lampHeads, list, head); }
   for (const [k, list] of lampSquares(POOLS.filter(FAR))) square(k, lampPools, list, pool);
-  for (const [at, k, white] of POLES) {
+  const poleOf = owners('poles'); // (each head's glow its post's piece: world/build)
+  for (const [n, [at, k, white]] of POLES.entries()) {
+    if (poleOf[n] !== piece) setPiece(poleOf[n]);
     const head = new THREE.Vector3(0, 7.9, 0.95).applyMatrix4(at), size = new THREE.Vector3().setFromMatrixScale(at).x;
     GLOWS.push([head.x, head.y, head.z, 300 * size * size * k, 30 * size, white]);
   }
+  setPiece(null);
 }
 // the pools only light the ground, so the glows nearest the car light it (and what's round it) for real: four point
 // lights, always in the scene (a change in the light count recompiles every material), moved each night frame to the
@@ -101,4 +104,7 @@ for (const [k, list] of lampSquares(POLES.filter(FAR))) { // (the far ones' halo
   g.updateMatrix(); g.matrixAutoUpdate = false;
   lampGlows.add(g);
 }
+setPiece('shared'); // (every piece's lamps in these meshes, the far ones' squares their children: to split when they stream)
 scene.add(streetLamps, lampHeads, lampPools, runwayLights, lampGlows);
+claim(runwayLights, 'core');
+setPiece(null);
