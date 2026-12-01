@@ -1,4 +1,4 @@
-// world/stream.js - the streaming: the run to Johor Bahru's towns and squares (world/build: STREAMED) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame. Uses: config, render, roads, state, world, traffic/signals, weather/sky, three.
+// world/stream.js - the streaming: the run to Johor Bahru's towns and squares (world/build: STREAMED) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame; a jump into one not built faded till it is. Uses: config, render, roads, state, world, traffic/signals, weather/sky, three.
 import { STREAM } from '../config.js';
 import { scene, camera, texQuality } from '../render.js';
 import { PIECE_OF } from '../roads/index.js';
@@ -21,12 +21,14 @@ import { greens, asphalt, groundMat } from '../weather/sky.js';
 // and its GPU buffers and textures let go (never those the rest of the world draws with: KEEP); what johor.js built
 // thrown away, the parked kept for next time. One job at a time - a tile, a build, a drop - a slice a frame till
 // tired (world/build: a generator yields once past due); its piece set and Math.random its own (extra) while it runs
-export const BUILD = 6000, DROP = 10000, BUDGET = 2, LIFT = 25; // m, m, ms a frame, ms a frame after a jump
+export const BUILD = 6000, DROP = 10000, BUDGET = 2, LIFT = 25; // m, m, ms a frame, ms a frame while a jump is faded
 export const SP = {}, KEEP = new Set(), loader = { ms: 0, max: 0, step: 0, built: 0, dropped: 0, tiles: 0, last: '' }; // (each piece's state; the probes' figures - last: the frame's last job)
 export const boxD = (b, x, z) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
 export const texturesOf = m => m ? Object.values(m).filter(v => v?.isTexture) : [];
 export const deadGlow = g => [g[0], -1e9, g[2], g[3], g[4], g[5]]; // (a glow nothing is under: its square kept)
 export let loadJob = null, lifted = false, lastX = 0, lastZ = 0;
+export const fadeEl = Object.assign(document.createElement('div'), { id: 'fade' });
+Object.assign(fadeEl.style, { position: 'fixed', inset: '0', zIndex: 2, background: '#000', opacity: 0, pointerEvents: 'none' });
 // a piece's own objects let go of the GPU: instances, geometries and textures - not the rest of the world's
 export function releaseGpu(o) {
   o.traverse(c => {
@@ -153,11 +155,14 @@ function pick(c, wants) {
   for (const id in SP) if (SP[id].on && boxD(SP[id].box, c.x, c.z) > DROP) return jobOf('drop', id);
   return null;
 }
-// every frame (loop.js, in the runs' tiles' place): a jump (a teleport) lifts the budget till what's in sight is
-// built; then the jobs, till tired
+// every frame (loop.js, in the runs' tiles' place): a jump (a teleport) lifts the budget and fades the screen while
+// what's in sight isn't built; then the jobs, till tired
 export function streamTick() {
   const t0 = performance.now(), c = camera.position;
-  if (Math.hypot(state.x - lastX, state.z - lastZ) > 500) lifted = true;
+  if (Math.hypot(state.x - lastX, state.z - lastZ) > 500) {
+    lifted = true;
+    if (!inSight(c)) Object.assign(fadeEl.style, { transition: 'none', opacity: 1 });
+  }
   lastX = state.x; lastZ = state.z;
   setDue(t0 + (lifted ? LIFT / 2 : BUDGET * 0.3)); // (a slice stops once past this: the bit of work it's in runs over, ~1 ms at most)
   const wants = [KARAK_TILES, JOHOR_TILES].map(run => [run, run.scan(c.x, c.z, run.busy)]); // (the far tiles let go too)
@@ -167,7 +172,7 @@ export function streamTick() {
     if (loadStep(loadJob).done) done(loadJob), loadJob = null;
   } while (!tired());
   setDue(Infinity);
-  if (lifted && (!loadJob || loadJob.kind === 'drop') && wants.every(([, w]) => !w.length) && inSight(c)) lifted = false;
+  if (lifted && (!loadJob || loadJob.kind === 'drop') && wants.every(([, w]) => !w.length) && inSight(c)) lifted = false, Object.assign(fadeEl.style, { transition: 'opacity .4s', opacity: 0 });
   loader.ms = performance.now() - t0;
   loader.max = Math.max(loader.max, loader.ms);
 }
@@ -193,4 +198,5 @@ export function streamInit() {
   for (const id of STREAMED) finish(jobOf(boxD(SP[id].box, state.x, state.z) < BUILD ? 'build' : 'drop', id));
   lastX = state.x; lastZ = state.z;
   lifted = true; // (the first frames: the tiles round the start built at once, as before)
+  document.body.appendChild(fadeEl);
 }
