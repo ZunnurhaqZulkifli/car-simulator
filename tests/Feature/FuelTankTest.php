@@ -14,6 +14,8 @@ class FuelTankTest extends TestCase
 
     private const OTHER_STATION = '/tanks/station:-21003,-2369';
 
+    private const DE_STATION = '/tanks/de:station:2031,-2649'; // (Germany's, where Malaysia's STATION stands: a tank of its own)
+
     private function fuels(string $url): array
     {
         return $this->getJson($url)->assertOk()->json('fuels');
@@ -104,6 +106,34 @@ class FuelTankTest extends TestCase
 
         $this->assertEquals($this->every(44000), $this->fuels(self::OTHER_STATION));
         $this->assertEquals($this->every(44000, ['95' => 40700]), $this->fuels(self::STATION));
+    }
+
+    public function test_another_countrys_stations_and_pit_lanes_are_tanks_of_their_own(): void
+    {
+        $this->getJson(self::DE_STATION)->assertOk()->assertExactJson(['place' => 'de:station:2031,-2649', 'capacity' => 44000, 'fuels' => $this->every(44000)]);
+        $this->getJson('/tanks/jp:pit:ring')->assertOk()->assertExactJson(['place' => 'jp:pit:ring', 'capacity' => 44000, 'fuels' => $this->every(44000)]);
+
+        $this->postJson(self::DE_STATION, ['fuel' => 'diesel', 'change' => -60])->assertOk()->assertJsonPath('place', 'de:station:2031,-2649')->assertJsonPath('fuels.diesel', 43940);
+        $this->postJson('/tanks/de:pit:ring', ['fuel' => '98', 'change' => -10])->assertOk()->assertJsonPath('fuels.98', 43990);
+        $this->postJson('/tanks/tanker', ['fuel' => '95', 'change' => 500]);
+        $this->postJson(self::DE_STATION, ['fuel' => '95', 'change' => -1000]);
+        $this->postJson(self::DE_STATION, ['fuel' => '95', 'change' => 800, 'from' => 'tanker'])->assertOk() // (the tanker's shared: only 500 aboard)
+            ->assertJsonPath('fuels.95', 43500)->assertJsonPath('from.fuels.95', 0);
+
+        // Malaysia's station and pit lane at the same spots untouched: no row made for them (home's: the migration's)
+        $places = ['de:pit:ring', 'de:station:2031,-2649', 'home', 'tanker'];
+        $this->assertEquals($this->every(44000), $this->fuels(self::STATION));
+        $this->assertEquals($this->every(44000), $this->fuels('/tanks/pit:ring'));
+        $this->assertSame($places, DB::table('fuel_tanks')->distinct()->orderBy('place')->pluck('place')->all());
+
+        // only a listed country's code, and never Malaysia's (its places have none: one key per tank); home and the tanker never
+        foreach (['my:station:2031,-2649', 'my:pit:ring', 'xx:station:1,2', 'DE:pit:ring', 'de:home', 'de:tanker', 'de:', 'de:de:pit:ring', ':pit:ring',
+            'dee:pit:ring', 'de:station:1', 'de:pit:', 'de:station:1,2;drop', 'pit:ring%0A', 'de:pit:ring%0A'] as $place) {
+            $this->getJson('/tanks/'.$place)->assertNotFound();
+            $this->postJson('/tanks/'.$place, ['fuel' => '95', 'change' => -1])->assertNotFound();
+        }
+        $this->postJson(self::DE_STATION, ['fuel' => '95', 'change' => 10, 'from' => 'de:tanker'])->assertUnprocessable();
+        $this->assertSame($places, DB::table('fuel_tanks')->distinct()->orderBy('place')->pluck('place')->all());
     }
 
     public function test_a_tab_from_before_still_draws_on_the_house_rons_95(): void
