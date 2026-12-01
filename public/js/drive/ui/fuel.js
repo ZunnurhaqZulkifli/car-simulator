@@ -1,5 +1,5 @@
 // ui/fuel.js - fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. Uses: world, state, carpage, config, roads, car, ui/panel.
-import { TEST_DRIVE, CAR } from '../config.js';
+import { TEST_DRIVE, CAR, placeKey } from '../config.js';
 import { TANKER_DEPOT, HOME_BAY, FUEL_SITES } from '../roads/index.js';
 import { state, inPit, atHome, inUgBay } from '../state.js';
 import { STATIONS } from '../world/stations.js';
@@ -11,8 +11,9 @@ export const atPump = () => (STATIONS.some(p => Math.hypot(state.x - p.x, state.
 // car-tune.js) from the place it's stopped at: the house's tank (home's garage and its basement's bays), a fuel
 // station's, a pit lane's. Each has a tank of each fuel; the fuel tanker carries one fuel at a time, loaded at the fuel
 // depot (every fuel, without end) and unloaded into the house's or a station's tank of it. All are rows in the database
-// (/tanks/<place>: home, station:<x>,<z>, pit:<at>, tanker - FuelTankController has the capacities), shared by every
-// car in every tab: what goes in or out goes up as a change in litres, a request a place at a time and a second at
+// (/tanks/<place>: home, station:<x>,<z>, pit:<at>, tanker - another country's stations and pits with its code first,
+// placeKey; FuelTankController has the capacities), shared by every car in every tab: what goes in or out goes up as a
+// change in litres, a request a place at a time and a second at
 // most (what's drawn meanwhile rides on the next), and the server - clamping to empty and full - answers with what's there. A test drive
 // reads the levels and draws on its own copy, saving nothing
 export const FUELS = [['95', 'RON 95', '#ffcc33'], ['98', 'RON 98', '#34c759'], ['102', 'RON 102', '#ff5fa2'], ['e85', 'E85', '#5ac8fa'], ['diesel', 'Diesel', '#c8ccd2']]; // (the tanks' bands: FUEL_BANDS)
@@ -42,8 +43,8 @@ export const tankSend = t => {
 export const tankUse = (place, f, l) => { const t = tankAt(place); t.fuels[f] = Math.max(0, (t.fuels[f] ?? 0) - l); t.owed[f] = (t.owed[f] || 0) + l; tankSend(t); }; // l out of place's tank of f (-l in: the tanker loading)
 export const tankMove = (place, f, l) => { const t = tankAt(place), k = tankAt('tanker'); t.fuels[f] += l; k.fuels[f] -= l; t.fill[f] = (t.fill[f] || 0) + l; tankSend(t); }; // l of the tanker's load into place's
 // where a car stopped at a pump (atPump) fills: home's tank in its garage and bays, the pit lane's, the station's
-export const fuelPlace = () => atHome() === 0 || inUgBay() ? 'home' : inPit() ? 'pit:' + inPit().at : STATIONS.find(p => Math.hypot(state.x - p.x, state.z - p.z) < 15)?.key;
-export const placeName = p => p === 'home' ? 'House tank' : p === 'tanker' ? 'Tanker' : p.startsWith('pit:') ? 'Pit tank' : 'Station tank';
+export const fuelPlace = () => atHome() === 0 || inUgBay() ? 'home' : inPit() ? placeKey('pit:' + inPit().at) : STATIONS.find(p => Math.hypot(state.x - p.x, state.z - p.z) < 15)?.key;
+export const placeName = p => p === 'home' ? 'House tank' : p === 'tanker' ? 'Tanker' : p.includes('pit:') ? 'Pit tank' : 'Station tank';
 export const tankEls = ['hud-tank', 'home-tank'].map(id => document.getElementById(id)), loadEls = ['hud-load', 'depot-load'].map(id => document.getElementById(id));
 export const gauge = (el, t, f) => { // el: litres of fuel f in t's tank of it (of its capacity), a bar, and every fuel's under it
   const l = t.fuels[f], small = el.querySelector('small');

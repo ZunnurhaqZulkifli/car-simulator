@@ -3,7 +3,8 @@
 // departures board: the flight there, the city it lands in, the side of the road it drives on), start (the ?at= a drive
 // starts at without one: state.js), tz (its clock's zone) and world (what it loads). Malaysia is today's whole world. Germany and Japan are
 // listed, not built (soon: their cards are greyed, and ?country= falls back to Malaysia); Germany's pack plugs in here,
-// its entry with the roads and world modules it loads.
+// its entry with the roads and world modules it loads. A country's code is in FuelTankController's list too: its stations'
+// and pit lanes' fuel tanks (config.js: placeKey).
 export const COUNTRIES = {
   // world 'all': every road and world module main.js imports. tz isn't read yet: Live weather keeps the Nordschleife's
   // clock and sky (weather/sky.js) till the Ring moves to Germany
