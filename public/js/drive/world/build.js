@@ -1,4 +1,4 @@
-// world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE). Uses: config, roads, render, three.
+// world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). Uses: config, roads, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR } from '../config.js';
@@ -8,13 +8,15 @@ import { CELL, A_STATIONS, PIECES, RUNS, pieceAt } from '../roads/index.js';
 // piece's - each solid (the cells it's in: i0, i1, j0, j1 a solid), the POLES, POOLS and GLOWS pushed (index ranges
 // [from, to)), the terrain's trees (instance ranges: world/terrain.js) and every object added to the scene. A run's
 // (karak, johor) goes to the town or square it stands in (pieceAt): a solid by its middle, a lamp by its spot, an object
-// by its box once the warm-up has them all (placeObject, loop.js) - one bigger than a square stays the run's. 'shared':
-// built for several pieces at once, to split when they stream. setPiece(null) ends it: the car, the traffic, the sky
+// by its box once the warm-up has them all (placeObject, loop.js) - one bigger than a square stays the run's. Something
+// built for several pieces at once is split, a piece each (byPiece, squares); 'shared' stays empty (what must stay built
+// whichever pieces are is core's, or no piece's: tools/stream/pieces-check.mjs). setPiece(null) ends it: the car, the
+// traffic, the sky
 export const PIECE = Object.fromEntries([...PIECES.map(p => p.id), 'shared'].map(id => [id, { solids: [], scene: new Set(), poles: [], pools: [], glows: [], trees: [] }]));
 export let piece = null;
 export const OWNER = new WeakMap(), RECORDED = {}, BATCHED = new WeakMap(); // an object's piece; the lists recordList keeps; a batched strip's piece
 export const ownerOf = o => OWNER.get(o) ?? null;
-export const pieceHere = (x, z) => RUNS[piece] ? pieceAt(piece, x, z) : piece; // (the piece being built: a run's, its place at x, z)
+export const pieceHere = (x, z, id = piece) => RUNS[id] ? pieceAt(id, x, z) : id; // (the piece being built, or id: a run's, its place at x, z)
 export const owners = name => { const o = []; for (const id in PIECE) for (const [a, b] of PIECE[id][name]) for (let k = a; k < b; k++) o[k] = id; return o; }; // (a recorded list's items' pieces, by index)
 export const addSpan = (ranges, k) => { const r = ranges.at(-1); if (r?.[1] === k) r[1]++; else ranges.push([k, k + 1]); };
 export const recordList = (name, list, xz) => (RECORDED[name] = { list, xz, from: list.length }); // what's pushed onto list from now on: each the piece's it was pushed in (xz: where it stands)
@@ -37,6 +39,29 @@ export function placeObject(o, box) { // a run's object to its place, by its box
   if (Math.max(s.x, s.z) <= RUNS[run].S) claim(o, pieceAt(run, c.x, c.z));
 }
 { const add = scene.add; scene.add = function (...o) { if (piece) for (const x of o) claim(x, piece); return add.apply(this, o); }; } // (what's added while a piece is built is its)
+// three draws four Math.random for each object, geometry, material and texture it makes (their uuids): what a split adds
+// is made with draws of its own, so the page's - where the trees and the traffic go, as a seeded probe replays them - are
+// as they were (shortcut: make must draw none of the page's own)
+export let ownDraw = 0x2545f491;
+const ownRandom = () => (ownDraw = (Math.imul(ownDraw, 1664525) + 1013904223) >>> 0) / 4294967296;
+export function extra(make) { const random = Math.random; Math.random = ownRandom; try { return make(); } finally { Math.random = random; } }
+// o, an InstancedMesh or Points built for several pieces, split into one per piece by of[n] (its n-th instance's or
+// point's): the first piece keeps o, each other gets a copy (o's geometry - a Points' its own, of the same attributes -
+// and o's material: no new shader) made aside (extra). Each in the scene, its piece's. [[piece, object, its n's], ...]
+export function byPiece(o, of) {
+  const groups = new Map(), inst = o.isInstancedMesh, from = inst ? { instanceMatrix: o.instanceMatrix, instanceColor: o.instanceColor } : { ...o.geometry.attributes };
+  of.forEach((id, n) => (groups.get(id) ?? groups.set(id, []).get(id)).push(n));
+  const pick = (a, ns) => { const s = a.itemSize, v = new a.array.constructor(ns.length * s); ns.forEach((n, k) => v.set(a.array.subarray(n * s, n * s + s), k * s)); return v; };
+  return [...groups].map(([id, ns], k) => {
+    const m = k ? extra(() => inst ? new THREE.InstancedMesh(o.geometry, o.material, ns.length) : new THREE.Points(new THREE.BufferGeometry(), o.material)) : o;
+    if (inst) Object.assign(m, { count: ns.length, instanceMatrix: new THREE.InstancedBufferAttribute(pick(from.instanceMatrix, ns), 16), instanceColor: from.instanceColor && new THREE.InstancedBufferAttribute(pick(from.instanceColor, ns), 3) });
+    else for (const [name, a] of Object.entries(from)) m.geometry.setAttribute(name, new THREE.BufferAttribute(pick(a, ns), a.itemSize));
+    if (k) { m.position.copy(o.position); m.frustumCulled = o.frustumCulled; m.updateMatrix(); m.matrixAutoUpdate = o.matrixAutoUpdate; }
+    scene.add(m);
+    claim(m, id);
+    return [id, m, ns];
+  });
+}
 // Collisions: what stands in the car's way - walls, guardrails, buildings, posts, trees - kept as capsules (a segment
 // a-b and r round it; a = b for a post or a tree) standing from y0 to y1, in 40 m cells, each in every cell that a car
 // circle touching it could be centred in. The car is three circles along its length (collide, below)
@@ -78,26 +103,25 @@ export function strip(r, o1, y1, o2, y2, color, on = () => true) {
   } else squares(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
 }
 // geometry g (unindexed, positions) drawn in 6 km squares: its triangles by the square of their first corner, each
-// square a mesh of its own about its middle. by (a batch's): [first triangle, piece] of each geometry merged into g - a
-// square's mesh is the piece's its triangles all are, else 'shared'
+// square a mesh of its own about its middle - a mesh a piece, by (a batch's): [first triangle, piece] of each geometry
+// merged into g (a square's first as ever, any other piece's made aside: extra)
 export const SQ = 6000;
 export function squares(g, material, by = null) {
-  const p = g.attributes.position.array, parts = new Map(), own = new Map();
-  for (let t = 0, q = 0, lk, lq; t < p.length; t += 9) {
-    const k = Math.floor(p[t] / SQ) * 1e5 + Math.floor(p[t + 2] / SQ);
-    if (!parts.has(k)) parts.set(k, []);
-    parts.get(k).push(t);
-    if (by) { while (q + 1 < by.length && by[q + 1][0] * 9 <= t) q++; if (k !== lk || q !== lq) (own.get(k) ?? own.set(k, new Set()).get(k)).add(by[q][1]), lk = k, lq = q; }
+  const p = g.attributes.position.array, parts = new Map(); // (each square's triangles, by piece)
+  for (let t = 0, q = 0; t < p.length; t += 9) {
+    if (by) while (q + 1 < by.length && by[q + 1][0] * 9 <= t) q++;
+    const k = Math.floor(p[t] / SQ) * 1e5 + Math.floor(p[t + 2] / SQ), id = by ? by[q][1] : piece, sq = parts.get(k) ?? parts.set(k, new Map()).get(k);
+    (sq.get(id) ?? sq.set(id, []).get(id)).push(t);
   }
-  for (const [k, ts] of parts) {
+  for (const [k, ids] of parts) [...ids].forEach(([id, ts], n) => {
     const ox = (Math.floor(k / 1e5 + 0.5) + 0.5) * SQ, oz = (k - Math.floor(k / 1e5 + 0.5) * 1e5 + 0.5) * SQ, v = new Float32Array(ts.length * 9);
     ts.forEach((t, n) => { for (let q = 0; q < 9; q += 3) v.set([p[t + q] - ox, p[t + q + 1], p[t + q + 2] - oz], n * 9 + q); });
-    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(v, 3)), mesh = new THREE.Mesh(geo, material);
-    geo.computeVertexNormals();
+    const make = () => new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(v, 3)), material), mesh = n ? extra(make) : make();
+    mesh.geometry.computeVertexNormals();
     mesh.position.set(ox, 0, oz);
     scene.add(mesh);
-    if (by) claim(mesh, own.get(k).size > 1 ? 'shared' : [...own.get(k)][0]);
-  }
+    claim(mesh, id);
+  });
 }
 // while batch is set (colour -> geometries), strips gather there, to be drawn by endBatch as one mesh per colour
 export let batch; export const setBatch = v => (batch = v);
