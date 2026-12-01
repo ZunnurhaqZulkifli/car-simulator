@@ -1,5 +1,5 @@
 // node probe.mjs <out dir> <steps.mjs> [extra query] - drive.html in headless Chrome (Metal, like the user's MBP), the
-// underground car park's probe: saves (non-GET fetch, sendBeacon, CarAPI.save) and the pad relay (ws :8765) stubbed, a
+// underground car park's probe: saves (non-GET fetch, sendBeacon, CarAPI.save) and the pad relay (ws :8765, :8766) stubbed, a
 // fresh profile, ?test_drive=1 (home's tank: the page's own copy, never saved). PAGE=<file> serves a staged
 // drive.html instead of the live one; CAR (x1); UNCAPPED=1 frees the frame rate (frame cost); FUEL=0-1 loads the car with that
 // much in its tank (its /raw rewritten in the page - nothing saved). The steps module's
@@ -62,7 +62,7 @@ await send('Page.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const f = window.fetch; window.__posts = []; window.fetch = (u, o) => (o && o.method && o.method !== 'GET') ? (__posts.push(String(u)), Promise.resolve(new Response('{}', { status: 200 }))) : f(u, o);
   navigator.sendBeacon = () => true;
-  const W = window.WebSocket; window.WebSocket = function (u, p) { if (String(u).includes(':8765')) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
+  const W = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
   if (window === window.top) {
     window.__draws = { calls: 0, tris: 0 };
     const P = WebGL2RenderingContext.prototype;
