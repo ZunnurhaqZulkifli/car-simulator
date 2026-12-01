@@ -88,7 +88,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `roads/pieces.js` | 62 | the world in pieces (PIECES), each what can be built and dropped as one: core, ring, and the two runs - each its long roads, its towns and its squares; every road tagged with the one it's in (tag, r.piece), pieceAt / pieceNear. |
 | `roads/index.js` | 38 | the road registry: every road file, in the order they are built (export *). |
 | `state.js` | 39 | the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). |
-| `world/build.js` | 120 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE). |
+| `world/build.js` | 144 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). |
 | `world/road-meshes.js` | 181 | the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. |
 | `world/lamps.js` | 51 | street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. |
 | `world/towns.js` | 328 | the towns' buildings, landmarks and street lamps; the airfield's. |
@@ -98,7 +98,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `world/ferris.js` | 40 | Midtown's big wheel. |
 | `world/sites.js` | 52 | sites things stand on in their own axes; start lines and pit garages. |
 | `world/tracks.js` | 126 | the racetrack, the Nordschleife, the drift park, the drag strip and the mall built. |
-| `world/terrain.js` | 135 | the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh, the trees; the car rests on the roads (self-checks). |
+| `world/terrain.js` | 156 | the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh and the trees (core's and the ring's); the car rests on the roads (self-checks). |
 | `world/merge.js` | 30 | a site's meshes merged by kind, its boxes made solid on the land. |
 | `world/resort.js` | 47 | the Genting Highlands resort and Gohtong Jaya buildings. |
 | `world/stations.js` | 35 | fuel stations built (STATIONS). |
@@ -142,22 +142,22 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `car/lights.js` | 45 | the headlights (SpotLights at the lamps, dipped or high beam), their level per car, high-beam flashing, pop-up lamps (headlightsTick). |
 | `carpage/switches.js` | 46 | the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. |
 | `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
-| `world/reflectors.js` | 108 | reflector posts, plates and their glints in the headlights. |
-| `world/streetlights.js` | 111 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
+| `world/reflectors.js` | 110 | reflector posts, plates and their glints in the headlights. |
+| `world/streetlights.js` | 125 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
 | `traffic/lanes.js` | 176 | TRAFFIC: which roads carry traffic, their lanes, speeds and density, the side each keeps to (keep); top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
 | `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
-| `traffic/signals.js` | 170 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
+| `traffic/signals.js` | 183 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
 | `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
 | `traffic/models.js` | 33 | the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. |
 | `traffic/tick.js` | 234 | trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. |
-| `weather/sky.js` | 181 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
+| `weather/sky.js` | 184 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
 | `ui/settings.js` | 97 | the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. |
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
 | `input/keyboard.js` | 77 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 290 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
 | `main.js` | 84 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8802 | (132 files) |
+| | 8879 | (132 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -322,9 +322,9 @@ modules it loads. `node tools/menus/probe.mjs` checks the desk, the board, the f
 ## Pieces
 
 The world is cut into pieces (`roads/pieces.js`: `PIECES`), each what can be built and dropped as one - what the
-streaming will build near the car and let go of far from it. For now they're only declared, and what each builds is
-recorded; nothing streams, and Malaysia is built as before (the same scene in the same order, the same random draws:
-`tools/modular/fingerprint.mjs`).
+streaming will build near the car and let go of far from it. For now they're declared, what each builds is recorded
+and nothing is built for several at once; nothing streams yet, and Malaysia looks and drives as before (the same
+triangles and materials, the same random draws: `tools/stream/views.mjs`, `tools/traffic/npc-probe.mjs`).
 
 - `core`: everything near the start - home and the basement, the city, Midtown and Southgate, the circuits, the
   autobahn, the west road and Westhaven, the airfield, the village and the mountain, the Ring road (NA, NU): always built
@@ -347,25 +347,58 @@ What each piece built is in `PIECE[id]` (`world/build.js`): while `setPiece(id)`
 `[from, to)` in `POLES`, `POOLS`, `GLOWS`: `recordList`), `trees` (the terrain's tree instances, ranges) and `scene`
 (every object added to the scene: `scene.add`). Each world module sets its piece before it builds; a loop over things
 in several pieces sets each one's (`SIDE`, `FUEL_SITES`, `HOMES`, the streets' lamps, the reflectors' roads: the road's
-`piece`). A batch keeps each strip's piece, and each of its 6 km square meshes is its strips' one piece's (else
-`shared`). While a run is the piece (`world/karak.js`, `world/johor.js`) each thing goes to the town or square it stands
-in - a solid by its middle, a lamp by its spot, a scene object by its box once the warm-up has them all (`placeObject`,
-by `loop.js`'s far squares) - and one bigger than a square stays the run's; a run's tile (`tileRun`) is its square's.
-`setPiece(null)` ends it (`world/solids.js`, after the world): the car, the traffic, the sky and the parked cars are no
-piece's. `shared` is what's built for several pieces at once, to be split before they stream: the terrain mesh (core's
-and the ring's land), the terrain's trees (one mesh; their instances are recorded each its piece's), the street lamps'
-instanced posts, heads, pools and halos (`world/streetlights.js`), the reflector posts and plates (a mesh per 6 km
-square, every piece's in it) and their glints, and the traffic lights (`traffic/signals.js`).
+`piece`). A batch keeps each strip's piece, and each of its 6 km squares is a mesh a piece (`squares`' `by`). While a
+run is the piece (`world/karak.js`, `world/johor.js`) each thing goes to the town or square it stands in - a solid by its
+middle, a lamp by its spot, a scene object by its box once the warm-up has them all (`placeObject`, by `loop.js`'s far
+squares) - and one bigger than a square stays the run's; a run's tile (`tileRun`) is its square's. `setPiece(null)` ends
+it (`world/solids.js`, after the world): the car, the traffic, the sky and the parked cars are no piece's.
+
+What was built for several pieces at once is split, a mesh a piece, so a piece's things go with it. What has to stay
+built whichever pieces are is either core's (never dropped) or no piece's (the engine's: the lights, the sky, the car,
+the traffic) - so `shared` stays empty, and `pieces-check` fails on anything in it. `byPiece(o, of)` (`world/build.js`)
+splits an instanced mesh or points built for many (`of[n]`: its n-th instance's or point's piece): the first piece keeps
+`o`, each other gets a copy on `o`'s geometry (points: the same attributes, its own) and `o`'s material - no new
+material, so no new shader for the warm-up to build. Split so:
+- the street lamps' posts, heads, pools and halos (`world/streetlights.js`): each lamp its post's or pool's piece, the
+  run to Johor's still in 6 km squares; `nightLamps` all that come on at night (`weather/sky.js`), `poolMeshes` the
+  pools (`loop.js`: lit in the basement)
+- the reflector posts and plates (`world/reflectors.js`): each 6 km square's a mesh a piece (`POST_PIECE`,
+  `PLATE_PIECE`: each one's road's piece, a run's its place); their glints a piece's own points (`glints`: `[piece,
+  points, its plates]`), left out of a frame when out of sight
+- the traffic lights (`traffic/signals.js`): a junction's poles, heads, lamps, glows and stop lines the piece it stands
+  in (`sigPiece`: its first way in's road's, a run's its place); `sigLit` and `sigGlow` per piece, `sigWhere[k]` head k's
+  piece and index there
+- the land round the mountains and the Nordschleife (`world/terrain.js`: `lands`), cut along the grid row under the
+  ring's box - north of it the ring's, south of it core's, the row on the cut in both, the same corners, normals and
+  colours; and the terrain's trees, three meshes on one cone: 0-9999 and 16000-18999 core's, 10000-15999 the ring's
+  (`userData.k0`, a mesh's first: each tree keeps its colour)
+
+**A split doesn't move the page's random draws**: three draws four `Math.random` for every object, geometry, material
+and texture it makes (their uuids), and the trees, the traffic and more are placed by `Math.random` after them - a
+seeded probe replays them only while the same objects are made in the same order. So what a split adds is made inside
+`extra(make)` (`world/build.js`), on draws of its own; what was there before (a square's first mesh, the first piece's)
+is made as ever.
 
 **Anything new is built inside its piece**: a module sets its piece before it builds, and a loop over things in
 several pieces sets each one's. `node tools/stream/pieces-check.mjs [out.json]` holds it to that once the page has
 booted: every road in exactly one piece and inside its box; every solid, pole, pool, glow, terrain tree and scene object
-owned by exactly one piece (or `shared`; the engine's - lights, the car, the traffic, smoke, rain - counted by type);
-each place's objects inside its box (a warning: the towns' sea and river reach past theirs); every teleport in a piece.
-It prints a table per piece - roads, km, solids, poles, pools, glows, trees, objects, triangles and rough GPU MB
-(buffers, instances, textures) - with `shared` last: what the streaming plans against. `ALL=1` builds every tile of both
-runs once, a square at a time, so each square shows what it would stream. `__dbg.PIECES`, `__dbg.PIECE`,
-`__dbg.pieceAt` for a probe of its own.
+owned by exactly one piece (the engine's - lights, the car, the traffic, smoke, rain - counted by type), `shared` empty;
+each place's objects inside its box - or, one reaching out past it (Kuantan's and Melaka's sea and river), out of sight
+wherever the piece may not be built: none of its triangles within 2.4 km (the fog's end at the Far view) of a road over
+6 km (the streaming's build radius) from its box, else a warning; every teleport in a piece. It prints a table per
+piece - roads, km, solids, poles, pools, glows, trees, objects, triangles and rough GPU MB (buffers, instances,
+textures; a texture or geometry shared by several pieces counted in each, so the column's sum runs ~1 MB over the
+world's) - with `shared` last: what the streaming plans against.
+`ALL=1` builds every tile of both runs once, a square at a time, so each square shows what it would stream.
+`__dbg.PIECES`, `__dbg.PIECE`, `__dbg.pieceAt` for a probe of its own.
+
+`node tools/stream/views.mjs <out dir>` (`ROOT=` another checkout's `public/`), then `compare <a> <b>`, holds a change
+to the pieces to "looks and runs the same" while the scene's shape changes: the world as built (triangles in all and per
+material, objects), and at 16 fixed views - the start bay in the basement (drawn as the page draws it there, only
+what's down there), core, the ring, the Karak run, Genting, Kuantan, the run to Johor and its towns; `NIGHT=1` at 21:00
+too - the frame time (uncapped: mean, p95), draw calls and triangles drawn, and a shot of the
+world from a fixed camera (the car and traffic hidden, the clock, ferris wheel, SkyWay and traffic lights held), its
+pixels compared.
 
 ## Adding a module
 
@@ -373,7 +406,8 @@ runs once, a square at a time, so each square shows what it would stream. `__dbg
    top-level name exported (so `__dbg` sees it).
 2. Its import in `main.js`, in its layer's place, and its namespace in the `expose({...})` call below them.
 3. `node tools/modular/check.mjs`: no cycles, no TDZ hazards, every import resolved.
-4. A module that builds part of the world calls `setPiece(<its piece>)` first ([Pieces](#pieces)).
+4. A module that builds part of the world calls `setPiece(<its piece>)` first, and splits a mesh it builds for several
+   pieces a piece each (`byPiece`; `squares`' `by`) ([Pieces](#pieces)).
 
 ## Debugging
 

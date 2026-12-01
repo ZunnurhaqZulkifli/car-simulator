@@ -4,14 +4,14 @@ import { setWet, setRoadMu } from '../physics/tyres.js';
 import { gfx } from '../settings.js';
 import { scene, camera, sun, hemi } from '../render.js';
 import { nightLit } from '../world/lamps.js';
-import { terrain } from '../world/terrain.js';
+import { lands } from '../world/terrain.js';
 import { kMats } from '../world/karak-tiles.js';
 import { blob, car, envLit } from '../car/body.js';
 import { frame } from '../carpage/frame.js';
 import { panelOpen } from '../ui/panel.js';
 import { country } from '../config.js';
 import { weather, SEASONS, SKIES, sunAt, hhmm, saveWeather } from './state.js';
-import { lampHeads, lampPools, runwayLights, lampGlows, nearLightsTick } from '../world/streetlights.js';
+import { lampPools, lampGlows, nightLamps, nearLightsTick } from '../world/streetlights.js';
 // rain (streaks) and snow (flakes): DROPS of them in a BOX x TALL m box that wraps round the camera, each fixed in the
 // world as it falls, so they stream past a moving car
 export const DROPS = 6000, BOX = 60, TALL = 30, FALL = { rain: 9, snow: 1.1 }, dropAt = Float32Array.from({ length: DROPS * 3 }, (_, i) => Math.random() * (i % 3 === 1 ? TALL : BOX));
@@ -69,13 +69,16 @@ export function groundCover() {
   const cover = new THREE.Color(0xeef1f4), slush = new THREE.Color(0x9a9ea2), shift = new THREE.Color(grass.r / summer.r, grass.g / summer.g, grass.b / summer.b);
   for (const m of greens) m.color.copy(m.userData.dry).multiply(shift).lerp(cover, snowy ? 0.9 : 0);
   for (const m of asphalt) m.color.copy(m.userData.dry).multiplyScalar(weather.sky === 'rain' ? 0.7 : 1).lerp(slush, snowy ? 0.35 : 0);
-  const kind = terrain.userData.kind, col = terrain.geometry.attributes.color;
   const shade = [snowy ? cover : grass, new THREE.Color(0x7d776e).lerp(cover, snowy ? 0.4 : 0), new THREE.Color(0xf2f4f6)]; // grass, rock, the peaks' snow
-  for (let i = 0; i < kind.length; i++) col.setXYZ(i, shade[kind[i]].r, shade[kind[i]].g, shade[kind[i]].b);
-  col.needsUpdate = true;
+  for (const land of lands) { // (core's part, the ring's)
+    const kind = land.userData.kind, col = land.geometry.attributes.color;
+    for (let i = 0; i < kind.length; i++) col.setXYZ(i, shade[kind[i]].r, shade[kind[i]].g, shade[kind[i]].b);
+    col.needsUpdate = true;
+  }
   const pal = (snowy ? [0xb8c4c0, 0xa9b8b2, 0x6f8478] : s.trees).map(h => new THREE.Color(h));
   for (const t of treeMeshes) {
-    for (let k = 0; k < t.count; k++) t.setColorAt(k, pal[Math.floor(hash(k) * pal.length)]);
+    const k0 = t.userData.k0 ?? 0; // (a mesh of the terrain's trees: its first tree's number among them)
+    for (let k = 0; k < t.count; k++) t.setColorAt(k, pal[Math.floor(hash(k0 + k) * pal.length)]);
     t.instanceColor.needsUpdate = true;
   }
 }
@@ -124,7 +127,7 @@ export function skyTick(dt) {
   scene.environmentIntensity = 0.05 + 0.95 * d * (1 - 0.5 * sk.k); // no daylight in the paint at night
   for (const [m, k] of envLit) m.envMapIntensity = k * scene.environmentIntensity;
   const lit = 1 - THREE.MathUtils.smoothstep(el, -4, 4); // the street lamps come on round sunset
-  lampHeads.visible = lampPools.visible = runwayLights.visible = lampGlows.visible = lit > 0.01;
+  for (const o of nightLamps) o.visible = lit > 0.01; // (every piece's heads, pools and halos, the runway's lights)
   lampPools.material.opacity = lampGlows.material.opacity = lit;
   for (const [m, k] of nightLit) m.emissiveIntensity = k * lit;
   nearLightsTick(Math.max(lit, ugLit));

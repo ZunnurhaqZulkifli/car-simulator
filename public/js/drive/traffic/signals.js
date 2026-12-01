@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, camera } from '../render.js';
 import { STREETS, AV, RB, BR, BV, AR, TOWN_STREETS, eachNear } from '../roads/index.js';
-import { squares, setPiece } from '../world/build.js';
+import { squares, setPiece, pieceHere, byPiece } from '../world/build.js';
 import { gapOf } from '../world/road-meshes.js';
 import { blob } from '../car/body.js';
 import { trafficOf, waysOf, maxLane, lanePos, dirOf, laneSet } from './lanes.js';
@@ -78,10 +78,15 @@ export let sigDirty = true;
 export const SIG_LAMP = [[1, 0.12, 0.06], [1, 0.6, 0.04], [0.1, 1, 0.42]].map(c => new THREE.Color(...c)), SIG_OFF = SIG_LAMP.map(c => c.clone().multiplyScalar(0.07)); // red, amber, green
 export const sigHeads = []; // [x, y, z, yaw, J, phase]
 export const sigLamps = [3.36, 3.05, 2.74]; // each lamp's height: red, amber, green
-export let sigPoles, sigHousings, sigLit, sigGlow;
-setPiece('shared'); // (world/build: every town's lights and stop lines in these meshes)
+// a junction's lights and stop lines are the piece's it stands in (its first way in's road's piece; a run's: its place
+// there): poles, housings, lamps and glows a mesh a piece (world/build: byPiece), the lines' 6 km squares a mesh a piece
+// (squares). sigLit: each piece's three lamp meshes, sigGlow: each piece's glows, sigWhere[k]: head k's [that piece's
+// number in them, its index there]
+export const sigPiece = SIGNALS.map(J => pieceHere(J.x, J.z, J.legs[0].r.piece));
+export let sigPoles, sigHousings, sigLit, sigGlow, sigWhere;
+setPiece(null);
 {
-  const poles = [], lines = [], m = new THREE.Matrix4();
+  const poles = [], lines = [], m = new THREE.Matrix4(), poleOf = [], by = [];
   const at = (r, s, o) => { const i = Math.min(Math.floor(s), r.N - 1), t = s - i, a = r.P[i], b = r.P[i + 1], L = r.L[i]; return [a.x + (b.x - a.x) * t + L.x * o, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t + L.z * o]; };
   const out = r => STREETS.includes(r) ? 5.6 : maxLane(r, 0) + 3.4; // (on the pavement, or the verge)
   const clear = (x, y, z) => { let ok = true; eachNear(x, z, 1, (r, i) => { const row = ok && trafficOf.get(r); if (row && i <= r.N && Math.abs(r.P[i].y - y) < 3) for (const w of waysOf(r)) for (const l of laneSet(row, r, Math.min(i, r.N - 1))) if (Math.hypot(r.P[i].x + r.L[i].x * r.keep * w * l - x, r.P[i].z + r.L[i].z * r.keep * w * l - z) < 3) ok = false; }); return ok; };
@@ -91,7 +96,7 @@ setPiece('shared'); // (world/build: every town's lights and stop lines in these
     const { r, d, stop, h } = l, e = r.keep * d, yaw = Math.atan2(-h[0], -h[1]), L = r.L[Math.min(Math.floor(stop), r.N - 1)], o = J.legs.find(g => g !== l && g.p === l.p && g.h[0] * h[0] + g.h[1] * h[1] < -0.6);
     const p = spot(at(r, stop, e * out(r)), [e * L.x, e * L.z]);
     if (p) {
-      poles.push(p);
+      poles.push(p); poleOf.push(sigPiece[J.id]);
       sigHeads.push([p[0] - h[0] * 0.12, p[1], p[2] - h[1] * 0.12, yaw, J, l.p]);
       faced.add(l);
       if (o) sigHeads.push([p[0] + h[0] * 0.12, p[1], p[2] + h[1] * 0.12, yaw + Math.PI, J, l.p]), faced.add(o);
@@ -101,16 +106,17 @@ setPiece('shared'); // (world/build: every town's lights and stop lines in these
       const [g, c] = J.legs.filter(g => g.p !== l.p).map(g => [g, at(...on(g), 0)]).reduce((a, b) => far(b[1], a[1]) < 0 ? b : a), t = dirOf(g.r, Math.floor(on(g)[1]), 1);
       const k = (c[0] - me[0]) * h[0] + (c[2] - me[2]) * h[1] + out(g.r) / Math.max(0.5, Math.abs(h[0] * t[1] - h[1] * t[0]));
       const f = spot([me[0] + h[0] * k - e * L.x * out(r), c[1], me[2] + h[1] * k - e * L.z * out(r)], h);
-      if (f) poles.push(f), sigHeads.push([f[0] - h[0] * 0.12, f[1], f[2] - h[1] * 0.12, yaw, J, l.p]), faced.add(l);
+      if (f) poles.push(f), poleOf.push(sigPiece[J.id]), sigHeads.push([f[0] - h[0] * 0.12, f[1], f[2] - h[1] * 0.12, yaw, J, l.p]), faced.add(l);
     }
     const w = maxLane(r, Math.floor(stop)) + 1.75, T = [h[0] * 0.2, h[1] * 0.2], a = at(r, stop, 0), b = at(r, stop, e * w); // (across its way's lanes, 0.4 m deep)
     const q = [[a[0] - T[0], a[2] - T[1]], [b[0] - T[0], b[2] - T[1]], [b[0] + T[0], b[2] + T[1]], [a[0] + T[0], a[2] + T[1]]].map(([x, z]) => [x, a[1] + 0.025, z]);
+    by.push([lines.length / 9, sigPiece[J.id]]);
     lines.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
   }
   console.assert(SIGNALS.every(J => J.legs.every(l => faced.has(l))), 'every way into a signalled junction should have a light facing it', SIGNALS.filter(J => J.legs.some(l => !faced.has(l))).map(J => [Math.round(J.x), Math.round(J.z)]));
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
   g.computeVertexNormals();
-  if (lines.length) squares(g, new THREE.MeshLambertMaterial({ color: 0xeeeeee, side: THREE.DoubleSide }));
+  if (lines.length) squares(g, new THREE.MeshLambertMaterial({ color: 0xeeeeee, side: THREE.DoubleSide }), by);
   sigPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.08, 3.6, 6).translate(0, 1.8, 0), new THREE.MeshLambertMaterial({ color: 0x3c4146 }), poles.length);
   poles.forEach(([x, y, z], k) => sigPoles.setMatrixAt(k, m.makeTranslation(x, y, z)));
   sigHousings = new THREE.InstancedMesh(mergeGeometries([new THREE.BoxGeometry(0.34, 0.98, 0.2).translate(0, 3.05, 0), ...sigLamps.map(y => new THREE.BoxGeometry(0.28, 0.025, 0.13).translate(0, y + 0.135, 0.165))]),
@@ -120,10 +126,17 @@ setPiece('shared'); // (world/build: every town's lights and stop lines in these
   sigGlow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(sigHeads.length * 3), 3))
     .setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(sigHeads.length * 3), 3)),
     new THREE.PointsMaterial({ size: 1.1, map: blob('rgba(255,255,255,1)', 0.2), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  for (const o of [sigPoles, sigHousings, ...sigLit, sigGlow]) o.frustumCulled = false;
-  scene.add(sigPoles, sigHousings, ...sigLit, sigGlow);
+  const of = sigHeads.map(h => sigPiece[h[4].id]), lit = sigLit.map(im => byPiece(im, of)), glow = byPiece(sigGlow, of); // (the same pieces, in the same order)
+  byPiece(sigPoles, poleOf); byPiece(sigHousings, of);
+  sigLit = glow.map((_, s) => lit.map(l => l[s][1]));
+  sigGlow = glow.map(([, g, ks]) => { // (its points move between a head's lamps, from 0, 0 till the first tick: its bounds round the heads, a metre spare)
+    const b = g.geometry.boundingBox = new THREE.Box3().setFromPoints(ks.map(k => new THREE.Vector3(sigHeads[k][0], sigHeads[k][1] + 3.05, sigHeads[k][2]))).expandByScalar(1);
+    g.geometry.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
+    return g;
+  });
+  sigWhere = [];
+  glow.forEach(([, , ks], s) => ks.forEach((k, h) => (sigWhere[k] = [s, h])));
 }
-setPiece(null);
 export function sigStep(J, dt, now) { // a junction's lights on dt s (now: this frame's number, for who's wanted): st[p] 0 green, 1 amber, 2 red
   const p = J.ph, want = q => J.dem[q] >= now - 1;
   J.t += dt;
@@ -146,24 +159,24 @@ export function sigStep(J, dt, now) { // a junction's lights on dt s (now: this 
   console.assert(ok && greens.every(([, , g]) => g > 5.9 && g < 16.1) && greens.filter(([p, k]) => !p && k > 4500).every(([, , g]) => g < 6.1), 'traffic lights: phases overlapping, or greens the wrong length', greens);
 }
 export function signalsTick(dt, lit) { // each junction's phases on; the lamps (when one changes), the glows at night
-  const gp = sigGlow.geometry.attributes.position, gc = sigGlow.geometry.attributes.color, cam = camera.position;
+  const cam = camera.position;
   for (const J of SIGNALS) {
     const was = J.st[0] * 3 + J.st[1];
     sigStep(J, dt, trafficN);
     if (sigDirty || was !== J.st[0] * 3 + J.st[1]) for (const k of J.heads) { // (its heads' lamps, and where their glow is)
-      const [x, y, z, yaw, , p] = sigHeads[k], on = 2 - J.st[p]; // (the lamp lit: 0 red, 1 amber, 2 green)
-      sigLit.forEach((im, n) => { im.setColorAt(k, n === on ? SIG_LAMP[n] : SIG_OFF[n]); im.instanceColor.needsUpdate = true; });
-      gp.setXYZ(k, x + Math.sin(yaw) * 0.25, y + sigLamps[on], z + Math.cos(yaw) * 0.25);
+      const [x, y, z, yaw, , p] = sigHeads[k], on = 2 - J.st[p], [s, h] = sigWhere[k], gp = sigGlow[s].geometry.attributes.position; // (the lamp lit: 0 red, 1 amber, 2 green)
+      sigLit[s].forEach((im, n) => { im.setColorAt(h, n === on ? SIG_LAMP[n] : SIG_OFF[n]); im.instanceColor.needsUpdate = true; });
+      gp.setXYZ(h, x + Math.sin(yaw) * 0.25, y + sigLamps[on], z + Math.cos(yaw) * 0.25);
       gp.needsUpdate = true;
     }
   }
   sigDirty = false;
-  sigGlow.visible = lit;
+  for (const g of sigGlow) g.visible = lit;
   if (lit) {
     sigHeads.forEach(([x, , z, yaw, J, p], k) => {
-      const dx = cam.x - x, dz = cam.z - z, d = Math.hypot(dx, dz) || 1, f = THREE.MathUtils.smoothstep((Math.sin(yaw) * dx + Math.cos(yaw) * dz) / d, 0.05, 0.5), c = SIG_LAMP[2 - J.st[p]];
-      gc.setXYZ(k, c.r * f, c.g * f, c.b * f);
+      const dx = cam.x - x, dz = cam.z - z, d = Math.hypot(dx, dz) || 1, f = THREE.MathUtils.smoothstep((Math.sin(yaw) * dx + Math.cos(yaw) * dz) / d, 0.05, 0.5), c = SIG_LAMP[2 - J.st[p]], [s, h] = sigWhere[k];
+      sigGlow[s].geometry.attributes.color.setXYZ(h, c.r * f, c.g * f, c.b * f);
     });
-    gc.needsUpdate = true;
+    for (const g of sigGlow) g.geometry.attributes.color.needsUpdate = true;
   }
 }
