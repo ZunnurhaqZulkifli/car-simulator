@@ -45,8 +45,8 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `cars/registry.js` | 15 | CARS, every drivable car by its key (?car=), and addCar(key, entry), which each car's file registers itself with. |
 | `cars/<slug>.js (18)` | 353 | a file per drivable car, named by its car page: its CARS entry (`addCar(key, {...})`) |
 | `cars/index.js` | 24 | the drivable cars: one import per car file (cars/<page slug>.js), in the order the garage lists them and the basement parks them; PARKED. |
-| `countries/index.js` | 21 | the countries (COUNTRIES): one per page load, picked by ?country= (config.js: country); a flight to another is the page reloaded in it (countryUrl). |
-| `config.js` | 13 | what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=), the car it drives (CAR) and the country (country); starts the Genting and Johor lands' downloads. |
+| `countries/index.js` | 22 | the countries (COUNTRIES): one per page load, picked by ?country= (config.js: country); a flight to another is the page reloaded in it (countryUrl). |
+| `config.js` | 16 | what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=), the car it drives (CAR), the country (country) and its fuel tanks' places (placeKey); starts the Genting and Johor lands' downloads. |
 | `physics/tyres.js` | 204 | the car's tyres and steering: grip by weather and tune, the bicycle model (step) and drift mode's slide; steering self-checks. |
 | `settings.js` | 24 | Settings kept by this browser: graphics (gfx), camera (camSet), this page's own sound volumes (vol). |
 | `render.js` | 74 | the WebGL renderer, its tone mapping, the scene, camera, sky reflections and the two lights; texture quality. |
@@ -81,7 +81,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `roads/bypass.js` | 8 | the Ring bypass (BP1, BP2). |
 | `roads/roadside.js` | 36 | the roadside aprons: fuel stations, workshops (SIDE; the Johor towns' JSIDE), the Genting sights, Kuantan's car parks. |
 | `roads/depot.js` | 14 | the fuel depot's loop (TD) and tank farm, where the tanker loads. |
-| `roads/fuel.js` | 38 | fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). |
+| `roads/fuel.js` | 39 | fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). |
 | `roads/lists.js` | 50 | STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on. |
 | `roads/cells.js` | 37 | the roads in 40 m cells: eachNear, onRoad (the road under a point, its height). |
 | `roads/index.js` | 37 | the road registry: every road file, in the order they are built (export *). |
@@ -126,7 +126,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `input/pad-link.js` | 22 | the phone pad's state: its input (pad), its socket, link health and log (kept by this browser). |
 | `render/css3d.js` | 31 | the CSS3D layer under the WebGL canvas that draws the car page as the cluster, and the HUD anchor. |
 | `ui/panel.js` | 44 | the car menu (Tab): the car page over the view at 1:1 (setPanel, panelOpen). |
-| `ui/fuel.js` | 144 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
+| `ui/fuel.js` | 145 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
 | `ui/menus.js` | 97 | the garage, mechanic, home, pit and departures menus: their car lists, swapCar, home's countries, the departures board and a flight (fly), when each opens. |
 | `camera.js` | 82 | the view: in-car or chase (setView), the windows tinted from inside, the sense of speed (FOV, lag), the wind's sound. |
 | `ui/map.js` | 364 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
@@ -155,7 +155,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 288 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
 | `main.js` | 84 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8624 | (131 files) |
+| | 8630 | (131 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -264,6 +264,14 @@ at without one: `state.js`), `tz` (its clock's zone) and `world` (what it loads)
 (`world: 'all'`: every road and world module `main.js` imports; `start: 'basement'`, the car's own bay; `tz` isn't read
 yet - Live weather keeps the Nordschleife's clock and sky, `weather/sky.js`, till the Ring moves). Germany (`de`) and
 Japan (`jp`) are listed with `soon: true`: greyed in the picker, never loaded.
+
+Fuel stock belongs to the country it stands in: a station's or pit lane's place in the fuel tanks (`/tanks/<place>`,
+`fuel_tanks`) goes through `placeKey` (`config.js`) - Malaysia's as they always were (`station:<x>,<z>`, `pit:<at>`),
+another country's with its code first (`de:station:<x>,<z>`, `de:pit:ring`), so a German station on the same spot
+has its own row. `stationKey` (`roads/fuel.js`: `STATIONS`, `FUEL_SITES` and their tanker bays) and `fuelPlace`
+(`ui/fuel.js`: the pit lanes) call it; `home` (one garage for every country) and `tanker` don't. The server takes a
+code only from its own list (`FuelTankController::capacity`: `de`, `jp`; never `my:`, one key per tank), so a new
+country's code goes there too.
 
 Malaysia's way out is the airfield's departures desk: `DESK` (`roads/runway.js`), a yellow box on the forecourt between
 the airfield road (AR) and the terminal's north end (`world/towns.js`: asphalt on the bare ground, off every road; the
