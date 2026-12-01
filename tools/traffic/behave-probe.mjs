@@ -26,6 +26,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import { createRequire } from 'node:module';
+import { staging } from '../modular/stage.mjs';
 const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('ws');
 const [served, secs = '100'] = process.argv.slice(2), SCEN = (process.env.SCEN || 'free,junction,highway').split(',');
 const port = 9300 + Math.floor(Math.random() * 500), dir = fs.mkdtempSync(os.tmpdir() + '/behave-probe-');
@@ -40,19 +41,17 @@ const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerU
 await new Promise(r => ws.on('open', r));
 let id = 0; const pending = new Map(), problems = [];
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const HOOK = 'window.__ev = s => eval(s); renderer.setAnimationLoop(() => {'; // (direct eval: every module binding, live)
+const stage = staging({ page: served === 'live' ? null : served }); // (window.__ev, every module's names live, is built in: js/drive/debug.js)
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }
   if (m.method === 'Runtime.consoleAPICalled' && /error|assert|warn/.test(m.params.type)) problems.push(m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' '));
   if (m.method === 'Runtime.exceptionThrown') problems.push('EXC ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text));
-  if (m.method === 'Fetch.requestPaused') {
-    let body;
-    if (served === 'live') { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); body = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
-    else body = fs.readFileSync(served, 'utf8');
-    if (!body.includes('renderer.setAnimationLoop(() => {')) problems.push('no loop anchor');
-    body = body.replace('renderer.setAnimationLoop(() => {', HOOK);
-    return send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/html' }], body: Buffer.from(body).toString('base64') });
+  if (m.method === 'Fetch.requestPaused' && stage.owns(m.params.request.url)) { // drive.html and its modules (js/drive/**): staged or live
+    let live;
+    if (served === 'live') { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); live = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
+    const body = await stage.body(m.params.request.url, live);
+    return send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: stage.type(m.params.request.url) }], body: Buffer.from(body).toString('base64') });
   }
 });
 await send('Runtime.enable');
@@ -63,7 +62,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   navigator.sendBeacon = () => true;
   const W = window.WebSocket; window.WebSocket = function (u, p) { if (String(u).includes(':8765')) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
 ` });
-await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }] });
+await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }] });
 await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=m5&test_drive=1&hour=${+(process.env.HOUR ?? 13)}&sky=clear` });
 for (let k = 0; k < 300; k++) { await sleep(100); const r = await send('Runtime.evaluate', { expression: '!!window.__ev', returnByValue: true }); if (r.result?.value) break; }
 await sleep(4000);

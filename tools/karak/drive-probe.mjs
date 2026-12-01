@@ -1,6 +1,6 @@
 // node drive-probe.mjs <out dir> <runs json> - drive.html (live, ?test_drive=1, saves and the pad relay stubbed) in
 // headless Chrome, a lane-keeping autopilot driving each run: [name, road, from m, to m, km/h, lane m left of the centre
-// line]. road: one of the run's roads, or several driven one after the other, 'GU>GA' (a ~ after one: driven against its
+// line]. road: one of the run's roads (or one in a list or table, 'jBy.AK1', 'MK_STREETS.0'), or several driven one after the other, 'GU>GA' (a ~ after one: driven against its
 // line, 'GU~'), from and to along them all, lane one for all or [one each]. It steers (pad.s, pure pursuit) and holds
 // the speed (W, S), and logs every 0.25 s how far it's off its lane, off the asphalt or hit; then the worst of each run -
 // lane error, peak sideways g, peak vertical g (the car's height under its wheels, over 0.15 s: crests, sags, steps)
@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { staging } from '../modular/stage.mjs';
 const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('ws');
 
 const [out, runsFile] = process.argv.slice(2), runs = JSON.parse(fs.readFileSync(runsFile, 'utf8'));
@@ -26,24 +27,23 @@ await new Promise(r => ws.on('open', r));
 let id = 0;
 const pending = new Map(), send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 // the hook: the run's roads, the pad and the state for the probe, and the autopilot called first thing every frame
-const hook = ['renderer.setAnimationLoop(() => {', 'window.__dbg = { THREE, state, onRoad, teleport, pad, kTo, run: { KK, GH, GU, GA, TL, GD, EX1, EN1, EC, EX2, EN2, JR, RR, GRR, KU } }; renderer.setAnimationLoop(() => { window.__ap?.();'];
+const hook = ['renderer.setAnimationLoop(() => {', 'renderer.setAnimationLoop(() => { window.__ap?.();']; // (js/drive/loop.js; window.__dbg is built in: js/drive/debug.js)
+const stage = staging({ page: process.env.PAGE, patches: [hook] });
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }
   if (m.method === 'Runtime.exceptionThrown') console.log('EXC', m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
   if (m.method === 'Runtime.consoleAPICalled' && /error|assert/.test(m.params.type)) console.log('console.' + m.params.type, m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 300));
-  if (m.method === 'Fetch.requestPaused' && /karak/.test(m.params.request.url)) {
+  if (m.method === 'Fetch.requestPaused' && /\/js\/karak[.-]/.test(m.params.request.url)) {
     const f = fs.readFileSync(`${process.env.DATA}/${/terrain/.test(m.params.request.url) ? 'karak-terrain.bin' : 'karak.js'}`);
     send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: /terrain/.test(m.params.request.url) ? 'application/octet-stream' : 'text/javascript' }], body: f.toString('base64') });
     return;
   }
-  if (m.method === 'Fetch.requestPaused') {
-    let body;
-    if (process.env.PAGE) body = fs.readFileSync(process.env.PAGE, 'utf8');
-    else { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); body = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
-    if (!body.includes(hook[0])) console.log('HOOK MISSING');
-    body = body.replace(hook[0], hook[1]);
-    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/html' }], body: Buffer.from(body).toString('base64') });
+  if (m.method === 'Fetch.requestPaused' && stage.owns(m.params.request.url)) { // drive.html and its modules (js/drive/**): staged or live
+    let live;
+    if (!process.env.PAGE) { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); live = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
+    const body = await stage.body(m.params.request.url, live);
+    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: stage.type(m.params.request.url) }], body: Buffer.from(body).toString('base64') });
   }
 });
 await send('Runtime.enable');
@@ -51,9 +51,9 @@ await send('Page.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const f = window.fetch; window.fetch = (u, o) => (o && o.method && o.method !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, o);
   navigator.sendBeacon = () => true;
-  const W = window.WebSocket; window.WebSocket = function (u, p) { if (String(u).includes(':8765')) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
+  const W = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
 ` });
-await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, ...(process.env.DATA ? [{ urlPattern: '*karak*', requestStage: 'Request' }] : [])] });
+await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }, { urlPattern: '*/js/johor*', requestStage: 'Response' }, ...(process.env.DATA ? [{ urlPattern: '*karak*', requestStage: 'Request' }] : [])] });
 await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=${process.env.CAR || 'x1'}&test_drive=1&hour=12` });
 const ev = async (expr, wait = true) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: wait }); return r.result?.value ?? r.exceptionDetails?.exception?.description ?? r; };
 for (let i = 0; i < 60 && !(await ev('!!window.__dbg')); i++) await sleep(500);
@@ -67,7 +67,7 @@ await ev(`(async () => { const k = (code, type) => dispatchEvent(new KeyboardEve
   await tap('KeyI'); await sleep(600); k('KeyS', 'keydown'); await sleep(100); await tap('KeyI'); await sleep(300); k('KeyS', 'keyup'); await sleep(2500); await tap('KeyK'); await sleep(400); return 0; })()`);
 for (const [name, road, from, to, kmh, lane] of runs) {
   await ev(`(() => { const [parts, lanes] = ${JSON.stringify([road.split('>'), [].concat(lane)])}, P = [], L = []; // (the roads' lines one after the other, out in their lanes)
-    parts.forEach((t, n) => { const q = __dbg.run[t.replace('~', '')], back = t.endsWith('~'), o = lanes[Math.min(n, lanes.length - 1)];
+    parts.forEach((t, n) => { const q = t.replace('~', '').split('.').reduce((o, k) => o[k], __dbg), back = t.endsWith('~'), o = lanes[Math.min(n, lanes.length - 1)];
       for (let m = 0; m <= q.N; m++) { const i = back ? q.N - m : m, l = back ? q.L[i].clone().negate() : q.L[i]; P.push(q.P[i].clone().addScaledVector(l, o)); L.push(l); } });
     const r = { P, L, N: P.length - 1 }, s = [0]; for (let i = 1; i <= r.N; i++) s.push(s[i - 1] + Math.hypot(r.P[i].x - r.P[i - 1].x, r.P[i].z - r.P[i - 1].z));
     const i0 = s.findIndex(v => v >= ${from}), i1 = Math.min(r.N - 2, s.findIndex(v => v >= ${to}) >>> 0);

@@ -1,14 +1,27 @@
-# tools/tune - self-checks for car-tune.js
+# tools/tune - self-checks for car-tune.js (and its data, car-tune-data.js)
 
 Nothing here writes to the database or opens a real car's `/raw` page. The cars table is the owner's real progress.
+
+## Layout
+
+CarSimController@raw injects the tune as two classic scripts, data first (each with its own `?v=<mtime>`):
+
+| file | owns | depends on |
+| --- | --- | --- |
+| `public/js/car-tune-data.js` | `window.CarTuneData`: what there is to tune - `ENGINES` (stock maps, turbos, limits, an engine's own presets, parts and wording), `catalogue()` (the part catalogue for one car: every part, its options in tiers, the fuels), `PRESETS`, `TIERED`, `WEAR` (the wearable parts), `FAULTS` | nothing: plain data, no DOM, no state |
+| `public/js/car-tune.js` | `window.CarTune`: the engine model, the live simulation, wear, faults and limp mode, sounds, the Tuning tab, saves, the API the car pages and drive.html use | car-tune-data.js (without it, it throws at load naming the file), CarService, CarDyno, CarAPI |
+
+An engine, a part, an option or a preset is a change to the data file. Car pages and drive.html only see `CarTune`.
+The headless harnesses (probe.mjs here, tools/lamps, pops, rs6, actros) inject both files, in the same order.
 
 ```sh
 # 1. the saved tunes, read-only (a SELECT), for the old-saves checks
 php artisan tinker --execute="require 'tools/tune/dump-tunes.php';" > /tmp/tunes.json
 
 # 2. the engine model in Node (no browser): parts, tiers, presets, smoke, the blow-up, old saves vs the old code
-git show HEAD:public/js/car-tune.js > /tmp/car-tune.old.js
-node tools/tune/check.mjs public/js /tmp/tunes.json /tmp/car-tune.old.js
+#    (the old code: a dir with both files as they were, or a single car-tune.js from before the split)
+mkdir -p /tmp/tune-old && for f in car-tune-data.js car-tune.js; do git show HEAD:public/js/$f > /tmp/tune-old/$f; done
+node tools/tune/check.mjs public/js /tmp/tunes.json /tmp/tune-old
 
 # 3. every real car page, headless (fetch / beacon / pad relay stubbed, muted, random port): loads with its saved tune,
 #    the Parts view at 1440 / 380 / 390 px (every card inside the viewport), every part on its top option -> <out>/<slug>-state.json; five cars driven

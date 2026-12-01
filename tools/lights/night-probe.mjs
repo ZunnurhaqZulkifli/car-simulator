@@ -9,14 +9,14 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { staging } from '../modular/stage.mjs';
 const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('ws');
 
 const [out] = process.argv.slice(2), E = process.env;
 fs.mkdirSync(out, { recursive: true });
 const HOUR = +(E.HOUR ?? 2.5), SKY = E.SKY || 'cloudy', SEASON = E.SEASON || 'autumn';
 const PLACES = (E.PLACES || 'home,homeOut,city,midtown,fuel,carpark,deck,basement,mechanic').split(','), LIGHTS = (E.LIGHTS || 'dark,lit').split(',');
-const DBG = 'THREE,state,car,scene,renderer,camera,frame,carPage,teleport,setView,HOME_SPOT,TELEPORTS,STATIONS,A,CP_BAYS,UG_BAYS,PARKED,CAR,SHOPS,weather,sun,hemi,nearLights,lampHeads,lampPools,GLOWS,headlights,npcs';
-const hook = ['renderer.setAnimationLoop(() => {', `window.__dbg = { ${DBG} }; renderer.setAnimationLoop(() => {`];
+const stage = staging({ page: E.PAGE }); // (window.__dbg is built in: js/drive/debug.js)
 const port = 9300 + Math.floor(Math.random() * 500), dir = fs.mkdtempSync('/Users/zunnur/Development/projects/sim-app/storage/framework/testing/lights-chrome-');
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
   '--use-angle=metal', '--enable-gpu', '--window-size=1512,982', `--force-device-scale-factor=${E.DPR || 1}`, ...(E.UNCAPPED ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
@@ -36,12 +36,11 @@ ws.on('message', async raw => {
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }
   if (m.method === 'Runtime.exceptionThrown') problems.push('EXC ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text));
   if (m.method === 'Runtime.consoleAPICalled' && /error|assert/.test(m.params.type)) problems.push('console.' + m.params.type + ' ' + m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 300));
-  if (m.method === 'Fetch.requestPaused') {
-    let body;
-    if (E.PAGE) body = fs.readFileSync(E.PAGE, 'utf8');
-    else { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); body = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
-    if (!body.includes(hook[0])) problems.push('HOOK MISSING');
-    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/html' }], body: Buffer.from(body.replace(...hook)).toString('base64') });
+  if (m.method === 'Fetch.requestPaused' && stage.owns(m.params.request.url)) { // drive.html and its modules (js/drive/**): staged or live
+    let live;
+    if (!E.PAGE) { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); live = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
+    const body = await stage.body(m.params.request.url, live);
+    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: stage.type(m.params.request.url) }], body: Buffer.from(body).toString('base64') });
   }
 });
 await send('Runtime.enable');
@@ -60,7 +59,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     }
   }
 ` });
-await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }] });
+await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }] });
 await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=${E.CAR || 'x1'}&test_drive=1&at=home1&hour=${HOUR}&sky=${SKY}&season=${SEASON}` });
 const ev = async (expr, wait = true) => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: wait }); return r.result?.value ?? r.exceptionDetails?.exception?.description ?? r; };
 for (let i = 0; i < 80 && !(await ev('!!window.__dbg')); i++) await sleep(500);

@@ -12,7 +12,7 @@ export default async ({ ev, shot, sleep }) => {
     gauge: !document.getElementById('hud-tank').hidden, menu: !document.getElementById('home').hidden, list: !document.getElementById('home-swap').hidden,
     services: [...document.querySelectorAll('#home [data-tab]')].length, cars: document.querySelectorAll('#home-cars button').length, popup: !document.getElementById('garage').hidden,
     pump: document.getElementById('pump').hidden ? '' : document.getElementById('pump').textContent, fuel: document.querySelector('iframe').contentWindow.document.getElementById('fuel-pct')?.textContent,
-    tank: +__dbg.homeFuel().toFixed(2), bay: __dbg.inUgBay() ?? null, atHome: __dbg.atHome() })`);
+    tank: +(__dbg.level('home', __dbg.carFuel()) ?? 0).toFixed(2), bay: __dbg.inUgBay() ?? null, atHome: __dbg.atHome() })`);
   const { UG, HOME } = JSON.parse(await ev(`JSON.stringify({ UG: __dbg.UG, HOME: __dbg.HOME })`));
   const lane = (UG.x0 + UG.x1) / 2, aisle = UG.x1 + 4.6;
   const own = JSON.parse(await ev(`JSON.stringify(__dbg.UG_BAYS[Object.values(__dbg.CARS).indexOf(__dbg.CAR)])`));

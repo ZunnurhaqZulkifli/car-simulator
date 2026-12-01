@@ -1,7 +1,8 @@
-// Self-check for public/js/car-tune.js's engine model - Node only, no browser, nothing saved anywhere.
-//   node tools/tune/check.mjs [js dir (default public/js)] [saved tunes JSON (from dump-tunes.php)] [old car-tune.js to compare against]
-// Loads car-tune.js in a vm with a stub DOM + CarService, inits every engine in ENGINES on its car page's own torque table
-// (where the page has it as a literal) and asserts:
+// Self-check for public/js/car-tune.js's engine model and its data (car-tune-data.js) - Node only, no browser, nothing saved.
+//   node tools/tune/check.mjs [js dir (default public/js)] [saved tunes JSON (from dump-tunes.php)] [old code to compare against:
+//     a dir with the old car-tune-data.js + car-tune.js, or one car-tune.js from before the split]
+// Loads car-tune-data.js then car-tune.js in a vm with a stub DOM + CarService, inits every engine in ENGINES on its car
+// page's own torque table (where the page has it as a literal) and asserts:
 //   - every part option does something (moves the predicted curve or a fitted effect), and the new tiers / parts move the
 //     figure they're for (boost cap, fuel cap, IAT, knock margin, cooling, rod rating...)
 //   - every preset predicts finite figures, its needs name real parts, and fitted it raises nothing critical
@@ -10,13 +11,15 @@
 //   - (with a tunes dump) every saved tune loads, and predicts what the old code did with the new parts at stock
 // Exits 1 on any failure.
 import vm from 'node:vm';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const [jsDir = `${root}/public/js`, dumpFile, oldFile] = process.argv.slice(2);
-const SRC = readFileSync(`${jsDir}/car-tune.js`, 'utf8');
+// the data, then car-tune.js, as the controller injects them (a dir from before the split has car-tune.js alone)
+const sources = (dir) => ['car-tune-data.js', 'car-tune.js'].filter((f) => existsSync(`${dir}/${f}`)).map((f) => readFileSync(`${dir}/${f}`, 'utf8'));
+const SRC = sources(jsDir);
 let fails = 0, checks = 0;
 const ok = (cond, what) => { checks++; if (!cond) { fails++; console.log('  FAIL', what); } };
 
@@ -37,7 +40,8 @@ Object.assign(PAGES['bmw-550d'], { engine: 'B57Q', figs: { rev: 7000, shift: 670
   const shape = (k) => (k < st.flatFrom ? 0.7 + 0.3 * Math.max(0, k - 1) / (st.flatFrom - 1) : k < st.flatTo ? 1 : Math.max(0.5, 1 - (k - st.flatTo) * st.fade));
   PAGES['proton-iriz'] = { engine: 'VVT16', figs: { rev: 6800, shift: 6500, launch: 4000, vmax: 0, finalDrive: 4.06 }, torque: [[0, 0], ...Array.from({ length: 19 }, (_, n) => [500 + n * 500, +(nm * shape(0.5 + n * 0.5)).toFixed(1)])] };
 }
-const ENGINE_KEYS = [...SRC.slice(SRC.indexOf('const ENGINES = {'), SRC.indexOf('// ================= part catalogue')).matchAll(/^ {4}(\w+): \{$/gm)].map((m) => m[1]);
+const ALL = SRC.join('\n');
+const ENGINE_KEYS = [...ALL.slice(ALL.indexOf('const ENGINES = {'), ALL.indexOf('// ================= part catalogue')).matchAll(/^ {4}(\w+): \{$/gm)].map((m) => m[1]);
 const synth = (tq, max) => [[0, 0], [800, tq * 0.5], [1500, tq * 0.8], [2500, tq], [max * 0.7, tq], [max, tq * 0.72], [max + 1500, tq * 0.4]];
 
 // a fresh car-tune.js per car: stub DOM, CarService and CarDyno; _P hands the test the part catalogue
@@ -61,7 +65,7 @@ function load(src, engine, { tune = null, torque, figs = {}, engineMap = 1, slot
     setTimeout: (f) => { timers.push(f); return timers.length; }, matchMedia: () => ({ matches: true }), CustomEvent: Ev, Event: Ev, devicePixelRatio: 1 };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(src.replace('window.CarTune = api;', 'window.CarTune = api; api._P = () => P;'), ctx);
+  [].concat(src).forEach((s) => vm.runInContext(s.replace('window.CarTune = api;', 'window.CarTune = api; api._P = () => P;'), ctx));
   const e = engine;
   const tq = torque || synth(400, 7000);
   const top = Math.max(...tq.map((p) => p[1]));
@@ -271,7 +275,7 @@ for (const [key, page] of [['B58', 'bmw-140i'], ['B47', 'bmw-320d'], ['S85', 'bm
 
 // ---------------- saved tunes (read-only dump of the cars table): load, and predict what the old code did ----------------
 if (dumpFile && existsSync(dumpFile)) {
-  const OLD = oldFile && existsSync(oldFile) ? readFileSync(oldFile, 'utf8') : null;
+  const OLD = oldFile && existsSync(oldFile) ? (statSync(oldFile).isDirectory() ? sources(oldFile) : readFileSync(oldFile, 'utf8')) : null;
   const cars = JSON.parse(readFileSync(dumpFile, 'utf8'));
   console.log('\nsaved tunes (slot 1 / slot 2 hp: old code -> new):');
   for (const car of cars) {

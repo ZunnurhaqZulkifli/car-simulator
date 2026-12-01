@@ -69,7 +69,7 @@ const spawned = async ({ ev, shot, sleep }) => {
   console.log('parked', await ev(`JSON.stringify({ loaded: __dbg.ugCars.filter(p => p.g?.children.length > 1).map(p => p.C.page), shown: __dbg.ugCars.filter(p => p.g?.visible).map(p => p.C.page) })`));
   await ev(`(__dbg.teleport({ x: 2700, y: 0, z: -1283, heading: Math.PI }), 0)`); await sleep(1500);
   console.log('kept up in the garage', await ev(`JSON.stringify({ groups: __dbg.ugCars.filter(p => p.g).length, shown: __dbg.ugCars.filter(p => p.g?.visible).length })`)); // (let go 300 m off)
-  await ev(`(__dbg.homeFuel(__dbg.homeFuel() - 4), 0)`); // (a test drive: drawn on the page's own copy of the tank, nothing saved)
-  for (let i = 0; i < 10; i++) { await sleep(700); console.log('refuel', await ev(`JSON.stringify({ pump: document.getElementById('pump').textContent, fuel: document.querySelector('iframe').contentWindow.document.getElementById('fuel-pct').textContent, tank: __dbg.homeFuel(), home: !document.getElementById('home').hidden })`)); }
+  await ev(`(__dbg.tankUse('home', __dbg.carFuel(), (__dbg.level('home', __dbg.carFuel()) ?? 0) - 4), 0)`); // (a test drive: drawn on the page's own copy of the tank, nothing saved)
+  for (let i = 0; i < 10; i++) { await sleep(700); console.log('refuel', await ev(`JSON.stringify({ pump: document.getElementById('pump').textContent, fuel: document.querySelector('iframe').contentWindow.document.getElementById('fuel-pct').textContent, tank: (__dbg.level('home', __dbg.carFuel()) ?? 0), home: !document.getElementById('home').hidden })`)); }
   await shot('s3b-home-empty');
 };

@@ -94,7 +94,9 @@ foreach ($cars as $slug => $name) {
 
 Rename, nickname, reorder or add a photo to any car at `/manage`. drive.html's garage menus show small copies of the photos; after adding or changing one, remake them
 with `for f in storage/app/public/car-photos/*.jpg; do sips -Z 320 -s formatOptions 75 "$f" --out public/img/car-thumbs/; done`. To add your own car, upload its `.html` at
-`/upload`; the README's *Add your own car* section has the details.
+`/upload`; the README's *Add your own car* section has the details. The car pages share their sound building blocks and
+the automatic's shift schedule (`public/js/car-sound.js`, `car-gearbox.js`): [CAR-PAGES.md](CAR-PAGES.md) says which car
+uses what, where to fix what, and how to prove a change.
 
 ---
 
@@ -149,16 +151,24 @@ Each car's own keys (xDrive, DSC, M modes, maps, Drivelogic…) are listed on it
 
 - **Places:**
   - **The mechanic:** stop in the workshop by home. Servicing and engine repairs happen only there.
-  - **Fuel:** stop at a pump with the engine off to refuel. In the home garage and the basement's bays the fuel comes
-    from the house's own 1,500 L tank, kept in the database and shared by every car (the HUD, in the garage and anywhere
-    in the basement, and the home menu show the litres left; run `php artisan migrate` after updating, for its
-    `home_tank` table).
+  - **Fuel:** stop at a pump with the engine off to refuel. The car takes the fuel its engine runs (diesel, or the petrol
+    grade in its tuning page's fuel slot: RON 95, 98, 102 or E85) from that place's own stock: the house holds 1,500 L
+    of each fuel (its garage and the basement's bays), every fuel station and pit lane 44,000 L of each. An empty tank
+    turns the car away. The stock is in the database (`fuel_tanks`) and shared by every car; the HUD at the pump shows
+    the fuel being drawn and every fuel's litres. Run `php artisan migrate` after updating: it moves the old `home_tank`
+    litres into the house's RON 95 and starts the house's other fuels full.
+  - **Fuel runs:** drive the Actros (it starts at the fuel depot) under the depot's gantry and stop: its fuel menu opens.
+    Pick a fuel and switch the engine off to load it, up to 44,000 L (one fuel a load: unload all of it before you
+    change - at a tanker bay, or back at the depot with *Unload all* in its menu, engine off). Then stop in a tanker bay with the engine off to unload into that place's tank of the same fuel: the house's
+    bay is down the new road off the valley road just east of the drive (teleport: *House tanker bay*), and every fuel
+    station has a lay-by with five big tanks behind it.
   - **The home garage:** stop in it for servicing, tuning, handling and the dyno. A basement bay with the engine off
     has the same menu, plus the car list.
   - **Swapping cars:** drive through the home garage and down the ramp to the basement, stop in a bay and switch the
     engine off; or stop in a car park bay, the Westhaven home's garage or a pit garage.
 - **Teleport** (`` ` ``): the racetrack and the Nordschleife (each with its pits), the mountain viewpoint, the
-  autobahn, the airfield, home, the city, Midtown, Southgate, the car park roof, the village, the mechanic.
+  autobahn, the airfield, home, the city, Midtown, Southgate, the car park roof, the village, the mechanic, the fuel
+  depot, the house's tanker bay.
 - **Time & weather** (`\`):
   - Dawn, Day, Dusk or Night, with a clock that runs a day in 24 minutes.
   - The four seasons.
@@ -185,6 +195,9 @@ URL options for `public/drive.html`:
 - `&at=pits`, `&at=ring`, `&at=bay<n>`, `&at=basement`, `&at=home2`, `&at=home3` or `&at=home4` to start in a pit garage, at the Nordschleife, in a car park bay, in the car's own bay under home, at the Westhaven home, the Kuantan home or the Genting safe house
 - `&hour=0-3&season=…&sky=…` to set the time and weather
 - `&test_drive=1` to drive without saving
+
+The page's code is ES modules in `public/js/drive/` ([DRIVE-MODULES.md](DRIVE-MODULES.md): the module map, adding a car or
+a road, debugging).
 
 ---
 
@@ -275,7 +288,7 @@ phone, the relay and the drive page. Useful commands:
 |---|---|
 | No engine sound | Click or press a key on the page first; browsers block audio until then |
 | Drive page stays black | It loads three.js from jsDelivr: check the connection, and that WebGL is on |
-| A car opens its gauges but **Drive** isn't offered | It isn't registered as drivable: step 4's command, or its slug in `$drivable` in `resources/views/menu.blade.php` |
+| A car opens its gauges but **Drive** isn't offered | It isn't registered as drivable: step 4's command, or it has no file in `public/js/drive/cars/` (`<slug>.js`, [DRIVE-MODULES.md](DRIVE-MODULES.md#adding-a-car)) |
 | Progress "doesn't save" | Only the latest-opened page of a car may save, so an old tab can't overwrite newer progress. Close the others and reload |
 | Pad: *Can't reach the Mac* | The relay isn't running (`npm run pad:install`). On the Wi-Fi link: the phone isn't on the Mac's Wi-Fi, or the network keeps devices apart (guest Wi-Fi, client isolation). On the Tailscale link: Tailscale is off on one side |
 | Wi-Fi link: Safari says *This Connection Is Not Private*, or the page opens but never connects | The CA isn't installed, or full trust isn't on for it (step 7.1). Safari lets you tap past the warning for the page, but not for its connection. Renamed the Mac? Run `npm run pad:cert`, restart the relay and use the new link |
@@ -285,8 +298,11 @@ phone, the relay and the drive page. Useful commands:
 | Pad: *Tilt steering is off* | Open the https link (not http), and allow Motion & Orientation for Safari in Settings |
 | *Couldn't save this car* after updating | Run `php artisan migrate` (new columns, such as `handling`) and reload the car |
 | Self-check failures | The drive page and the shared scripts check themselves on load; failures show in the browser's console |
-| Console: *a street should end on another, not in an L* or *nothing built on a street* | A town's plan or bend in `public/drive.html` (`townOf`: its `jog` / `drop` tables, pins) was changed so a street ends at a corner, or the bend squeezed a landmark onto a street. `node tools/towns/design.mjs public/drive.html` shows each town's strain and bends; `tools/towns/README.md` has the rules |
+| A car page doesn't come alive (no dial markings, no sound) and the console says *car-sound.js didn't load* (or *car-gearbox.js*) | The page is newer than the shared scripts the server has: update `public/js` (and `CarSimController.php`, which injects them) before the pages ([CAR-PAGES.md](CAR-PAGES.md#going-live)) |
+| The drive page shows a red *The drive failed to start* box | A module failed to load, parse or run: the box names the file and line ([DRIVE-MODULES.md](DRIVE-MODULES.md#debugging)). `node tools/modular/check.mjs` checks the modules' imports without a browser |
+| Console: *a street should end on another, not in an L* or *nothing built on a street* | A town's plan or bend in `public/js/drive/roads/` (`townOf`: its `jog` / `drop` tables, pins) was changed so a street ends at a corner, or the bend squeezed a landmark onto a street. `node tools/towns/design.mjs public/drive.html` shows each town's strain and bends; `tools/towns/README.md` has the rules |
 | Traffic queuing at a junction, or running a light | `node tools/traffic/behave-probe.mjs public/drive.html 600` (headless, ~10 min; run one probe at a time) lists the queues still over 30 s and what the first car of each waits for. `SCEN=signals` (on its own, ~5 min) counts NPCs crossing a stop line on amber or red that could have stopped, each junction's greens and green crossings, and any NPC touching your car parked in a signalled junction. `SCEN=shots OUT=<dir>` (add `HOUR=23` for night) saves chase, in-car and top-down views of signalled junctions. The lights are built from the road data (`SIGNALS` in `public/drive.html`) |
 | The Genting / Kuantan run is bare (no hills or roads past Gombak) | Its land and roads come from `public/js/karak.js` and `karak-terrain.bin`: hard-reload. Rebuilding them from OpenStreetMap is optional (`tools/karak/README.md`: Node, curl and ImageMagick) |
+| The run to Johor Bahru is bare (no land or roads past the city's south side) | Its land and roads come from `public/js/johor.js` and `johor-terrain.bin`: hard-reload. Rebuilding them from OpenStreetMap is optional (`tools/johor/README.md`: Node and curl, and `tools/karak`'s cache) |
 
 Run the test suite with `composer test`.

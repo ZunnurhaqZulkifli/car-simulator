@@ -610,6 +610,8 @@
 
 <script>
 (function(){
+  // the shared scripts this page is built on (CarSimController@raw injects them; docs/CAR-PAGES.md): without one, stop and name it
+  for(const [g, f] of [['CarSound', 'car-sound.js'], ['CarGearbox', 'car-gearbox.js']]) if(!window[g]) throw new Error(`${f} didn't load: this car page needs public/js/${f} (window.${g})`);
   const NS = "http://www.w3.org/2000/svg";
   function el(tag, attrs){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function polar(cx,cy,r,deg){ const rad=(deg-90)*Math.PI/180; return [cx+r*Math.cos(rad), cy+r*Math.sin(rad)]; }
@@ -985,22 +987,8 @@
   const layerVol = { chime:0.8, fan:0.7, master:1, i6exhaust:0.25, i6body:0.25, i6roar:0.22, i6intake:0.1, turbo:1, turboJet:0.75, zf:1, bov:1, limiter:0.75, shiftPop:0.7, liftCrackle:0.8, screech:0.7 };
   let SND_HW = { ex:1, intake:1, turbo:1 }; // louder hardware (downpipe, intake, turbo) - set by car-tune.js
 
-  function makeDistortionCurve(amount){
-    const n = 2048;
-    const curve = new Float32Array(n);
-    const norm = Math.tanh(amount) || 1;
-    for(let i=0;i<n;i++){
-      const x = (i/(n-1))*2-1;
-      curve[i] = Math.tanh(amount*x)/norm;
-    }
-    return curve;
-  }
+  const { makeDistortionCurve, noiseBuffer } = CarSound.kit(() => actx); // the synth's building blocks (public/js/car-sound.js)
 
-  function noiseBuffer(sec){
-    const b = actx.createBuffer(1, Math.floor(actx.sampleRate*sec), actx.sampleRate), d = b.getChannelData(0);
-    for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
-    return b;
-  }
   // one loop of the I6 firing sequence, rendered once (see the header comment)
   function renderI6Loop(){
     const sr = actx.sampleRate, cycleS = 120/LOOP_RPM; // one 4-stroke cycle = 2 revs
@@ -1849,6 +1837,10 @@
   }
   // tach uses the same tracker, stiffer: a plain spring trailed the revs by ~0.2s, so the sound led the needle
   const speedNeedleTrack = needleTrack(25), tachNeedleTrack = needleTrack(85);
+  // ---- the automatic's shift schedule: CarGearbox.auto (public/js/car-gearbox.js) runs it, on the drive mode's program
+  // (S: its own base / coast / stab numbers in the call); these are this car's rules - no standstill gear, no vmax or brake
+  // downshifts, the cooldown each shift sets ----
+  const GEARBOX = { cd: { tip: 0.3, up: 0.25, lift: 0.25, coast: 0.25 } };
   function frame(now){
     const dt = Math.min(0.05, (now-lastT)/1000);
     lastT = now;
@@ -2014,37 +2006,13 @@
       // D mode: throttle-aware upshift point - light throttle shifts early (low rpm), full throttle
       // holds each gear to redline. Down: a tip-in when the pedal asks for more than the gear can give,
       // or a coast-downshift once the throttle has been shut a while (a brief lift won't trigger it).
-      let g = gearIdx===-1 ? pickGearForSpeed(speed) : gearIdx;
-      const fullK = sBox ? REV_LIMIT_K - 0.25 : cfg.shiftFullK, baseK = sBox ? 2.6 : cfg.shiftBaseK;
-      const upK = (c, p = throttlePct) => throttleRaw >= 0.97 ? SHIFT_K[c] : baseK + p*(fullK-baseK); // floored: any mode holds to the shift point
-      // tip-in / kickdown (CarService.tipIn): asked for more than this gear can give, it drops one or several at once;
-      // through the detent (floored) to the lowest gear that won't over-rev
-      const tipG = shiftCooldown <= 0 && !CarDyno.on ? CarService.tipIn({ g, pedal: throttlePct, lead: throttlePct - throttleTrendForKickdown, gap: sBox ? 0.12 : cfg.kickdownGap,
-        floored: throttleRaw >= 0.97, rpm: c => computeGearRpm(c, speed, throttlePct), tq: engineTorqueAt, ratio: c => GEAR_RATIO[c], up: upK, max: AUTO_SHIFT_RPM_MAX }) : g;
-      if(tipG !== g){
-        g = tipG;
-        shiftCooldown = 0.3;
-      } else if(shiftCooldown <= 0 && !CarDyno.hold){ // dyno run armed: hold the gear for the pull
-        const curRpm = computeGearRpm(g, speed, throttlePct);
-        const upshiftThreshold = upK(g);
-        const holdGears = sBox || currentMode === 'sport';
-        if(throttlePct > 0.02 && curRpm >= upshiftThreshold && g < GEAR_COUNT-1){
-          g = g+1;
-          shiftCooldown = 0.25;
-        } else if(!holdGears && throttlePct <= 0.02 && zeroThrottleTime >= 0.5 && !braking && g < GEAR_COUNT-1 && computeGearRpm(g+1, speed, throttlePct) >= cfg.coastDownshiftK + 0.35){
-          // lift-off upshift for economy (Comfort / ECO PRO): climb toward top gear while revs stay
-          // 0.35k above the coast-downshift point, so it can't hunt. Sport (and S) hold the gear instead.
-          g = g+1;
-          shiftCooldown = 0.25;
-        } else if(g>0 && coastDownshiftReady){
-          const candidateRpm = computeGearRpm(g-1, speed, throttlePct);
-          if(candidateRpm <= AUTO_SHIFT_RPM_MAX && curRpm < (sBox ? 3.0 : cfg.coastDownshiftK)){ // hold the gear on a coast until revs drop to the "ready" band, then step down
-            g = g-1;
-            shiftCooldown = 0.25;
-          }
-        }
-      }
-      newGearIdx = g;
+      // the shift schedule (CarGearbox.auto, public/js/car-gearbox.js) on this frame's program and this car's GEARBOX rules
+      const shift = CarGearbox.auto({ ...GEARBOX, speed, pedal: throttlePct, floored: throttleRaw >= 0.97, lead: throttlePct - throttleTrendForKickdown, braking,
+        cooldown: shiftCooldown, zeroT: zeroThrottleTime, coastReady: coastDownshiftReady, shiftK: SHIFT_K, tq: engineTorqueAt, ratio: c => GEAR_RATIO[c],
+        g: gearIdx===-1 ? pickGearForSpeed(speed) : gearIdx, gears: GEAR_COUNT, rpm: c => computeGearRpm(c, speed, throttlePct),
+        base: sBox ? 2.6 : cfg.shiftBaseK, full: sBox ? REV_LIMIT_K - 0.25 : cfg.shiftFullK, coastK: sBox ? 3.0 : cfg.coastDownshiftK, gap: sBox ? 0.12 : cfg.kickdownGap,
+        tipMax: AUTO_SHIFT_RPM_MAX, coastMax: AUTO_SHIFT_RPM_MAX, liftUp: !(sBox || currentMode === 'sport') }); // S and Sport hold the gear on a lift
+      newGearIdx = shift.g; shiftCooldown = shift.cooldown;
     }
     if(newGearIdx !== gearIdx){
       if(gearIdx >= 0 && newGearIdx > gearIdx){ upshiftCutT = SHIFT_CUT[0]; upshiftDropT = 0.5; } // gear-to-gear upshift: brief torque interruption (the TCU's shift speed), then the revs drop quickly into the new gear

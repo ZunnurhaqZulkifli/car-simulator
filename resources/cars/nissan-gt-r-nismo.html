@@ -650,6 +650,8 @@
 
 <script>
 (function(){
+  // the shared scripts this page is built on (CarSimController@raw injects them; docs/CAR-PAGES.md): without one, stop and name it
+  for(const [g, f] of [['CarSound', 'car-sound.js'], ['CarGearbox', 'car-gearbox.js']]) if(!window[g]) throw new Error(`${f} didn't load: this car page needs public/js/${f} (window.${g})`);
   const NS = "http://www.w3.org/2000/svg";
   const $ = id => document.getElementById(id);
   function el(tag, attrs){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
@@ -942,24 +944,7 @@
     setTimeout(() => CarService.holdMessages(0), 5800);
   }
 
-  function makeDistortionCurve(amount){
-    const n = 2048, curve = new Float32Array(n), norm = Math.tanh(amount) || 1;
-    for(let i=0;i<n;i++){ const x = (i/(n-1))*2-1; curve[i] = Math.tanh(amount*x)/norm; }
-    return curve;
-  }
-  function noiseBuffer(sec){
-    const b = actx.createBuffer(1, Math.floor(actx.sampleRate*sec), actx.sampleRate), d = b.getChannelData(0);
-    for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
-    return b;
-  }
-  const gainNode = v => { const g = actx.createGain(); g.gain.value = v; return g; };
-  function biquad(type, f, q, gainDb){ const b = actx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if(gainDb !== undefined) b.gain.value = gainDb; return b; }
-  function shaper(amount){ const s = actx.createWaveShaper(); s.curve = makeDistortionCurve(amount); s.oversample = '2x'; return s; }
-  function osc(type, f){ const o = actx.createOscillator(); o.type = type; o.frequency.value = f; return o; }
-  function absShaper(){ const s = actx.createWaveShaper(), c = new Float32Array(1025); for(let i=0;i<1025;i++) c[i] = Math.abs(i/512 - 1); s.curve = c; return s; }
-  const loopNoise = offset => { const s = actx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(0, offset); return s; };
-  // small seeded PRNG: both loops draw the same timing / level sequence
-  function seeded(seed){ return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const { makeDistortionCurve, noiseBuffer, gainNode, biquad, shaper, osc, absShaper, loopNoise, seeded, burstLoop: burst } = CarSound.kit(() => actx, () => noiseBuf); // the synth's building blocks (public/js/car-sound.js)
 
   // one bank per channel: bank 1 (1-3-5) left, bank 2 (2-4-6) right, firing alternately every 120 degrees
   function renderVR38Loop(hard){
@@ -1236,19 +1221,6 @@
     pumpOsc.frequency.setValueAtTime(160, t); pumpOsc.frequency.exponentialRampToValueAtTime(215, t + 0.3);
   }
 
-  // distorted noise burst through a falling bandpass - pops, cracks, clunks
-  function burst(dest, pt, dur, freq, endFreq, q, drive, peak){
-    const src = actx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
-    const filter = biquad('bandpass', freq, q);
-    filter.frequency.setValueAtTime(freq, pt);
-    filter.frequency.exponentialRampToValueAtTime(endFreq, pt + dur*0.9);
-    const g = gainNode(0.0001);
-    src.connect(shaper(drive)).connect(filter).connect(g).connect(dest);
-    g.gain.setValueAtTime(0.0001, pt);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.001, Math.min(8, peak)), pt + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, pt + dur);
-    src.start(pt, Math.random()*1.5); src.stop(pt + dur + 0.02);
-  }
   // the bypass valves on a lift: the boost recirculated into the intakes - a soft falling whoosh; a big sudden lift at
   // high boost also flutters the compressors (a quick "chu-chu-chu" as the air surges back through them)
   function playBlowoff(intensity, sudden){
@@ -1672,6 +1644,10 @@
   const sweep = t => t < 0.75 ? Math.sin(t/0.75*Math.PI/2) : t < 0.9 ? 1 : t < 1.65 ? Math.cos((t - 0.9)/0.75*Math.PI/2) : 0; // key-on needle sweep: up, hold, back
   let lastT = performance.now(), odoShown = '', tripShown = '';
 
+  // ---- the automatic's shift schedule: CarGearbox.auto (public/js/car-gearbox.js) runs it, on the program's numbers;
+  // these are this car's rules: it pulls away in (and waits in, and coasts down to) the program's start gear, R brakes into
+  // corners on the box (brakeAt), the cooldowns ----
+  const GEARBOX = { brakeAt: 30, brakeMax: 6.2, cd: { tip: 0.3, up: 0.25, lift: 0.25, coast: 0.25, brake: 0.35 } };
   function frame(now){
     const dt = Math.min(0.05, (now-lastT)/1000);
     lastT = now;
@@ -1800,25 +1776,13 @@
     } else {
       // A: light throttle shifts early, a floored pedal holds each gear to the shift point; a coasting downshift only
       // after the pedal has been shut a while, so a brief lift doesn't trigger it. Stopped, it waits in its start gear
-      let g = gearIdx === -1 ? Math.max(cfg.startGear, pickGearForSpeed(speed)) : gearIdx;
-      const upK = (c, p = throttlePct) => throttleRaw >= 0.97 ? SHIFT_K[c] : cfg.shiftBaseK + p*(cfg.shiftFullK - cfg.shiftBaseK); // floored: any mode holds to the shift point
-      // tip-in / kickdown (CarService.tipIn): asked for more than this gear can give, it drops one or several at once;
-      // through the detent (floored) to the lowest gear that won't over-rev
-      const tipG = shiftCooldown <= 0 && !CarDyno.on ? CarService.tipIn({ g, pedal: throttlePct, lead: throttlePct - throttleTrendForKickdown, gap: cfg.kickdownGap,
-        floored: throttleRaw >= 0.97, rpm: c => computeGearRpm(c, speed), tq: engineTorqueAt, ratio: c => GEAR_RATIOS[c], up: upK, max: AUTO_SHIFT_RPM_MAX }) : g;
-      if(speed <= 0.4 && throttlePct < 0.02) g = cfg.startGear;
-      else if(tipG !== g){ g = tipG; shiftCooldown = 0.3; }
-      else if(shiftCooldown <= 0 && !CarDyno.hold){ // dyno run armed: hold the gear for the pull
-        const curRpm = Math.max(computeGearRpm(g, speed), idleK);
-        const upshiftThreshold = upK(g);
-        if(throttlePct > 0.02 && curRpm >= upshiftThreshold && g < GEARS-1){ g++; shiftCooldown = 0.25; }
-        // lift-off upshift for economy (Normal / Save) while the revs stay clear of the coast-downshift point
-        else if(transSw !== 'r' && throttlePct <= 0.02 && zeroThrottleTime >= 0.5 && !braking && g < GEARS-1 && computeGearRpm(g+1, speed) >= cfg.coastDownshiftK + 0.35){ g++; shiftCooldown = 0.25; }
-        else if(g > cfg.startGear && coastDownshiftReady && curRpm < cfg.coastDownshiftK && computeGearRpm(g-1, speed) <= AUTO_SHIFT_RPM_MAX){ g--; shiftCooldown = 0.25; }
-        // R brakes into corners on the gearbox: under braking it drops a gear as soon as the revs allow
-        else if(transSw === 'r' && braking > 30 && g > 0 && computeGearRpm(g-1, speed) <= 6.2){ g--; shiftCooldown = 0.35; }
-      }
-      newGearIdx = g;
+      // the shift schedule (CarGearbox.auto, public/js/car-gearbox.js) on this frame's program and this car's GEARBOX rules
+      const shift = CarGearbox.auto({ ...GEARBOX, speed, pedal: throttlePct, floored: throttleRaw >= 0.97, lead: throttlePct - throttleTrendForKickdown, braking,
+        cooldown: shiftCooldown, zeroT: zeroThrottleTime, coastReady: coastDownshiftReady, shiftK: SHIFT_K, tq: engineTorqueAt, ratio: c => GEAR_RATIOS[c],
+        g: gearIdx === -1 ? Math.max(cfg.startGear, pickGearForSpeed(speed)) : gearIdx, gears: GEARS, rpm: c => computeGearRpm(c, speed), idleK,
+        base: cfg.shiftBaseK, full: cfg.shiftFullK, coastK: cfg.coastDownshiftK, gap: cfg.kickdownGap, tipMax: AUTO_SHIFT_RPM_MAX, coastMax: AUTO_SHIFT_RPM_MAX,
+        stopGear: cfg.startGear, minGear: cfg.startGear, liftUp: transSw !== 'r', brakeDown: transSw === 'r' }); // economy lift-offs in Normal / Save
+      newGearIdx = shift.g; shiftCooldown = shift.cooldown;
     }
     if(newGearIdx !== gearIdx){
       if(gearIdx >= 0 && newGearIdx > gearIdx){ // upshift: the clutches hand over (the tune's shift time, x the switch), the revs drop into the new gear

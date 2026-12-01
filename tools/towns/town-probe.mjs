@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { staging } from '../modular/stage.mjs';
 const WebSocket = createRequire('/Users/zunnur/Development/projects/sim-app/')('ws');
 
 const [page, out] = process.argv.slice(2), SIZE = +(process.env.SIZE || 1400);
@@ -23,20 +24,18 @@ const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerU
 await new Promise(r => ws.on('open', r));
 let id = 0;
 const pending = new Map(), send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const NAMES = 'THREE, state, onRoad, renderer, scene, CP_BAYS, HOMES, HOME_SPOTS, STREETS, JUNCTIONS, inBay, atHome, ROUND, CITY';
-const hook = ['renderer.setAnimationLoop(() => {', `window.__dbg = { ${NAMES} }; renderer.setAnimationLoop(() => {`];
+const stage = staging({ page: page !== 'live' ? page : null }); // (window.__dbg is built in: js/drive/debug.js)
 let errors = 0;
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }
   if (m.method === 'Runtime.exceptionThrown') { errors++; console.log('EXC', m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); }
   if (m.method === 'Runtime.consoleAPICalled' && /error|assert/.test(m.params.type)) { errors++; console.log('console.' + m.params.type, m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 300)); }
-  if (m.method === 'Fetch.requestPaused') {
-    let body;
-    if (page !== 'live') body = fs.readFileSync(page, 'utf8');
-    else { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); body = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
-    if (!body.includes(hook[0])) console.log('HOOK MISSING');
-    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/html' }], body: Buffer.from(body.replace(hook[0], hook[1])).toString('base64') });
+  if (m.method === 'Fetch.requestPaused' && stage.owns(m.params.request.url)) { // drive.html and its modules (js/drive/**): staged or live
+    let live;
+    if (page === 'live') { const b = await send('Fetch.getResponseBody', { requestId: m.params.requestId }); live = b.base64Encoded ? Buffer.from(b.body, 'base64').toString() : b.body; }
+    const body = await stage.body(m.params.request.url, live);
+    send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: stage.type(m.params.request.url) }], body: Buffer.from(body).toString('base64') });
   }
 });
 await send('Runtime.enable');
@@ -46,7 +45,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   navigator.sendBeacon = () => true;
   const W = window.WebSocket; window.WebSocket = function (u, p) { if (String(u).includes(':8765')) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
 ` });
-await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }] });
+await send('Fetch.enable', { patterns: [{ urlPattern: '*drive.html*', requestStage: 'Response' }, { urlPattern: '*/js/drive/*', requestStage: 'Response' }, { urlPattern: '*/drive/modules.js*', requestStage: 'Response' }] });
 const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }); return r.result?.value ?? r.exceptionDetails?.exception?.description ?? r; };
 const open = async (extra = '') => {
   await send('Page.navigate', { url: `http://sim-app.test/drive.html?car=${process.env.CAR || 'x1'}&test_drive=1${process.env.HOUR ? '&hour=' + process.env.HOUR : ''}${extra}` });
