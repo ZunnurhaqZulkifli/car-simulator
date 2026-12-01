@@ -19,9 +19,10 @@ export function lookBy(dx, dy) {
 }
 export const resetLook = () => { orbitYaw = 0; orbitPitch = PITCH; };
 addEventListener('wheel', e => {
+  // over an open menu: its body scrolls (overscroll-behavior: contain keeps it there at the ends), the rest of it stays put
+  if (e.target.closest?.('.menu')) { if (!e.target.closest('.menu-body')) e.preventDefault(); return; }
   e.preventDefault(); // stop the swipe from scrolling or navigating back
-  if (e.ctrlKey || e.target.closest?.('.menu')) return; // pinch, not a swipe; or over an open menu (moving the mouse round it)
-  lookBy(e.deltaX, e.deltaY);
+  if (!e.ctrlKey) lookBy(e.deltaX, e.deltaY); // (ctrl: a pinch, not a swipe)
 }, { passive: false });
 export function setCam(k, v) {
   camSet[k] = v;
