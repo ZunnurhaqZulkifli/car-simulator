@@ -1,5 +1,5 @@
 // weather/state.js - time and weather: SEASONS, SKIES, the weather picked (hour, season, sky; kept by this browser and ?hour= / ?season= / ?sky=), sunAt. Uses: config.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 import { query } from '../config.js';
 // Time of day, the season and the weather. \ (or the clock in the help line) opens their menu; this browser remembers
 // them, and ?hour= ?season= ?sky= set them for a probe. A day passes in 24 minutes - or at the real pace with Live, which

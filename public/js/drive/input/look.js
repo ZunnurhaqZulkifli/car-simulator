@@ -1,5 +1,5 @@
 // input/look.js - keys held (keys), the chase camera's pitch and distance, looking round (two-finger swipe, the pad's touchpad), setCam. Uses: settings, config.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 import { CAR } from '../config.js';
 import { camSet, keep } from '../settings.js';
 export const keys = new Set();

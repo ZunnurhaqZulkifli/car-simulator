@@ -34,3 +34,4 @@ export const PL = makeRoad([[2730, 0, -2352], [2800, 0, -2362], [2870, 0, -2376]
   [3730, 0, -2376], [3800, 0, -2362], [3870, 0, -2352]], false, 6, 0);
 export const PG = makeRoad([[2990, 0, -2395], [3100, 0, -2395], [3210, 0, -2395]], false, 8, 0); // the garages' floors (not drawn)
 export const PIT = { x: 3100, z: -2396 };
+export const PITS = [{ ...PIT, rot: 0, at: 'pits', piece: 'core' }]; // the team's garage, its ?at= for a car swapped there and its piece (roads/pieces.js)

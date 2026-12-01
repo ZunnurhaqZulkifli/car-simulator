@@ -169,12 +169,15 @@ Each car's own keys (xDrive, DSC, M modes, maps, Drivelogic…) are listed on it
     engine off; or stop in a car park bay, the Westhaven home's garage or a pit garage.
 - **Teleport** (`` ` ``): the racetrack and the Nordschleife (each with its pits), the mountain viewpoint, the
   autobahn, the airfield, home, the city, Midtown, Southgate, the car park roof, the village, the mechanic, the fuel
-  depot, the house's tanker bay.
+  depot, the house's tanker bay. A place in another country (the Nordschleife is Germany's) is under its tab: picking
+  it flies there.
+- **Countries:** Malaysia, and Germany - the Nordschleife, its traffic keeping right. Fly from the airport's
+  departures desk (stop in its yellow box, engine off), home's menu in a basement bay, or a teleport.
 - **Time & weather** (`\`):
   - Dawn, Day, Dusk or Night, with a clock that runs a day in 24 minutes.
   - The four seasons.
   - Clear, Cloudy, Rain, Fog or Snow. Rain and snow cut grip, traction and braking.
-  - **Live**: the Nürburgring's real clock, season and weather.
+  - **Live**: the country's real clock, season and weather (Kuala Lumpur's, the Nürburgring's).
 - **Lights:** `L` / `H` at night. The car menu's **Beam** slider sets their brightness.
 - **Drift mode** (`;`): off by default, and every car drives on the grip model. On, the tyres slip.
   - Switch the car's DSC off (or to DTC / MDM / PSM Sport).
@@ -188,12 +191,13 @@ Each car's own keys (xDrive, DSC, M modes, maps, Drivelogic…) are listed on it
   hangs the tail out even with drift mode off. The Analysis view charts grip against speed and the body's roll.
 - **Speed:** the view widens, the camera drops, the short lane dashes flick past and the wind builds - try the
   autobahn flat out.
-- **Track day:** the lap timer (`/`) on the Nordschleife. The telemetry panel shows g-forces, pedals, temperatures
+- **Track day:** the lap timer (`/`) on the Nordschleife (in Germany). The telemetry panel shows g-forces, pedals, temperatures
   and worn parts. The car menu's Dyno and Performance tabs run pulls and timed runs on rollers.
 
 URL options for `public/drive.html`:
 - `?car={slug}` (starts in the car's own bay under home; `&at=home1` on home's drive)
-- `&at=pits`, `&at=ring`, `&at=bay<n>`, `&at=basement`, `&at=home2`, `&at=home3` or `&at=home4` to start in a pit garage, at the Nordschleife, in a car park bay, in the car's own bay under home, at the Westhaven home, the Kuantan home or the Genting safe house
+- `&at=pits`, `&at=bay<n>`, `&at=basement`, `&at=home2`, `&at=home3`, `&at=home4` or `&at=tp<n>` to start in the racetrack's pit garage, in a car park bay, in the car's own bay under home, at the Westhaven home, the Kuantan home, the Genting safe house or teleport n
+- `&country=de` for Germany (starts outside the Nordschleife's team garage; `&at=ring` too)
 - `&hour=0-3&season=…&sky=…` to set the time and weather
 - `&test_drive=1` to drive without saving
 

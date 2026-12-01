@@ -5,7 +5,7 @@ import KARAK from '../../karak.js?v=6';
 import { gfx } from '../settings.js';
 import { scene, camera } from '../render.js';
 import { KARAK_ROADS, LP, RNR, HOME4, HOME3, onRoad, squareAt } from '../roads/index.js';
-import { solid, setPiece, piece, claim, tired, drain } from './build.js';
+import { solid, setPiece, piece, claim, tired, drain, kRnd } from './build.js';
 import { ground } from './road-meshes.js';
 import { KT_W, KARAK_GRID, noise } from './terrain.js';
 import { KSTRIPS, PLAZAS } from './karak.js';
@@ -37,7 +37,6 @@ export const kClear = [
   [HOME4.x, HOME4.z, 45], [HOME3.x, HOME3.z, 60],
   ...KARAK.buildings.map(([foot]) => { const x = foot.reduce((a, p) => a + p[0], 0) / foot.length, z = foot.reduce((a, p) => a + p[1], 0) / foot.length; return [x, z, Math.max(...foot.map(p => Math.hypot(p[0] - x, p[1] - z))) + 10]; }),
 ];
-export const kRnd = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 // a run's tiles (the run, its land grid, roads, where no tree grows, which tiles are an oil palm estate, the road the estate's
 // rows follow): key(x, z) the tile there, samples (tile -> road -> its samples there), tiles, built, build, drop, tick;
 // for the streaming (world/stream.js) a tile's make (its build in slices) and square (its piece), scan (what's wanted)

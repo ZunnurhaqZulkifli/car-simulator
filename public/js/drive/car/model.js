@@ -1,5 +1,5 @@
 // car/model.js - the car's model's parts by name (modelParts), its lamp groups and pop-up pods, usingModel. Uses: render, car/body, three.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 import * as THREE from 'three';
 import { env } from '../render.js';
 import { envLit } from './body.js';

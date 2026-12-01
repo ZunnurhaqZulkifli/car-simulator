@@ -9,8 +9,9 @@
 //   menus      the static HUD and menu markup (car lists, teleports, legends, the depot's fuels, the credit, every
 //              Settings tab) as hashes
 //   samples    deterministic calls: surfaceAt / onRoad along every road, step() on a fixed input (the car's tyres)
-//   drive      real time: the Autobahn teleport, the engine started, W held 6 s - it moved (speed, distance shown only)
-//   frame      uncapped ms per frame (mean, p95) in the basement bay and on the autobahn, chase view
+//   drive      real time: the Autobahn teleport (in another country, its first), the engine started, W held 6 s - it moved
+//              (speed, distance shown only)
+//   frame      uncapped ms per frame (mean, p95) at the start (the basement bay) and on the autobahn, chase view
 // node tools/modular/fingerprint.mjs compare <a.json> <b.json> prints what differs (drive and frame with tolerances).
 // SAFE: drive.html only with ?test_drive=1; the car pages as /raw?test_drive=1; every non-GET answered here (never
 // sent); the pad relay (:8765, :8766) stubbed; /car/*/raw and /tanks/* answered from CACHE (recorded on the first run,
@@ -168,7 +169,7 @@ for (const car of CARS) {
   if (r.scene0?.shape) { r.scene0.shapeHash = hash(r.scene0.shape); delete r.scene0.shape; }
   r.scene = await ev(`(${SHAPE.toString()})(__dbg)`); // (settled: with what's loaded and streamed since - loose)
   delete r.scene.shape;
-  r.roads = await ev(`(() => { const g = __dbg; return { roads: g.ROADS.length, samples: g.ROADS.reduce((a, r) => a + r.N, 0), streets: g.STREETS.length, karak: g.KARAK_ROADS.length, junctions: g.JUNCTIONS.length,
+  r.roads = await ev(`(() => { const g = __dbg; return { roads: g.ROADS.length, samples: g.ROADS.reduce((a, r) => a + r.N, 0), streets: g.STREETS.length, karak: (g.KARAK_ROADS ?? []).length, junctions: (g.JUNCTIONS ?? []).length,
     cells: g.cells.size, solids: g.solids.size, solidCaps: [...g.solids.values()].reduce((a, l) => a + l.length, 0), poles: g.POLES.length, pools: g.POOLS.length, glows: g.GLOWS.length,
     teleports: g.TELEPORTS.map(t => t[0]), stations: g.STATIONS.length, shops: g.SHOPS.length, fuelSites: g.FUEL_SITES.length, pits: g.PITS.length, traffic: g.TRAFFIC.length, signals: g.SIGNALS.length,
     mapRoads: g.MAP_ROADS.length, markers: g.MARKERS.length, cars: Object.keys(g.CARS), parked: g.PARKED.length, ugBays: g.UG_BAYS.length, cpBays: g.CP_BAYS.length, car: g.CAR.page }; })()`);
@@ -190,7 +191,7 @@ for (const car of CARS) {
   // frame cost: in the start bay (the basement), then on the autobahn
   const frames = (ms = 4000) => ev(`new Promise(res => { const d = []; let last = performance.now(); const t0 = last; const f = now => { d.push(now - last); last = now; if (now - t0 < ${ms}) requestAnimationFrame(f); else { d.shift(); d.sort((a, b) => a - b); res({ ms: +(d.reduce((a, b) => a + b, 0) / d.length).toFixed(2), p95: +d[Math.floor(d.length * 0.95)].toFixed(2), n: d.length }); } }; requestAnimationFrame(f); })`);
   r.frame = { bay: await frames() };
-  const tp = await ev(`JSON.stringify(__dbg.TELEPORTS.find(t => t[0] === 'Autobahn')[2])`);
+  const tp = await ev(`JSON.stringify((__dbg.TELEPORTS.find(t => t[0] === 'Autobahn' && t[2]) ?? __dbg.TELEPORTS.find(t => t[2]))[2])`); // (another country's first teleport there: ?country=de's, the Nordschleife)
   await ev(`(__dbg.teleport(${tp}), 0)`); await sleep(2500);
   r.frame.road = await frames();
   // drive: the engine on (I, then I with S held), W 6 s

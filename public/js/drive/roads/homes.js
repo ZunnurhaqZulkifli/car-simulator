@@ -15,3 +15,4 @@ export const homeAt = (H, lx, lz) => [H.x + lx * Math.cos(H.rot ?? 0) + lz * Mat
 export const D4 = makeRoad([39.5, 27, 13, -5].map(z => homeAt(HOME4, 0, z)), false, 3, 0.05), Y4 = makeRoad([21, 2, -17].map(z => homeAt(HOME4, 9, z)), false, 10, 0.05);
 export const D3 = makeRoad([39.5, 27, 13, -5].map(z => homeAt(HOME3, 0, z)), false, 3, 0.05), Y3 = makeRoad([21, 2, -17].map(z => homeAt(HOME3, 9, z)), false, 10, 0.05);
 HOMES.push(HOME3, HOME4);
+export const homeSpot = h => { const [x, y, z] = homeAt(h, 0, 14); return { x, y, z, heading: h.rot ?? 0 }; }, HOME_SPOTS = HOMES.map(homeSpot); // on its drive, just out of the garage, facing down it

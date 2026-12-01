@@ -9,7 +9,7 @@ import { notice } from '../ui/notice.js';
 import { pad, padWs, padKey, padCleared, padSeen, padLog, padLink, padHints, padModes, setPadWs } from './pad-link.js';
 import { panelOpen } from '../ui/panel.js';
 import { mapOverview, TELEPORTS, teleportEl } from '../ui/map.js';
-import { teleport } from '../teleport.js';
+import { goTo } from '../teleport.js';
 import { beam } from '../car/lights.js';
 import { traction, tuneSlot, tuneMaps, mixRows, cycleTraction, nudgeBeam, setMix } from '../carpage/switches.js';
 import { wxMenu, pickWeather } from '../weather/sky.js';
@@ -103,7 +103,7 @@ export function showPadLink(url) { // the relay copies the phone's link to the c
     else if (m.mix) setMix(String(m.mix[0]), m.mix[1]);
     else if (Array.isArray(m.weather)) pickWeather(String(m.weather[0]), m.weather[1]), padSend({ wx: wxMenu() }); // (straight back, so the pad lights it)
     else if (m.mute) frame.contentDocument?.querySelector('.mute-fab')?.click();
-    else if (m.teleport != null) { const to = Number.isInteger(m.teleport) && TELEPORTS[m.teleport]; if (to) teleport(to[2]), teleportEl.hidden = true; }
+    else if (m.teleport != null) { if (Number.isInteger(m.teleport) && TELEPORTS[m.teleport]) goTo(m.teleport), teleportEl.hidden = true; }
     else if ('t' in m) padIn(m);
     else if ('phone' in m) showPadLink(m.phone);
   };

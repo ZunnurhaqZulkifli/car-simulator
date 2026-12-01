@@ -1,9 +1,10 @@
-// world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). Uses: config, roads, render, three.
+// world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). Uses: config, roads/core, roads/pieces, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR, STREAM } from '../config.js';
+import { CAR } from '../config.js';
 import { scene } from '../render.js';
-import { CELL, A_STATIONS, PIECES, RUNS, pieceAt } from '../roads/index.js';
+import { CELL } from '../roads/core.js';
+import { PIECE, STREAMED, RUNS, pieceAt } from '../roads/pieces.js';
 // The pieces (roads/pieces.js) and what each built, PIECE[id]: while setPiece(id) is in force everything built is that
 // piece's - each solid (the cells it's in: i0, i1, j0, j1 a solid), the POLES, POOLS and GLOWS pushed (index ranges
 // [from, to)), the terrain's trees (instance ranges: world/terrain.js) and every object added to the scene. A run's
@@ -13,9 +14,9 @@ import { CELL, A_STATIONS, PIECES, RUNS, pieceAt } from '../roads/index.js';
 // whichever pieces are is core's, or no piece's: tools/stream/pieces-check.mjs). setPiece(null) ends it: the car, the
 // traffic, the sky. Streamed (world/stream.js: STREAMED, the run to Johor's towns and squares) a piece also keeps its
 // solids themselves (vals: cell -> its capsules there), to take them out again when it's dropped; UNBUILT the streamed
-// pieces not built now
-export const STREAMED = new Set(STREAM ? PIECES.filter(p => p.run === 'johor').map(p => p.id) : []), UNBUILT = new Set();
-export const PIECE = Object.fromEntries([...PIECES.map(p => p.id), 'shared'].map(id => [id, { solids: [], scene: new Set(), poles: [], pools: [], glows: [], trees: [], ...(STREAMED.has(id) ? { vals: new Map() } : {}) }]));
+// pieces not built now. (PIECE and STREAMED fill as the country's pieces are declared: roads/pieces.js)
+export { PIECE, STREAMED };
+export const UNBUILT = new Set();
 export let piece = null;
 export const OWNER = new WeakMap(), RECORDED = {}, BATCHED = new WeakMap(); // an object's piece; the lists recordList keeps; a batched strip's piece
 export const ownerOf = o => OWNER.get(o) ?? null;
@@ -48,6 +49,8 @@ export function placeObject(o, box) { // a run's object to its place, by its box
 // as they were (shortcut: make must draw none of the page's own)
 export let ownDraw = 0x2545f491;
 const ownRandom = () => (ownDraw = (Math.imul(ownDraw, 1664525) + 1013904223) >>> 0) / 4294967296;
+// a seeded draw of its own (a tile's trees, the ring's forest): the same every drive
+export const kRnd = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 export function extra(make) { const random = Math.random; Math.random = ownRandom; try { return make(); } finally { Math.random = random; } }
 // a build in slices (world/stream.js): a generator that yields once it's past due (performance.now()), so it's run a
 // slice a frame; drained at once (drain) as the page loads, when due is Infinity and nothing yields
@@ -159,7 +162,6 @@ export function endBatch() {
 }
 export const dashed = i => [1, 0.5, 0, 0][i % 4]; // 4.5 m dash, 7.5 m gap (JKR's broken lane line, Malaysia)
 export const paint = (r, o, w, on) => strip(r, o - w / 2, 0.02, o + w / 2, 0.02, 0xeeeeee, on);
-export const nearStation = (i, m, s) => A_STATIONS.some(([at, side]) => side === s && Math.abs(i - at) <= m);
 export const awayFrom = (r, p, m) => i => Math.hypot(r.P[i].x - p.x, r.P[i].z - p.z) > m;
 // where something joins a road, the edge on that side opens - no line or guardrail within m of the spot
 export const spot = (r, i, m) => ({ x: r.P[i].x, z: r.P[i].z, m });

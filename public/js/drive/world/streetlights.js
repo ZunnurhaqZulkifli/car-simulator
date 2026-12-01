@@ -1,10 +1,9 @@
 // world/streetlights.js - street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). Uses: world/lamps, car, render, roads, three.
-import './terrain.js'; // (after its top-level await, as when drive.html was one script)
+import './country.js'; // (after the country's world, as when drive.html was one script)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
-import { RW } from '../roads/index.js';
-import { POLES, POOLS, GLOWS } from './lamps.js';
+import { RW, POLES, POOLS, GLOWS } from './country.js';
 import { SQ, setPiece, piece, owners, byPiece } from './build.js';
 import { blob, car } from '../car/body.js';
 // the street lamps: their posts, and at night each head lit (warm sodium, or LED white) and the pools of their light.
@@ -87,7 +86,7 @@ export function nearLightsTick(lit) {
   });
 }
 // the runway's edge lights every 60 m, and green across its ends
-export const runwayLights = (() => {
+export const runwayLights = RW && (() => { // (a country with a runway)
   const at = [], col = [], light = (i, o, ...rgb) => { at.push(RW.P[i].x + RW.L[i].x * o, 0.3, RW.P[i].z + RW.L[i].z * o); col.push(...rgb); };
   for (let i = 0; i <= RW.N; i += 20) for (const s of [1, -1]) light(i, s * 23, 1, 0.92, 0.75);
   for (const i of [0, RW.N]) for (let o = -21; o <= 21; o += 3) light(i, o, 0.2, 1, 0.35);
@@ -110,7 +109,7 @@ SPLIT.push([lampGlows, NEAR_POLES, true]);
 // each split a piece each (a lamp's piece: its post's or pool's), so a piece's lamps go with it; nightLamps the heads,
 // pools and halos of them all and the runway's lights, on at night (weather/sky.js); poolMeshes the pools (loop.js:
 // lit in the basement too)
-export const nightLamps = [runwayLights], poolMeshes = [];
+export const nightLamps = runwayLights ? [runwayLights] : [], poolMeshes = [];
 {
   const of = (list, ids) => { const at = new Map(list.map((it, n) => [it, ids[n]])); return lamps => lamps.map(it => at.get(it)); }, poleAt = of(POLES, owners('poles')), poolAt = of(POOLS, owners('pools'));
   for (const [o, lamps, lit] of SPLIT) {
@@ -118,7 +117,7 @@ export const nightLamps = [runwayLights], poolMeshes = [];
     for (const [, m] of byPiece(o, (pools ? poolAt : poleAt)(lamps))) { if (lit) nightLamps.push(m); if (pools) poolMeshes.push(m); }
   }
   setPiece('core');
-  scene.add(runwayLights);
+  if (runwayLights) scene.add(runwayLights);
   setPiece(null);
   SPLIT.length = 0; // (done: each is its piece's now)
 }

@@ -99,7 +99,7 @@ if (!ready) { console.log('NOT READY', problems); quit(); process.exit(1); }
 await sleep(4000);
 
 // regions: each teleport, its region, where it lands
-const tps = await ev(`__dbg.TELEPORTS.map(([name, where, s, region, kind]) => [name, region, kind, Math.round(s.x), Math.round(s.z)])`);
+const tps = await ev(`__dbg.TELEPORTS.map(([name, where, s, region, kind]) => [name, region, kind, s && Math.round(s.x), s && Math.round(s.z)])`); // (another country's: no spot here)
 fs.writeFileSync(path.join(OUT, 'regions.txt'), tps.map((t, n) => `${n}\t${t.join('\t')}`).join('\n') + '\n');
 ok(tps.every(t => t[1] && t[2]), `every teleport has a region and a kind (${tps.length})`);
 ok(await ev(`__dbg.TELEPORTS.every(t => t[3] in __dbg.REGIONS && t[4] in __dbg.TP_KINDS)`), 'their regions and kinds are known');
@@ -159,8 +159,8 @@ await typeKey('Escape', 'Escape');
 ok(await ev(`document.getElementById('teleport').hidden`), 'Esc again closes it');
 
 // click: a card in each region, with the mouse; then the pad's index
-const regions = await ev('Object.keys(__dbg.REGIONS)');
-for (const r of regions) {
+const regions = await ev('__dbg.HERE_REGIONS'), away = await ev('Object.keys(__dbg.COUNTRIES)'); // (the tabs: the regions with a teleport - another country's flies: below)
+for (const r of regions.filter(r => !away.includes(r))) {
   await ev('(__dbg.toggleTeleport(), 0)'); await sleep(150);
   await click(`#tp-tabs [data-region="${r}"]`); await sleep(100);
   const n = await ev(`(() => { const b = [...document.querySelectorAll('#teleport-places button')]; const pick = b[Math.floor(b.length / 2)]; pick.scrollIntoView({ block: 'center' }); return +pick.dataset.to; })()`);
@@ -169,7 +169,7 @@ for (const r of regions) {
   const p = await pos(), t = tps[n];
   ok(Math.hypot(p.x - t[3], p.z - t[4]) < 3 && !p.open.includes('teleport'), `${r}: clicked "${t[0]}", landed at (${Math.round(p.x)}, ${Math.round(p.z)}) = TELEPORTS[${n}] (${t[3]}, ${t[4]})`);
 }
-for (const n of [3, tps.length - 1]) {
+for (const n of [1, tps.length - 1]) {
   await ev(`(window.__padWs.onmessage({ data: JSON.stringify({ teleport: ${n} }) }), 0)`); await sleep(300);
   const p = await pos();
   ok(Math.hypot(p.x - tps[n][3], p.z - tps[n][4]) < 3, `the pad's { teleport: ${n} } lands at "${tps[n][0]}"`);
@@ -178,7 +178,7 @@ const ovTo = await ev(`(() => { const o = __dbg.mapOverview(); return { to: o.to
 ok(ovTo.n === tps.length && ovTo.to[0].length === 4 && ovTo.regions.length === regions.length, `mapOverview's to: [name, where, region, kind] ${JSON.stringify(ovTo.to[0])}`);
 
 // default region: the nearest teleport's
-for (const [name, want] of [['Home', 'city'], ['Kuantan home', 'kuantan'], ['Melaka', 'johor'], ['Genting lookout', 'karak'], ['Nordschleife', 'tracks']]) {
+for (const [name, want] of [['Home', 'city'], ['Kuantan home', 'kuantan'], ['Melaka', 'johor'], ['Genting lookout', 'karak'], ['Racetrack', 'tracks']]) {
   await ev(`(__dbg.teleport(__dbg.TELEPORTS.find(t => t[0] === ${JSON.stringify(name)})[2]), __dbg.state.x += 30, 0)`); await sleep(200); // (30 m off the spot)
   await ev('(__dbg.toggleTeleport(), 0)'); await sleep(150);
   const on = await ev(`document.querySelector('#tp-tabs .on')?.dataset.region`);
@@ -216,38 +216,85 @@ const cards = await ev(`[...document.querySelectorAll('#home-countries button')]
 ok(await ev('__dbg.country.code') === 'my' && await ev('__dbg.country === __dbg.COUNTRIES.my'), `no ?country=: the country is Malaysia (__dbg.country ${await ev('__dbg.country.name')})`);
 ok(JSON.stringify(cards.map(c => c[0])) === '["my","de","jp"]', `three cards: ${JSON.stringify(cards.map(c => c[3]))}`);
 ok(cards[0][1] && !cards[0][2] && /You are here/.test(cards[0][3]), 'Malaysia: on, enabled, "You are here"');
-ok(cards.slice(1).every(c => !c[1] && c[2] && /Coming soon/.test(c[3])), 'Germany, Japan: disabled, "Coming soon"');
+ok(!cards[1][1] && !cards[1][2] && /Fly there/.test(cards[1][3]) && !cards[2][1] && cards[2][2] && /Coming soon/.test(cards[2][3]), 'Germany: enabled, "Fly there"; Japan: disabled, "Coming soon"');
 shots.push(await shot('home-countries-1440'));
 const still = async (what, n0, href0) => { await sleep(800); const s = await ev(`({ href: location.href, home: !document.getElementById('home').hidden, panel: __dbg.panelOpen, keys: __dbg.keys.size })`);
   ok(pages.length === n0 && s.href === href0 && s.home && !s.panel && !s.keys, `${what}: nothing happens (no reload, home's menu still open, no car menu, no key held)`); };
 {
   const n0 = pages.length, href0 = await ev('location.href');
   await click('#home-countries [data-country="my"]'); await still('a click on Malaysia', n0, href0);
-  await click('#home-countries [data-country="de"]'); await still('a click on greyed Germany', n0, href0);
+  await click('#home-countries [data-country="jp"]'); await still('a click on greyed Japan', n0, href0);
   await ev(`(document.querySelector('#home-countries [data-country="my"]').focus(), 0)`);
-  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
-  ok(await ev(`document.activeElement.dataset.country`) === 'my', 'ArrowRight from Malaysia: the focus stays (Germany is greyed)');
+  const arrow = async (key, vk) => { await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: vk }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: vk }); await sleep(100); return ev(`document.activeElement.dataset.country`); };
+  const f1 = await arrow('ArrowRight', 39), f2 = await arrow('ArrowRight', 39), f3 = await arrow('ArrowLeft', 37);
+  ok(f1 === 'de' && f2 === 'de' && f3 === 'my', `ArrowRight from Malaysia: on to Germany (${f1}), no further (Japan greyed: ${f2}); ArrowLeft back (${f3})`);
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', windowsVirtualKeyCode: 13 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await still('Enter on Malaysia', n0, href0);
 }
 await size(1280, 720); await sleep(300); await ev(`(document.getElementById('home-countries').scrollIntoView({ block: 'center' }), 0)`); await sleep(200);
 shots.push(await shot('home-countries-1280'));
 await size(1440, 900); await sleep(300);
-const url = await ev(`[__dbg.countryUrl('de'), __dbg.countryUrl('my', '?car=bmw-m3&at=bay3&test_drive=1&country=de&hour=5')]`);
+const url = await ev(`[__dbg.countryUrl('de'), __dbg.countryUrl('my', '?car=bmw-m3&at=bay3&test_drive=1&country=de&hour=5'), __dbg.countryUrl('de', '?car=x1&at=bay3&test_drive=1', 'tp2')]`);
 ok(url[0] === '?car=x1&test_drive=1&hour=12&season=summer&sky=clear&country=de', `countryUrl('de') keeps this page's params: ${url[0]}`);
 ok(url[1] === '?car=bmw-m3&test_drive=1&country=my&hour=5', `countryUrl('my', ...) replaces ?country=, drops ?at, keeps ?car, ?test_drive, ?hour: ${url[1]}`);
-{ // a flight, with Germany made clickable: the page again with ?country=de, everything else kept; not built, so Malaysia
+ok(url[2] === '?car=x1&at=tp2&test_drive=1&country=de', `countryUrl('de', ..., 'tp2') - a teleport's flight - sets ?at=tp2: ${url[2]}`);
+// a flight lands on another page: wait for it (the new page, not the old one still up), then for it to be ready
+const BASE = '?car=x1&test_drive=1&hour=12&season=summer&sky=clear';
+const landed = async (n0, want) => { for (let i = 0; i < 100 && pages.length === n0; i++) await sleep(50); for (let i = 0; i < 100 && (await ev('location.search').catch(() => '')) !== want; i++) await sleep(100); await loaded(); await sleep(1500); };
+const where = () => ev(`({ code: __dbg.country.code, x: __dbg.state.x, z: __dbg.state.z, desk: __dbg.atDesk(), tabs: __dbg.HERE_REGIONS, flight: !document.getElementById('flight').hidden && document.querySelector('#flight b').textContent })`);
+const near = (w, s) => s && Math.hypot(w.x - s.x, w.z - s.z) < 3;
+{ // MY -> DE from home's countries: a click on Germany, the flight, the page again in Germany at its start
   const n0 = pages.length;
-  await ev(`(document.querySelector('#home-countries [data-country="de"]').disabled = false, 0)`);
   await click('#home-countries [data-country="de"]'); await sleep(300);
-  ok(await ev(`!document.getElementById('flight').hidden && document.querySelector('#flight b').textContent === 'DR 202 to Nürburg'`), 'the flight screen: DR 202 to Nürburg');
+  ok(await ev(`!document.getElementById('flight').hidden && document.querySelector('#flight b').textContent === 'DR 202 to Nürburg' && document.querySelector('#flight small').textContent === 'Leaving Malaysia…'`), 'the flight screen: DR 202 to Nürburg, leaving Malaysia');
   shots.push(await shot('home-flight-1440'));
-  for (let i = 0; i < 100 && !/country=de/.test(await ev('location.search').catch(() => '')); i++) await sleep(100); // (the new page, not the old one still up)
-  await loaded();
-  ok(ready && pages.length === n0 + 1 && pages.at(-1) === '?car=x1&test_drive=1&hour=12&season=summer&sky=clear&country=de', `a click on Germany reloads with ${pages.at(-1)}`);
-  ok(await ev('__dbg.country.code') === 'my' && await ev(`document.querySelector('#home-countries .on')?.dataset.country`) === 'my', '?country=de (not built yet) falls back to Malaysia');
-  await sleep(2000);
+  await landed(n0, BASE + '&country=de');
+  const w = await where(), start = await ev('__dbg.pitSpot(__dbg.PITS[0])');
+  ok(ready && pages.length === n0 + 1 && pages.at(-1) === BASE + '&country=de', `MY -> DE (home's countries): the flight reloads with ${pages.at(-1)}`);
+  ok(w.code === 'de' && near(w, start) && !problems.length, `in Germany, at its start: outside the Nordschleife's team garage (${Math.round(w.x)}, ${Math.round(w.z)}), no errors`);
+  await ev('(__dbg.toggleTeleport(), 0)'); await sleep(300);
+  const cardsDe = await ev(`[...document.querySelectorAll('#teleport-places button')].map(b => [+b.dataset.to, b.textContent])`);
+  ok(JSON.stringify(w.tabs) === '["tracks","my"]' && JSON.stringify(cardsDe.map(c => c[0])) === '[2,3]', `Germany's teleport menu: its own tab ${JSON.stringify(w.tabs)}, open on the Nordschleife's ${JSON.stringify(cardsDe.map(c => c[1]))}`);
+  shots.push(await shot('teleport-de-1440'));
+  await click('#tp-tabs [data-region="my"]'); await sleep(200);
+  const my = await ev(`[...document.querySelectorAll('#teleport-places button')].map(b => [+b.dataset.to, b.querySelector('small').textContent])`);
+  ok(my.length === tps.length - 2 && my.every(([, t]) => /^Fly to Kuala Lumpur · /.test(t)), `its Malaysia tab: Malaysia's ${my.length} teleports, each "Fly to Kuala Lumpur · ..."`);
+  shots.push(await shot('teleport-de-my-1440'));
 }
+{ // DE -> MY by a teleport: Malaysia's Home, clicked in Germany's menu - the flight lands on it
+  const n0 = pages.length, home = tps.findIndex(t => t[0] === 'Home');
+  await ev(`document.querySelector('#teleport-places [data-to="${home}"]').scrollIntoView({ block: 'center' })`); await sleep(100);
+  await click(`#teleport-places [data-to="${home}"]`); await sleep(300);
+  ok((await where()).flight === 'DR 101 to Kuala Lumpur', 'the flight screen: DR 101 to Kuala Lumpur');
+  await landed(n0, BASE + `&country=my&at=tp${home}`);
+  const w = await where();
+  ok(pages.at(-1) === BASE + `&country=my&at=tp${home}` && w.code === 'my' && Math.hypot(w.x - tps[home][3], w.z - tps[home][4]) < 3 && !problems.length, `DE -> MY by a teleport: ${pages.at(-1)}, landed at Home (${Math.round(w.x)}, ${Math.round(w.z)})`);
+}
+{ // MY -> DE by a teleport: the Nordschleife, clicked in Malaysia's menu (its Germany tab)
+  await ev('(__dbg.toggleTeleport(), 0)'); await sleep(300);
+  ok(JSON.stringify(await ev('__dbg.HERE_REGIONS')) === JSON.stringify([...regions]) && regions.includes('de'), `Malaysia's teleport menu has a Germany tab: ${JSON.stringify(regions)}`);
+  await click('#tp-tabs [data-region="de"]'); await sleep(200);
+  const de = await ev(`[...document.querySelectorAll('#teleport-places button')].map(b => [+b.dataset.to, b.querySelector('small').textContent])`);
+  ok(JSON.stringify(de.map(c => c[0])) === '[2,3]' && de.every(([, t]) => /^Fly to Nürburg · /.test(t)), `its Germany tab: the Nordschleife's two, "Fly to Nürburg · ..." (${JSON.stringify(de)})`);
+  shots.push(await shot('teleport-my-de-1440'));
+  const n0 = pages.length;
+  await click('#teleport-places [data-to="2"]'); await sleep(300);
+  ok((await where()).flight === 'DR 202 to Nürburg', 'the flight screen: DR 202 to Nürburg');
+  await landed(n0, BASE + '&country=de&at=tp2');
+  const w = await where(), grid = await ev('__dbg.TELEPORTS[2][2]');
+  ok(pages.at(-1) === BASE + '&country=de&at=tp2' && w.code === 'de' && near(w, grid) && !problems.length, `MY -> DE by a teleport: ${pages.at(-1)}, on the Nordschleife's grid (${Math.round(w.x)}, ${Math.round(w.z)})`);
+}
+{ // the pad by index across countries: in Germany, { teleport: <Airport departures> } - Malaysia's - flies there, into the desk's box
+  const n0 = pages.length, desk = tps.length - 1;
+  await ev(`(window.__padWs.onmessage({ data: JSON.stringify({ teleport: ${desk} }) }), 0)`); await sleep(300);
+  ok((await where()).flight === 'DR 101 to Kuala Lumpur', `the pad's { teleport: ${desk} } in Germany: the flight to Kuala Lumpur`);
+  await landed(n0, BASE + `&country=my&at=tp${desk}`);
+  const w = await where();
+  ok(pages.at(-1) === BASE + `&country=my&at=tp${desk}` && w.code === 'my' && w.desk && !problems.length, `the pad by index across countries: ${pages.at(-1)}, in the departures desk's box`);
+  const back = await ev(`(window.__padWs.onmessage({ data: JSON.stringify({ teleport: 1 }) }), 0)`); await sleep(400);
+  ok(near(await where(), { x: tps[1][3], z: tps[1][4] }) && pages.length === n0 + 1, `and { teleport: 1 } in Malaysia lands at "${tps[1][0]}" (no flight)`);
+}
+const overviewMy = await ev('JSON.stringify(__dbg.mapOverview())');
 { // desk: the departures desk, opened for real (not held) by stopping in its box
   const tp = await ev(`__dbg.TELEPORTS.findIndex(t => t[0] === 'Airport departures')`);
   ok(tp === await ev('__dbg.TELEPORTS.length - 1') && await ev(`__dbg.TELEPORTS[${tp}][3] === 'tracks' && __dbg.TELEPORTS[${tp}][4] === 'road'`), `"Airport departures" is the last teleport (${tp}), in the airfield's region and kind`);
@@ -259,9 +306,9 @@ ok(url[1] === '?car=bmw-m3&test_drive=1&country=my&hour=5', `countryUrl('my', ..
   d = await desk();
   ok(d.open && d.at && !d.ign, `in its box, engine off: the board opens (${JSON.stringify({ open: d.open, at: d.at, ignition: d.ign })})`);
   const rows = await ev(`[...document.querySelectorAll('#desk-board button')].map(b => [b.dataset.country, b.classList.contains('on'), b.disabled, [...b.children].map(c => c.textContent)])`);
-  ok(JSON.stringify(rows.map(r => r[3])) === JSON.stringify([['DR 101', 'Kuala Lumpur', 'Malaysia', 'Left', 'You are here'], ['DR 202', 'Nürburg', 'Germany', 'Right', 'Coming soon'], ['DR 303', 'Tokyo', 'Japan', 'Left', 'Coming soon']]),
+  ok(JSON.stringify(rows.map(r => r[3])) === JSON.stringify([['DR 101', 'Kuala Lumpur', 'Malaysia', 'Left', 'You are here'], ['DR 202', 'Nürburg', 'Germany', 'Right', 'Boarding'], ['DR 303', 'Tokyo', 'Japan', 'Left', 'Coming soon']]),
     `the board: ${JSON.stringify(rows.map(r => r[3].join(' | ')))}`);
-  ok(rows[0][0] === 'my' && rows[0][1] && !rows[0][2] && rows.slice(1).every(r => !r[1] && r[2]), 'Malaysia on (you are here), Germany and Japan greyed');
+  ok(rows[0][0] === 'my' && rows[0][1] && !rows[0][2] && !rows[1][1] && !rows[1][2] && !rows[2][1] && rows[2][2], 'Malaysia on (you are here), Germany boarding, Japan greyed');
   for (const [w, h] of [[1440, 900], [1280, 720]]) {
     await size(w, h); await sleep(400);
     ok(await ev(`(() => { const r = document.getElementById('desk').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })()`), `desk at ${w}x${h} fits the window`);
@@ -271,11 +318,11 @@ ok(url[1] === '?car=bmw-m3&test_drive=1&country=my&hour=5', `countryUrl('my', ..
   const quiet = async what => { const n0 = pages.length, href0 = (await desk()).href; await sleep(800); const s = await desk();
     ok(pages.length === n0 && s.href === href0 && s.open && !s.flight && !s.panel && !s.keys, `${what}: nothing happens (no flight, no reload, the board still open, no car menu, no key held)`); };
   await click('#desk-board [data-country="my"]'); await quiet('a click on Malaysia (you are here)');
-  await click('#desk-board [data-country="de"]'); await quiet('a click on greyed Germany');
   await click('#desk-board [data-country="jp"]'); await quiet('a click on greyed Japan');
   await ev(`(document.querySelector('#desk-board [data-country="my"]').focus(), 0)`);
-  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
-  ok(await ev(`document.activeElement.dataset.country`) === 'my', 'ArrowDown from Malaysia: the focus stays (the rest are greyed)');
+  const arrow = async (key, vk) => { await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: vk }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: vk }); await sleep(100); return ev(`document.activeElement.dataset.country`); };
+  const f1 = await arrow('ArrowDown', 40), f2 = await arrow('ArrowDown', 40), f3 = await arrow('ArrowUp', 38);
+  ok(f1 === 'de' && f2 === 'de' && f3 === 'my', `ArrowDown from Malaysia: on to Germany (${f1}), no further (Japan greyed: ${f2}); ArrowUp back (${f3})`);
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', windowsVirtualKeyCode: 13 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await quiet('Enter on Malaysia');
   await ev(`(document.activeElement.blur(), 0)`);
@@ -297,7 +344,7 @@ ok(url[1] === '?car=bmw-m3&test_drive=1&country=my&hour=5', `countryUrl('my', ..
   const took = pageAt[n0] - t0;
   for (let i = 0; i < 100 && !/country=jp/.test(await ev('location.search').catch(() => '')); i++) await sleep(100);
   await loaded();
-  ok(ready && pages.length === n0 + 1 && pages.at(-1) === '?car=x1&test_drive=1&hour=12&season=summer&sky=clear&country=jp', `the flight reloads with ${pages.at(-1)} (?at=home1 dropped)`);
+  ok(ready && pages.length === n0 + 1 && /&country=jp$/.test(pages.at(-1)) && !/at=/.test(pages.at(-1)), `the flight reloads with ${pages.at(-1)} (?at= dropped)`);
   ok(took >= 1400 && took <= 2600, `the flight screen held ${took} ms before the reload`);
   ok(await ev('__dbg.country.code') === 'my' && await ev('__dbg.inBasement(__dbg.state.x, __dbg.state.z, __dbg.state.y)'), "?country=jp (not built yet) is Malaysia, started at its start (the basement), not ?at=home1's drive");
   const flightSent = blocked.slice(b0).sort();
@@ -309,15 +356,26 @@ ok(url[1] === '?car=bmw-m3&test_drive=1&country=my&hour=5', `countryUrl('my', ..
   const swapSent = blocked.slice(b1).sort();
   ok(JSON.stringify(flightSent) === JSON.stringify(swapSent), `the flight sends the server what a car swap does: ${JSON.stringify(flightSent)} / swap ${JSON.stringify(swapSent)} (every non-GET answered here, never sent)`);
   await size(1440, 900); await sleep(2000);
+  // MY -> DE by the desk: in its box, engine off, Germany's line - the flight, Germany at its start (?at= dropped)
+  await ev(`(document.querySelectorAll('.menu').forEach(e => e.hidden = true), __dbg.teleport(__dbg.TELEPORTS[${tp}][2]), 0)`); await sleep(800);
+  ok((await desk()).open, 'back at the desk (a new page, engine off): the board open');
+  const n1 = pages.length;
+  await click('#desk-board [data-country="de"]'); await sleep(300);
+  ok((await where()).flight === 'DR 202 to Nürburg', 'a click on Germany: the flight screen, DR 202 to Nürburg');
+  await landed(n1, BASE + '&country=de');
+  const w = await where(), start = await ev('__dbg.pitSpot(__dbg.PITS[0])');
+  ok(/&country=de$/.test(pages.at(-1)) && !/at=/.test(pages.at(-1)) && w.code === 'de' && near(w, start) && !problems.length, `MY -> DE by the desk: ${pages.at(-1)}, in Germany at its start (DE -> MY: by a teleport above - Germany has no desk yet)`);
 }
-const overview = await ev('JSON.stringify(__dbg.mapOverview())');
+const overviewDe = await ev('JSON.stringify(__dbg.mapOverview())');
 await size(852, 393, true);
 await send('Page.navigate', { url: 'http://sim-app.test/pad.html' }); await sleep(2500);
-await ev(`(gotWorld(${overview}), document.getElementById('intro').hidden = true, document.getElementById('extras').hidden = false, 0)`); await sleep(800);
-const heads = await ev(`[...document.querySelectorAll('#places h4')].map(h => h.textContent)`);
-ok(heads.length === regions.length, `pad: ${heads.length} region headings ${JSON.stringify(heads)}`);
-shots.push(await shot('pad-places'));
-await ev(`(document.getElementById('places').scrollTop = 99999, 0)`); await sleep(200); shots.push(await shot('pad-places-end'));
+for (const [o, code, n] of [[overviewMy, 'my', regions.length], [overviewDe, 'de', 2]]) {
+  await ev(`(gotWorld(${o}), document.getElementById('intro').hidden = true, document.getElementById('extras').hidden = false, 0)`); await sleep(800);
+  const heads = await ev(`[...document.querySelectorAll('#places h4')].map(h => h.textContent)`), keys = await ev(`document.querySelectorAll('#places .key').length`);
+  ok(heads.length === n && keys === tps.length, `pad (${code}'s overview): ${heads.length} region headings ${JSON.stringify(heads)}, every teleport (${keys}) under one`);
+  shots.push(await shot(`pad-places-${code}`));
+  await ev(`(document.getElementById('places').scrollTop = 99999, 0)`); await sleep(200); shots.push(await shot(`pad-places-${code}-end`));
+}
 console.log('problems', problems.length ? problems : 'none', 'blocked', [...new Set(blocked)]);
 console.log('shots in', OUT);
 quit();

@@ -79,6 +79,17 @@ export const edgeOf = (r, x, z, from, out = 0) => { // road r's asphalt edge nea
 // on the Genting Highlands road (fuel at Gohtong Jaya and the top, workshops up from the Sempah exit and at the top)
 export const apron = (r, i, len, half, s = 1) => makeRoad([0, 1, 2, 3].map(k => [r.P[i].x + s * r.L[i].x * len * k / 3, r.P[i].y, r.P[i].z + s * r.L[i].z * len * k / 3]), false, half, 0.05);
 export const bayAt = (r, i) => { const t = r.curve.getTangentAt(i / r.N); return { x: r.P[i].x, y: r.P[i].y, z: r.P[i].z, heading: Math.atan2(t.x, t.z), i }; };
+// a spot to set the car down (teleport.js): on the nearest of these roads to (x, z), `side` m left of its centre line,
+// facing whichever way along it is nearer the heading `toward`; kTo: on road r at i, facing along it
+export const spotOn = (roads, x, z, toward, side = 0) => {
+  let r = roads[0], i = 0;
+  for (const q of roads) { const k = nearestSample(q, x, z); if (Math.hypot(q.P[k].x - x, q.P[k].z - z) < Math.hypot(r.P[i].x - x, r.P[i].z - z)) r = q, i = k; }
+  const L = r.L[i], h = Math.atan2(-L.z, L.x), back = Math.cos(h - toward) < 0, s = back ? -side : side; // L: its left, square to the way it runs
+  return { x: r.P[i].x + L.x * s, y: r.P[i].y, z: r.P[i].z + L.z * s, heading: back ? h + Math.PI : h };
+};
+// outside a pit garage p (its site: x, z, rot): on the pit lane 16 m along its z, pointing to the exit
+export const pitSpot = p => ({ x: p.x + 16 * Math.sin(p.rot), y: p.y ?? 0, z: p.z + 16 * Math.cos(p.rot), heading: Math.PI / 2 + p.rot });
+export const kTo = (r, i, side = 0) => { const t = r.P[i + 1].clone().sub(r.P[i]); return spotOn([r], r.P[i].x, r.P[i].z, Math.atan2(t.x, t.z), side); };
 export const CELL = 40; // (CAR_R: half the car's width; CELL: the cells' size - the roads' too, roads/cells.js)
 // roads added since the split (docs/DRIVE-MODULES.md, adding a road): a road's file makes it with makeRoad and hands it
 // to addRoad - it's then driven on (ROADS), drawn two-lane (world/road-meshes.js), on the maps (unless map: false) and,

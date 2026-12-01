@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { CAR } from '../config.js';
 import { camera, scene } from '../render.js';
-import { eachNear, RUNS, pieceAt } from '../roads/index.js';
+import { eachNear } from '../roads/cells.js';
+import { RUNS, pieceAt } from '../roads/pieces.js';
 import { state } from '../state.js';
 import { CAR_R, STREAMED, UNBUILT } from '../world/build.js';
 import { npcNear, npcOf, move } from '../physics/collide.js';

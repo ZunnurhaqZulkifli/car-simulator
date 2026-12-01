@@ -1,5 +1,6 @@
-// roads/lists.js - STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on. Uses: 32 files of roads/.
+// roads/lists.js - STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on, in its cells (roads/cells). Uses: 32 files of roads/, roads/cells.
 import { makeRoad, ADDED } from './core.js';
+import { addCells } from './cells.js';
 import { A } from './autobahn.js';
 import { M } from './mountain.js';
 import { atK2, K1, K2 } from './links.js';
@@ -26,7 +27,7 @@ import { DP, DS, MP } from './parks.js';
 import { CP, CP_ROADS } from './carpark.js';
 import { UG_ROADS } from './basement.js';
 import { T, TR, PL, PG } from './circuit.js';
-import { NR, NPL, NPG, NA, NU } from './nordschleife.js';
+import { NA, NU } from './ring-road.js';
 import { BP1, BP2 } from './bypass.js';
 import { SIDE, JSIDE, SIGHTS, KQ_PARKS } from './roadside.js';
 import { TD, TDA } from './depot.js';
@@ -41,9 +42,10 @@ export const JUNCTIONS = [
   ...nodesOf(WEST), { x: HOME2.x, z: Z4[1] }, ...KQ.junctions.map(([x, z, r]) => ({ x: KQ.o[0] + x, z: KQ.o[1] + z, r })), { x: KQ.o[0] + KQ.drive[0], z: KQ.o[1] + KQ.drive[1] },
   { x: 2580, z: 0 }, { x: KU.P[KU.N].x, z: KU.P[KU.N].z },
   ...[MELAKA, BATU_PAHAT, JOHOR_BAHRU].flatMap(T => T.junctions.map(([x, z, r]) => ({ x: T.o[0] + x, z: T.o[1] + z, r }))), ...[ML, BL, JL].map(r => ({ x: r.P[r.N].x, z: r.P[r.N].z })), { x: 3330, z: -987.5 }]; // (r: how much further its kerbs stay off, where streets meet at a slant; the Johor run's towns, where their roads in end, the city link's start)
-export const ROADS = [A, M, K1, K2, K3, RW, D, Y, V, S, ...STREETS, T, TR, PL, PG, ...UTURNS, CR, SL, VL, ON, NR, NPL, NPG, NA, NU, TD, TDA, HT, ...FUEL_SITES.map(f => f.lane), BP1, BP2, DP, DS, MP, W, ...KARAK_ROADS, KU, D3, Y3, D4, Y4, ...['gombakToll', 'gentingToll', 'karakToll', 'kuantanToll'].map(n => {
+export const ROADS = [A, M, K1, K2, K3, RW, D, Y, V, S, ...STREETS, T, TR, PL, PG, ...UTURNS, CR, SL, VL, ON, NA, NU, TD, TDA, HT, ...FUEL_SITES.map(f => f.lane), BP1, BP2, DP, DS, MP, W, ...KARAK_ROADS, KU, D3, Y3, D4, Y4, ...['gombakToll', 'gentingToll', 'karakToll', 'kuantanToll'].map(n => {
   const { r, i } = KP[n], w = r === GH ? 22 : 36; // (over its widest: the booths)
   return Object.assign(makeRoad(Array.from({ length: 31 }, (_, k) => i - 60 + 4 * k).map(j => [r.P[j].x, r.P[j].y, r.P[j].z]), false, w, 0.05), { plaza: true });
 }), D2, Y2, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron), ...KQ_PARKS.map(p => p.apron), ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW,
   ...JOHOR_ROADS, ...JTOLLS.map(({ r, i, w }) => Object.assign(makeRoad(Array.from({ length: 31 }, (_, k) => i - 60 + 4 * k).map(j => [r.P[j].x, r.P[j].y, r.P[j].z]), false, w + 1.5, 0.05), { plaza: true, run: 'johor' })),
   ...JSIDE.map(p => p.apron), ...ADDED]; // (ADDED: roads/core.js)
+addCells(ROADS);

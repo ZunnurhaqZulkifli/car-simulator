@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { scene } from '../render.js';
 import { state } from '../state.js';
-import { surfaceAt } from '../world/terrain.js';
+import { surfaceAt } from '../world/country.js';
 import { car, wheels } from '../car/body.js';
 import { carPage } from '../carpage/frame.js';
 import { pull } from '../camera.js';

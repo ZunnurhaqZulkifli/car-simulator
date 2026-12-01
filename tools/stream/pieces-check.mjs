@@ -153,9 +153,9 @@ const r = await send('Runtime.evaluate', { returnByValue: true, awaitPromise: tr
   out.table = ids.map(id => { const p = PIECES.find(q => q.id === id), m = measure([...REC[id].scene], id), t = meas.get(id) ?? { tris: 0, bytes: 0, objects: 0 };
     return { id, kind: p?.kind ?? 'shared', box: p?.box.map(Math.round), roads: p?.roads.length ?? 0, km: +((p?.roads ?? []).reduce((a, r) => a + r.N * 3, 0) / 1000).toFixed(1), solids: cellsOf(REC[id].solids), poles: span(REC[id].poles), pools: span(REC[id].pools), glows: span(REC[id].glows), trees: span(REC[id].trees), objects: REC[id].scene.size, tris: m.tris + t.tris, mb: +((m.bytes + t.bytes) / 2 ** 20).toFixed(1), tilesMb: +(t.bytes / 2 ** 20).toFixed(1) }; });
   out.shared = [...REC.shared.scene].map(o => { box.setFromObject(o); const m = measure([o]); return { type: o.type, geometry: o.geometry?.type, children: o.children.length, tris: m.tris, mb: +(m.bytes / 2 ** 20).toFixed(2), x: [Math.round(box.min.x), Math.round(box.max.x)], z: [Math.round(box.min.z), Math.round(box.max.z)] }; });
-  out.runOwn = ['karak', 'johor'].flatMap(run => [...REC[run].scene].map(o => { box.setFromObject(o); const m = measure([o]); return { run, type: o.type, tris: m.tris, mb: +(m.bytes / 2 ** 20).toFixed(2), x: [Math.round(box.min.x), Math.round(box.max.x)], z: [Math.round(box.min.z), Math.round(box.max.z)] }; }));
+  out.runOwn = ['karak', 'johor'].filter(run => REC[run]).flatMap(run => [...REC[run].scene].map(o => { box.setFromObject(o); const m = measure([o]); return { run, type: o.type, tris: m.tris, mb: +(m.bytes / 2 ** 20).toFixed(2), x: [Math.round(box.min.x), Math.round(box.max.x)], z: [Math.round(box.min.z), Math.round(box.max.z)] }; }));
   out.teleports = g.TELEPORTS.map((t, n) => [n, t[0], t[5]]); out.pits = g.PITS.map(p => [p.at, p.piece]);
-  for (const [n, name, id] of out.teleports) if (!ids.includes(id)) bad('teleport ' + n + ' ' + name + ': no piece');
+  for (const [n, name, id] of out.teleports) if (g.TELEPORTS[n][2] && !ids.includes(id)) bad('teleport ' + n + ' ' + name + ': no piece'); // (another country's has no spot here)
   delete out.measured;
   return out; })()` });
 const res = r.result?.value ?? { problems: ['EVAL ' + (r.exceptionDetails?.exception?.description ?? JSON.stringify(r)).slice(0, 600)] };

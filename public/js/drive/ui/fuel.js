@@ -1,8 +1,7 @@
 // ui/fuel.js - fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. Uses: world, state, carpage, config, roads, car, ui/panel.
 import { TEST_DRIVE, CAR, placeKey } from '../config.js';
-import { TANKER_DEPOT, HOME_BAY, FUEL_SITES } from '../roads/index.js';
+import { TANKER_DEPOT, HOME_BAY, FUEL_SITES, STATIONS } from '../world/country.js';
 import { state, inPit, atHome, inUgBay } from '../state.js';
-import { STATIONS } from '../world/stations.js';
 import { rig, rigSpan } from '../car/rig.js';
 import { frame, carPage } from '../carpage/frame.js';
 import { panelOpen } from './panel.js';
@@ -68,7 +67,7 @@ export const showTank = (place, f) => { // the HUD's gauge (at a pump, in home's
 // menu (one fuel at a time: the last one unloaded first - in a bay, or all of it back at the depot), up to its capacity; stopped in a tanker bay (the house's, a
 // station's) with the engine off it unloads into that place's tank of the fuel it carries, till that's full or it's empty
 export const LOAD_RATE = 150, UNLOAD_RATE = 50; // L/s: the gantry's four loading arms (~9,000 L/min); one gravity drop hose (~3,000 L/min)
-export const TANKER_BAYS = [...TANKER_DEPOT.bays.map(b => ({ ...b, place: 'depot' })), { ...HOME_BAY, place: 'home' }, ...FUEL_SITES.map(f => ({ ...f.bay, place: f.key }))];
+export const TANKER_BAYS = [...(TANKER_DEPOT?.bays ?? []).map(b => ({ ...b, place: 'depot' })), ...(HOME_BAY ? [{ ...HOME_BAY, place: 'home' }] : []), ...FUEL_SITES.map(f => ({ ...f.bay, place: f.key }))]; // (a country's own)
 export const inTankerBay = () => { // the bay the rig stands in (its middle within 6 m of the bay's along it and 2.2 across, lined up with it), if any
   if (!rig) return;
   const m = rigSpan();

@@ -1,4 +1,4 @@
-// roads/index.js - the road registry: every road file, in the order they are built (export *).
+// roads/index.js - Malaysia's road registry: every road file, in the order they are built (export *).
 export * from './core.js';
 export * from './autobahn.js';
 export * from './mountain.js';
@@ -26,7 +26,7 @@ export * from './parks.js';
 export * from './carpark.js';
 export * from './basement.js';
 export * from './circuit.js';
-export * from './nordschleife.js';
+export * from './ring-road.js';
 export * from './bypass.js';
 export * from './roadside.js';
 export * from './depot.js';
@@ -34,4 +34,5 @@ export * from './fuel.js';
 // (a new road's file goes above this line: lists.js and cells.js take in every road made before them)
 export * from './lists.js';
 export * from './cells.js';
-export * from './pieces.js'; // (every road tagged with its piece)
+export * from './pieces.js';
+export * from './tags.js'; // (every road tagged with its piece)

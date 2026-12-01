@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { CAR } from '../config.js';
 import { texQuality, scene } from '../render.js';
-import { CELL } from '../roads/index.js';
+import { CELL } from '../roads/core.js';
 import { state } from '../state.js';
 import { CAR_R, solids } from '../world/build.js';
-import { surfaceAt } from '../world/terrain.js';
+import { surfaceAt } from '../world/country.js';
 import { AMBER_ON, blob, shadow, WHEEL_R, car } from './body.js';
 import { modelTail, modelLamps, modelTailGlow } from './model.js';
 // The semi-trailer (CAR.trailer): a body of its own on the tractor's fifth wheel. Its parts (the model's trailer node),
