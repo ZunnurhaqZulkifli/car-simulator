@@ -171,7 +171,10 @@ export function streamTick() {
   do {
     if (!loadJob) loadJob = pick(c, wants);
     if (!loadJob) break;
-    if (loadStep(loadJob).done) done(loadJob), loadJob = null;
+    let r;
+    // shortcut: a job that throws is given up as if done (a piece counts as built, dropped and built again later), so one bad build can't stop every frame
+    try { r = loadStep(loadJob); } catch (e) { console.error('stream:', loadJob.kind, loadJob.id, e); r = { done: true }; }
+    if (r.done) done(loadJob), loadJob = null;
   } while (!tired());
   setDue(Infinity);
   if (lifted && (!loadJob || loadJob.kind === 'drop') && wants.every(([, w]) => !w.length) && inSight(c)) lifted = false, Object.assign(fadeEl.style, { transition: 'opacity .4s', opacity: 0 });
