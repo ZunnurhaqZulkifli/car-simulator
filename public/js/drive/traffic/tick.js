@@ -10,15 +10,16 @@ import { rig, rigSpan } from '../car/rig.js';
 import { flashing } from '../car/lights.js';
 import { lampHeads } from '../world/streetlights.js';
 import { trafficOf, dirOf, laneSet, vmaxOf, turnsAt, lanePos, NPC_MODELS } from './lanes.js';
-import { setTrafficOn, npcs, setTrafficN, trafficN, setYouOn, youOn, alongOf, youComing, onto } from './npcs.js';
+import { trafficOn, npcs, setTrafficN, trafficN, setYouOn, youOn, alongOf, youComing, onto } from './npcs.js';
 import { signalsTick } from './signals.js';
 import { plan, nearStop, clearFor, nextX, roadEnd } from './drive.js';
 import { npcM, npcE, npcParts, NPC_DETAIL, npcLamps, npcBox, NPC_LIT } from './models.js';
 export let farLag = 0, farEvery = 8; export const setFarEvery = v => (farEvery = v); // (staggers the far NPCs' frames; 1: every NPC every frame - tools/traffic/npc-probe.mjs)
+const bySI = (a, b) => a.s - b.s || a.i - b.i; // (along it, then as spawned: as a stable sort of npcs would have them)
 export function trafficTick(dt) {
-  const on = setTrafficOn(new Map()); // each road's cars, in order along it
-  for (const n of npcs) { if (!on.has(n.r)) on.set(n.r, []); on.get(n.r).push(n); }
-  for (const list of on.values()) { list.sort((a, b) => a.s - b.s); list.forEach((n, p) => n.p = p); }
+  const on = trafficOn; // each road's cars, in order along it: kept from frame to frame (so nearly in order already), those gone onto another road left out
+  npcs.forEach((n, i) => { n.i = i; if (n.listed !== n.r) { if (on.has(n.r)) on.get(n.r).push(n); else on.set(n.r, [n]); n.listed = n.r; } });
+  for (const [r, list] of on) { let w = 0; for (const n of list) if (n.r === r) list[w++] = n; list.length = w; list.sort(bySI); list.forEach((n, p) => n.p = p); }
   setTrafficN(trafficN + 1);
   signalsTick(dt, lampHeads.visible);
   setYouOn(new Map());
