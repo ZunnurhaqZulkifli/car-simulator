@@ -14,6 +14,7 @@ modules are the source now - edit them, not `tools/modular/manifest.mjs` (which 
 - [Adding a road](#adding-a-road)
 - [Countries](#countries)
 - [Pieces](#pieces)
+  - [Streaming](#streaming)
 - [Adding a module](#adding-a-module)
 - [Debugging](#debugging)
 - [Caching](#caching)
@@ -47,7 +48,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `cars/<slug>.js (18)` | 353 | a file per drivable car, named by its car page: its CARS entry (`addCar(key, {...})`) |
 | `cars/index.js` | 24 | the drivable cars: one import per car file (cars/<page slug>.js), in the order the garage lists them and the basement parks them; PARKED. |
 | `countries/index.js` | 22 | the countries (COUNTRIES): one per page load, picked by ?country= (config.js: country); a flight to another is the page reloaded in it (countryUrl). |
-| `config.js` | 16 | what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=), the car it drives (CAR), the country (country) and its fuel tanks' places (placeKey); starts the Genting and Johor lands' downloads. |
+| `config.js` | 19 | what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=, ?stream=0), the car it drives (CAR), the country (country) and its fuel tanks' places (placeKey); starts the Genting and Johor lands' downloads. |
 | `physics/tyres.js` | 204 | the car's tyres and steering: grip by weather and tune, the bicycle model (step) and drift mode's slide; steering self-checks. |
 | `settings.js` | 24 | Settings kept by this browser: graphics (gfx), camera (camSet), this page's own sound volumes (vol). |
 | `render.js` | 74 | the WebGL renderer, its tone mapping, the scene, camera, sky reflections and the two lights; texture quality. |
@@ -88,7 +89,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `roads/pieces.js` | 62 | the world in pieces (PIECES), each what can be built and dropped as one: core, ring, and the two runs - each its long roads, its towns and its squares; every road tagged with the one it's in (tag, r.piece), pieceAt / pieceNear. |
 | `roads/index.js` | 38 | the road registry: every road file, in the order they are built (export *). |
 | `state.js` | 39 | the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). |
-| `world/build.js` | 144 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). |
+| `world/build.js` | 168 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). |
 | `world/road-meshes.js` | 181 | the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. |
 | `world/lamps.js` | 51 | street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. |
 | `world/towns.js` | 328 | the towns' buildings, landmarks and street lamps; the airfield's. |
@@ -101,17 +102,17 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `world/terrain.js` | 156 | the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh and the trees (core's and the ring's); the car rests on the roads (self-checks). |
 | `world/merge.js` | 30 | a site's meshes merged by kind, its boxes made solid on the land. |
 | `world/resort.js` | 47 | the Genting Highlands resort and Gohtong Jaya buildings. |
-| `world/stations.js` | 35 | fuel stations built (STATIONS). |
+| `world/stations.js` | 37 | fuel stations built (STATIONS). |
 | `world/ring-uturn.js` | 45 | the Ring road's U-turn built. |
 | `world/depot.js` | 102 | the fuel depot built, the tanker bays' tanks. |
 | `world/homes.js` | 42 | the homes built: garage and house. |
 | `world/basement.js` | 64 | the basement built (ugShell). |
-| `world/workshops.js` | 43 | workshops built (SHOPS). |
+| `world/workshops.js` | 45 | workshops built (SHOPS). |
 | `world/crossovers.js` | 65 | the crossovers built. |
 | `world/west-road.js` | 55 | the west road built. |
-| `world/karak.js` | 547 | the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. |
-| `world/karak-tiles.js` | 178 | a run's land and roads drawn tile by tile near the car (tileRun; the Karak run's kBuild, karakTick). |
-| `world/johor.js` | 104 | the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops. |
+| `world/karak.js` | 569 | the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. |
+| `world/karak-tiles.js` | 190 | a run's land and roads drawn tile by tile near the car (tileRun; the Karak run's kBuild, karakTick). |
+| `world/johor.js` | 117 | the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops - streamed, each place's built when it's wanted (JOHOR_BUILDS). |
 | `world/johor-tiles.js` | 15 | the run to Johor Bahru's land, roads and trees drawn tile by tile near the car (JOHOR_TILES, johorTick). |
 | `world/village.js` | 93 | the village's buildings. |
 | `world/solids.js` | 10 | every box in the world that stands at bumper height made solid. |
@@ -143,21 +144,22 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `carpage/switches.js` | 46 | the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. |
 | `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
 | `world/reflectors.js` | 110 | reflector posts, plates and their glints in the headlights. |
-| `world/streetlights.js` | 125 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
+| `world/streetlights.js` | 153 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
 | `traffic/lanes.js` | 176 | TRAFFIC: which roads carry traffic, their lanes, speeds and density, the side each keeps to (keep); top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
 | `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
-| `traffic/signals.js` | 183 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
+| `traffic/signals.js` | 184 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
 | `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
 | `traffic/models.js` | 33 | the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. |
-| `traffic/tick.js` | 234 | trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. |
-| `weather/sky.js` | 184 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
+| `traffic/tick.js` | 239 | trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. |
+| `weather/sky.js` | 195 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
 | `ui/settings.js` | 97 | the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. |
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
 | `input/keyboard.js` | 77 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
-| `loop.js` | 290 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
-| `main.js` | 84 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8879 | (132 files) |
+| `world/stream.js` | 230 | the streaming: the run to Johor Bahru's towns and squares (world/build: STREAMED) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame; a jump into one not built faded till it is; its outline where it isn't. |
+| `loop.js` | 297 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
+| `main.js` | 85 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
+| | 9240 | (133 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -224,7 +226,7 @@ a road file for its expressway and links (`roads/karak.js`, `roads/johor.js`), o
 `world/johor.js`) and one that builds its land, its roads' stripes and its trees tile by tile near the car
 (`world/karak-tiles.js`, `world/johor-tiles.js`). What the two share lives in the Karak run's modules:
 `world/terrain.js`'s `landGrid` (a run's land: `karakLand`, `johorLand`; `terrainAt` falls back to either off the old
-hills), `world/karak-tiles.js`'s `tileRun` (a run's tiles: the Johor run's is `JOHOR_TILES`, ticked in `loop.js`), and
+hills), `world/karak-tiles.js`'s `tileRun` (a run's tiles: the Johor run's is `JOHOR_TILES`, built a slice at a time by `world/stream.js`), and
 `world/karak.js`'s builders - `lpStrips` (an expressway as the LPT), `linkStrips` (a 2+2 link), `laneStrips` (a slip),
 `ringStrips`, `plazaStrips` / `plazaBooths`, `piers`, `restArea`, `kSign`, and `townMeshes` (a town's water, junction
 patches, bridges and buildings, its landmarks merged in). A run's road carries `run` (`'johor'`: the old hills' shape
@@ -322,9 +324,10 @@ modules it loads. `node tools/menus/probe.mjs` checks the desk, the board, the f
 ## Pieces
 
 The world is cut into pieces (`roads/pieces.js`: `PIECES`), each what can be built and dropped as one - what the
-streaming will build near the car and let go of far from it. For now they're declared, what each builds is recorded
-and nothing is built for several at once; nothing streams yet, and Malaysia looks and drives as before (the same
-triangles and materials, the same random draws: `tools/stream/views.mjs`, `tools/traffic/npc-probe.mjs`).
+streaming builds near the car and lets go of far from it. What each builds is recorded and nothing is built for several
+at once. The run to Johor Bahru's towns and squares stream ([Streaming](#streaming)); the rest is built as the page loads,
+and with `?stream=0` all of it is - Malaysia exactly as before (the same triangles and materials, the same random
+draws: `tools/stream/views.mjs`, `tools/traffic/npc-probe.mjs`).
 
 - `core`: everything near the start - home and the basement, the city, Midtown and Southgate, the circuits, the
   autobahn, the west road and Westhaven, the airfield, the village and the mountain, the Ring road (NA, NU): always built
@@ -400,6 +403,59 @@ too - the frame time (uncapped: mean, p95), draw calls and triangles drawn, and 
 world from a fixed camera (the car and traffic hidden, the clock, ferris wheel, SkyWay and traffic lights held), its
 pixels compared.
 
+### Streaming
+
+`world/stream.js` builds the run to Johor Bahru's towns and squares (`STREAMED`, `world/build.js`) within 6 km of the
+camera (`BUILD`, from the piece's box) and drops them past 10 km (`DROP`); `?stream=0` (`config.js`: `STREAM`) builds
+them all as the page loads instead. Core, the ring and the Karak run (its towns and squares too) are always built: the
+engine is proved on Johor first. Its tiles (the land, the roads' stripes, the trees: `tileRun`) stream as before - built
+within 2.7 km, let go past 3.7 - now through the same loader.
+
+- **One job at a time**, a slice a frame: a tile, a piece's build or a piece's drop - the nearest tile or piece wanted
+  first, a drop when nothing is. `streamTick` (`loop.js`, where the runs' ticks were) runs slices till 0.6 ms is gone
+  (`setDue`), so with the bit of work in hand (~1 ms at most) a frame's loader takes under 2 ms (`BUDGET`) - unless V8
+  collects garbage in it (`edge-probe.mjs` counts those apart). A job is a generator that
+  yields once `tired()` (`world/build.js`): `townBuild`, `plazaBuild`, `restBuild` (`world/karak.js`), a tile's `make`
+  (`tileRun`), `normalsOf` (a big mesh's normals, three's arithmetic to the bit). Drained at once (`drain`) as the page
+  loads, they're the same code as before. A slice runs with its piece set (`setPiece`) and its own `Math.random`
+  (`extra`): a build at any time leaves the page's draws as they were.
+- **A build**: what the page built of the piece as it loaded - its streets' strips, the lamps, reflectors and traffic
+  lights the passes over every road made - is its *parked*, put back (and `nightLamps`, `poolMeshes`, `glints`,
+  `sigLit` / `sigGlow`, its solids and glows with it); then what `world/johor.js` builds there is made: each thing in
+  `JOHOR_BUILDS[the piece]`, a maker in the order the page builds them unstreamed (a plaza, a rest area, a sign, a town,
+  the piers, a station, a workshop - by where it stands: `pieceAt`). What the page needs before that is made at load
+  (`part` `'data'`: a station's and a workshop's place in `STATIONS` / `SHOPS`, a rest area's bay lines). The POLES and
+  POOLS its makers push are drawn by `lampsOf` (`world/streetlights.js`: the far lamps' 6 km squares, on the shared
+  meshes' geometries and materials) and taken out again; its boxes made solid (`boxSolid`), its materials sorted for the
+  weather (`groundMat`, `weather/sky.js`), its matrices made once.
+- **A drop**: the piece's objects out of the scene and its lists, their GPU buffers, geometries and textures let go -
+  never what the rest of the world draws with (`KEEP`, taken at load: the lamps' and reflectors' shared geometries, the
+  blob textures, every material) and no material disposed (no shader built again); what `johor.js` made thrown away, the
+  parked kept. Its solids out of `solids` (each streamed piece keeps its own capsules: `PIECE[id].vals`, cell by cell),
+  its tiles' trees solid again when they're built again. Its glows blanked in place (`deadGlow`: nothing is under one) -
+  each piece keeps its slots in `GLOWS`, so `nearLightsTick`'s 32 m index stays good and a build fills the same slots.
+- **The traffic**: an NPC on a piece not built (`UNBUILT`) - its road's, or on a run's long road its place there
+  (`unbuiltAt`, `traffic/tick.js`) - is held where it is, neither moved nor drawn, till the piece is built.
+- **A jump** (a teleport, over 500 m in a frame) lifts the budget (`LIFT`: slices for 12.5 ms a frame) and, while a piece within the fog's
+  end and 1 km isn't built, fades the screen (`#fade`) till it and the tiles in reach are - often within the jump's own
+  frame, with nothing to fade.
+- **The outline**: the streamed pieces' roads, a flat ribbon a piece every 12 m under the asphalt (`OUTLINE`), drawn
+  while its piece isn't built - so a road past what's built (a jump, a slow page) is there, not a hole. Made aside
+  (`extra`), on the tiles' asphalt material: no new shader.
+
+New work in a streamed piece: a thing `world/johor.js` builds goes in `JOHOR_BUILDS` (`at(piece, maker)`), sliced if it's
+big (a maker may hand back a generator); a pass over every road that builds in Johor builds at load (its result is
+parked) and splits a piece each as before; a list holding pieces' objects is left by a drop (`dropPiece`) and filled
+again by a build; a streamed build makes no new kind of material (the warm-up has drawn them all once).
+`node tools/stream/edge-probe.mjs [out.json]` drives the E2 at 300 km/h out and back (`KM`, 30) twice, with `?stream=0`
+and streamed - each frame's loader work, frame time against `?stream=0`'s, no piece unbuilt within the fog's end, the
+NPCs held where nothing's built; the second lap ending as the first left it (the GPU's geometries and textures, the
+solids, glows and lists: a piece's first build takes its slots in `GLOWS`, and what stayed built is sent to the GPU when
+it's first drawn) - then teleports into every Johor piece (faded, nothing unbuilt drawn) and drops and builds each one
+again at once (its own back the same); `BOOT=<n>` times the first frame and the memory then, `?stream=0` and streamed
+alternating. `__dbg.SP` (each piece's state), `__dbg.loader` (the
+loader's figures), `__dbg.finish(__dbg.jobOf('drop', id))` for a probe of its own.
+
 ## Adding a module
 
 1. The file under `public/js/drive/`, a one-line header (`// <path> - what it owns. Uses: what it imports.`), every
@@ -407,7 +463,7 @@ pixels compared.
 2. Its import in `main.js`, in its layer's place, and its namespace in the `expose({...})` call below them.
 3. `node tools/modular/check.mjs`: no cycles, no TDZ hazards, every import resolved.
 4. A module that builds part of the world calls `setPiece(<its piece>)` first, and splits a mesh it builds for several
-   pieces a piece each (`byPiece`; `squares`' `by`) ([Pieces](#pieces)).
+   pieces a piece each (`byPiece`; `squares`' `by`) ([Pieces](#pieces)); in a streamed piece, see [Streaming](#streaming).
 
 ## Debugging
 
@@ -433,6 +489,7 @@ pixels compared.
   turn asked for) is stamped to hold till its next move. Moved 8 frames' time at once (0.4 s on a slow page, at dt's
   0.05 cap), one can land past an open road's end: `onto` takes it from the end sample. `__dbg.setFarEvery(1)`: every
   NPC every frame.
+  An NPC on a streamed piece that isn't built is held, neither moved nor drawn ([Streaming](#streaming)).
   `tools/traffic/npc-probe.mjs` counts the NPCs' faults: `SEED=<n>` the same run every time (two pages compare), `FAR=1`
   with the stepping on, `ROAM=<steps>` the camera hopping round so the edge sweeps every kind of road, `DT=0.05` a slow
   page's frames (with `FAR=1`, the far ones moved 0.4 s at once), `SIDE=right` every road keeping right (the side of
