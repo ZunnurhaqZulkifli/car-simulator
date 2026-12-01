@@ -2,15 +2,10 @@
 import * as THREE from 'three';
 import { STREAM } from '../config.js';
 import { scene, camera, texQuality } from '../render.js';
-import { ROADS, PIECE_OF, pieceAt } from '../roads/index.js';
+import { PIECE_OF, pieceAt } from '../roads/pieces.js';
+import { ROADS, KARAK_TILES, kMat, JOHOR_TILES, JOHOR_BUILDS, ASPH, boxSolid, GLOWS, POLES, POOLS, nightLit } from './country.js';
 import { state } from '../state.js';
 import { PIECE, STREAMED, UNBUILT, solids, piece, setPiece, claim, ownerOf, extra, setDue, tired, setCollect } from './build.js';
-import { boxSolid } from './merge.js';
-import { GLOWS, POLES, POOLS, nightLit } from './lamps.js';
-import { KARAK_TILES, kMat } from './karak-tiles.js';
-import { JOHOR_TILES } from './johor-tiles.js';
-import { JOHOR_BUILDS } from './johor.js';
-import { ASPH } from './karak.js';
 import { lampsOf, nightLamps, poolMeshes } from './streetlights.js';
 import { glints } from './reflectors.js';
 import { sigLit, sigGlow, setSigDirty } from '../traffic/signals.js';
@@ -167,7 +162,7 @@ export function streamTick() {
   }
   lastX = state.x; lastZ = state.z;
   setDue(t0 + (lifted ? LIFT / 2 : BUDGET * 0.3)); // (a slice stops once past this: the bit of work it's in runs over, ~1 ms at most)
-  const wants = [KARAK_TILES, JOHOR_TILES].map(run => [run, run.scan(c.x, c.z, run.busy)]); // (the far tiles let go too)
+  const wants = [KARAK_TILES, JOHOR_TILES].filter(Boolean).map(run => [run, run.scan(c.x, c.z, run.busy)]); // (the far tiles let go too; a country without the runs: none)
   do {
     if (!loadJob) loadJob = pick(c, wants);
     if (!loadJob) break;
@@ -187,6 +182,7 @@ export const inSight = c => Object.values(SP).every(S => S.on || boxD(S.box, c.x
 // built, so a road past what's built (a jump, a slow page) isn't missing. Made aside (extra): the page's own draws kept
 export const OUTLINE = new Map();
 function outline() {
+  if (!STREAMED.size) return; // (nothing streamed in this country)
   const tris = new Map(), mat = kMat(ASPH);
   for (const r of ROADS) if (r.run === 'johor' || STREAMED.has(r.piece)) for (let i = 0; i + 4 <= r.N; i += 4) {
     const a = r.P[i], b = r.P[i + 4], id = pieceAt('johor', (a.x + b.x) / 2, (a.z + b.z) / 2), h = Math.min(r.half, 11) * 0.8, La = r.L[i], Lb = r.L[i + 4];

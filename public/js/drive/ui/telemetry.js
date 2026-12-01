@@ -1,5 +1,5 @@
 // ui/telemetry.js - the telemetry panel: g-meter, pedals, temperatures, worn parts (drawTele, drawWear). Uses: physics, car, state, ui/panel, carpage.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 import { GRIP, roadGrip } from '../physics/tyres.js';
 import { state } from '../state.js';
 import { carPage } from '../carpage/frame.js';

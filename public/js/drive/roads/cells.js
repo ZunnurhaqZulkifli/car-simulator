@@ -1,12 +1,13 @@
-// roads/cells.js - the roads in 40 m cells: eachNear, onRoad (the road under a point, its height). Uses: roads/lists, roads/core.
+// roads/cells.js - the country's roads in 40 m cells (addCells: its ROADS, as its road list is made): eachNear, onRoad (the road under a point, its height). Uses: roads/core.
 import { CELL } from './core.js';
-import { ROADS } from './lists.js';
 // Road samples in 40 m cells, so any point finds the roads near it: [road, sample index]
 export const cells = new Map();
-for (const r of ROADS) for (let i = 0; i < r.N; i++) {
-  const k = Math.floor(r.P[i].x / CELL) + ',' + Math.floor(r.P[i].z / CELL);
-  if (!cells.has(k)) cells.set(k, []);
-  cells.get(k).push(r, i);
+export function addCells(roads) {
+  for (const r of roads) for (let i = 0; i < r.N; i++) {
+    const k = Math.floor(r.P[i].x / CELL) + ',' + Math.floor(r.P[i].z / CELL);
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push(r, i);
+  }
 }
 export function eachNear(x, z, reach, fn) { // every sample within `reach` cells of (x, z)
   const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);

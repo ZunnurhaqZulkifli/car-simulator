@@ -1,17 +1,12 @@
-// loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). Uses: roads, world, render, settings, carpage, ui, state, car, input, physics, camera, audio, config, fx, weather, traffic, three.
+// loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). Uses: world/country, roads, world, render, settings, carpage, ui, state, car, input, physics, camera, audio, config, fx, weather, traffic, three.
 import * as THREE from 'three';
 import { CAR, STREAM } from './config.js';
 import { setHD, HD0, steerInput, drift, driftMode, roadGrip, HD, CH, roadMu, wet, tyreWet } from './physics/tyres.js';
 import { gfx, camSet } from './settings.js';
 import { scene, renderer, camera, sun, hemi } from './render.js';
-import { KK, KP, LP, E2, JP, eachNear, onRoad, inBasement, inCarPark, CP, UG, rampY } from './roads/index.js';
+import { eachNear, onRoad } from './roads/cells.js';
+import { KK, KP, LP, E2, JP, inBasement, inCarPark, CP, UG, rampY, turnFerris, ugShell, ugTubes, turnSkyway, kTileKey, kBuild, kDrop, karakTick, JOHOR_TILES, johorTick, surfaceAt, terrainAt } from './world/country.js';
 import { state, inUgBay, atHome, homeGarage, inPit, inGarage, atDesk } from './state.js';
-import { turnFerris } from './world/ferris.js';
-import { surfaceAt, terrainAt } from './world/terrain.js';
-import { ugShell, ugTubes } from './world/basement.js';
-import { turnSkyway } from './world/karak.js';
-import { kTileKey, kBuild, kDrop, karakTick } from './world/karak-tiles.js';
-import { JOHOR_TILES, johorTick } from './world/johor-tiles.js';
 import { placeObject } from './world/build.js';
 import { streamInit, streamTick } from './world/stream.js';
 import { move } from './physics/collide.js';
@@ -45,10 +40,10 @@ import { padSilent } from './input/pad.js';
 // one frame drawn while loading with nothing culled or hidden, so every shader and every object's GPU pipeline is built
 // (two of the run's tiles built for it - rainforest and the tunnel's lights, the estate's palms - and let go after).
 // Streamed, the run to Johor's places near the car are built first, the rest let go (world/stream.js): drawn too
-export const kWarm = [KK.P[KP.sempahRR.i], LP.P[KP.temerlohRR.i]].map(p => kTileKey(p.x, p.z)), jWarm = JOHOR_TILES.key(E2.P[JP.pagohRR.i].x, E2.P[JP.pagohRR.i].z); // (and one of the Johor run's)
+export const kWarm = KK ? [KK.P[KP.sempahRR.i], LP.P[KP.temerlohRR.i]].map(p => kTileKey(p.x, p.z)) : [], jWarm = JOHOR_TILES?.key(E2.P[JP.pagohRR.i].x, E2.P[JP.pagohRR.i].z); // (and one of the Johor run's; a country without the runs: none)
 streamInit();
 kWarm.forEach(kBuild);
-JOHOR_TILES.build(jWarm, STREAM); // (streamed: its trees not made solid now - its square's, when that's built)
+JOHOR_TILES?.build(jWarm, STREAM); // (streamed: its trees not made solid now - its square's, when that's built)
 // now: on the Mac (ANGLE on Metal) that happens at an object's first draw, and a town first coming into view stalled
 // that frame 100-130 ms (compileAsync alone doesn't help: it only links). The lights never change, so they hold
 {
@@ -57,7 +52,7 @@ JOHOR_TILES.build(jWarm, STREAM); // (streamed: its trees not made solid now - i
   renderer.render(scene, camera);
   for (const [o, culled, visible] of off) Object.assign(o, { frustumCulled: culled, visible });
   kWarm.forEach(kDrop);
-  JOHOR_TILES.drop(jWarm);
+  JOHOR_TILES?.drop(jWarm);
 }
 // the run to Johor Bahru's static objects (all of each south of z -5200), in 12 km squares, each drawn only within 4 km
 // of the camera (not even looked at otherwise), their matrices made once: every object costs each frame, out of sight too.
@@ -86,7 +81,7 @@ export let kDim = 0;
 // the camera, the lamp pools (every piece's: its tubes' among core's), the cluster's hole - and every light: one fewer would recompile
 // every material. Anything new that shows down there goes in INDOORS. No object's own visible flag is touched:
 // scene.children is swapped for that one render call (tools/ugpark/hide.mjs: pixel for pixel as a full draw)
-export const ugMouth = new THREE.Box3(new THREE.Vector3(UG.x0 - 1, -1, UG.z1 - 7), new THREE.Vector3(UG.x1 + 1, UG.h + 1, UG.z1 - 4.5));
+export const ugMouth = UG && new THREE.Box3(new THREE.Vector3(UG.x0 - 1, -1, UG.z1 - 7), new THREE.Vector3(UG.x1 + 1, UG.h + 1, UG.z1 - 4.5));
 export const INDOORS = new Set([...ugShell, ...ugTubes, car, hole, trailer, ...poolMeshes, rain, snow, marks, ...[...tyreSmoke, ...puffs, ...fumes].map(p => p.s), ...flameSprites]); // (the smoke pools hold { s: the sprite, ... })
 export const sight = new THREE.Frustum(), sightM = new THREE.Matrix4(), indoorList = [];
 export function seesOut() {

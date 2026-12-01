@@ -1,5 +1,5 @@
 // input/pad-link.js - the phone pad's state: its input (pad), its socket, link health and log (kept by this browser).
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 // phone pad (scripts/pad-relay.mjs, public/pad.html). From the phone: tilt steering (-1-1, + = left), throttle /
 // brake sliders (0-1) and the handbrake (h, held) at 30 Hz, taps of the car's keys, its drive modes, its traction
 // switch, the headlights' brightness, look-around drags (lx / ly, as trackpad deltas), a view reset, Tab / Esc,

@@ -1,5 +1,5 @@
 // camera.js - the view: in-car or chase (setView), the windows tinted from inside, the sense of speed (FOV, lag), the wind's sound. Uses: car, render, settings, state, audio, ui, config, three.
-import './world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import './world/country.js'; // (after the country's world, as when drive.html was one script)
 import * as THREE from 'three';
 import { CAR } from './config.js';
 import { camSet, vol } from './settings.js';

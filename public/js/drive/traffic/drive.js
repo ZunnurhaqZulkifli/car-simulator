@@ -1,5 +1,5 @@
 // traffic/drive.js - how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. Uses: traffic/lanes, roads, traffic/npcs.
-import { TR } from '../roads/index.js';
+import { TR } from '../world/country.js';
 import { dirOf, laneSet, trafficOf, nearLane, lanePos, maxLane, waysOf, exitsNear, turnsAt, deadAhead } from './lanes.js';
 import { alongOf, pickExit, trafficN, roomAt, youComing, carsNear, youAt, onto } from './npcs.js';
 // the move off car n's road at its sample k (its end, or a side road there) onto road q at sample j, way w: o, its lane

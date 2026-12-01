@@ -1,9 +1,8 @@
 // physics/collide.js - collisions: the car's three circles against the solids and the traffic (collide), a knock with an NPC, a frame's move in short steps. Uses: config, world, roads, physics/tyres, three.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
 import * as THREE from 'three';
 import { CAR } from '../config.js';
 import { CH, step } from './tyres.js';
-import { CELL } from '../roads/index.js';
+import { CELL } from '../roads/core.js';
 import { CAR_R, solids } from '../world/build.js';
 // the car's three circles, each pushed out of whatever it overlaps - the deepest overlap first, then again for what's
 // left (a corner), so the joints along a wall can't tilt its push. Driven in steeper than 30° the car stops dead; a
