@@ -1,4 +1,4 @@
-// ui/menus.js - the garage, mechanic, home and pit menus: their car lists, swapCar, home's countries, when each opens. Uses: cars, countries, config, state, ui/panel, world.
+// ui/menus.js - the garage, mechanic, home, pit and departures menus: their car lists, swapCar, home's countries, the departures board and a flight (fly), when each opens. Uses: cars, countries, config, state, ui/panel, world.
 import { CARS } from '../cars/index.js';
 import { COUNTRIES, countryUrl } from '../countries/index.js';
 import { CAR, query, country } from '../config.js';
@@ -39,9 +39,21 @@ shopEl.addEventListener('click', e => {
   if (b.dataset.tab) setPanel(true, b.dataset.tab);
 });
 export const inShop = () => SHOPS.some(p => inSite(p, 4, 5));
+// a flight to another country, from the departures desk or home's countries: its line over everything for a moment
+// (#flight), then the page again with ?country= (countryUrl: the car, the test drive, the time and weather kept, ?at=
+// dropped) - a reload like a car swap's, the car page saving on its way out
+export const flightEl = document.getElementById('flight');
+export const fly = code => {
+  if (!flightEl.hidden) return;
+  const to = COUNTRIES[code];
+  flightEl.querySelector('b').textContent = `${to.flight} to ${to.city}`;
+  flightEl.querySelector('small').textContent = `Leaving ${country.name}…`;
+  flightEl.hidden = false;
+  setTimeout(() => location.search = countryUrl(code), 1600);
+};
 // home's garage, and its basement's bays with the engine off: the mechanic's tabs and the house's fuel tank (atPump);
-// in a bay the car list and the countries too (closed in the bay a swap started in). Another country is a flight: the
-// page again with ?country=, the car and the rest kept; the one you're in does nothing, one not built yet is greyed
+// in a bay the car list and the countries too (closed in the bay a swap started in). Another country is a flight; the
+// one you're in does nothing, one not built yet is greyed
 export const homeEl = document.getElementById('home'), homeSwap = document.getElementById('home-swap');
 document.getElementById('home-countries').innerHTML = Object.values(COUNTRIES).map(c => `<button data-country="${c.code}"${c === country ? ' class="on"' : ''}${c.soon ? ' disabled' : ''}>`
   + `<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" stroke="none">${c.label}</text></svg>`
@@ -51,7 +63,7 @@ homeEl.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.disabled || b.dataset.car === CAR.page || b.dataset.country === country.code) return;
   if (b.dataset.car) return swapCar(b.dataset.car, 'basement');
-  if (b.dataset.country) return location.search = countryUrl(b.dataset.country);
+  if (b.dataset.country) return fly(b.dataset.country);
   homeClosed = true;
   homeEl.hidden = true;
   if (b.dataset.tab) setPanel(true, b.dataset.tab);
@@ -66,4 +78,19 @@ pitEl.addEventListener('click', e => {
   pitClosed = true;
   pitEl.hidden = true;
   if (b.dataset.tab) setPanel(true, b.dataset.tab);
+});
+// the departures desk at the airfield (DESK, state.js: atDesk), stopped in its box with the engine off: the board, a line
+// a country - its flight, city, country, side of the road and status. A flight's line flies there; yours (You are here)
+// does nothing, one not built yet (Coming soon) is greyed
+export const deskEl = document.getElementById('desk');
+document.getElementById('desk-board').innerHTML = '<div><span>Flight</span><span>To</span><span>Country</span><span>Drives on</span><span>Status</span></div>'
+  + Object.values(COUNTRIES).map(c => `<button data-country="${c.code}"${c === country ? ' class="on"' : ''}${c.soon ? ' disabled' : ''}><b>${c.flight}</b><span>${c.city}</span>`
+  + `<span>${c.name}</span><span>${c.side === 'left' ? 'Left' : 'Right'}</span><em>${c === country ? 'You are here' : c.soon ? 'Coming soon' : 'Boarding'}</em></button>`).join('');
+export let deskClosed = false; export const setDeskClosed = v => (deskClosed = v);
+deskEl.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled || b.dataset.country === country.code) return;
+  if (b.dataset.country) return fly(b.dataset.country);
+  deskClosed = true;
+  deskEl.hidden = true;
 });

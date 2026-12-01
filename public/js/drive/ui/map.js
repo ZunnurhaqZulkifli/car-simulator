@@ -1,5 +1,5 @@
 // ui/map.js - the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). Uses: roads, world, state, ui/panel, carpage.
-import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS, ADDED, JOHOR_ROADS, E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JP, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet } from '../roads/index.js';
+import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, nearestSample, SHOP, UTURNS, ADDED, JOHOR_ROADS, E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JP, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet, DESK } from '../roads/index.js';
 import { state, pitSpot, HOME_SPOT, HOME2_SPOT, HOME4_SPOT, HOME3_SPOT } from '../state.js';
 import { STATIONS } from '../world/stations.js';
 import { SHOPS } from '../world/workshops.js';
@@ -135,6 +135,7 @@ export const TELEPORTS = [ // name, where, the spot, its region (a REGIONS key),
   ['Sungai Besi toll', 'the North-South Expressway, short of the plaza', kTo(E2, JP.sungaiBesiToll.i - 70, 7.6), 'johor', 'road'],
   ...[[MELAKA, MK_STREETS, 'Jalan Laksamana', 'Jalan Laksamana, by Christ Church and the Stadthuys'], [BATU_PAHAT, BP_STREETS, 'Jalan Rahmat', 'Jalan Rahmat, in the town centre'],
     [JOHOR_BAHRU, JB_STREETS, 'Jalan Tebrau', 'Jalan Wong Ah Fook, by JB Sentral']].map(([T, streets, name, where]) => { const r = townStreet(streets, name); return [T.name, where, kTo(r, Math.min(r.N - 2, Math.max(2, nearestSample(r, T.o[0], T.o[1]))), 2.25), 'johor', 'town']; }),
+  ['Airport departures', "the terminal's drop-off, to fly abroad", { x: DESK.x, y: 0, z: DESK.z, heading: Math.PI / 2 }, 'tracks', 'road'], // (in the box facing east: the kerb on the left, as Malaysia drives)
 ];
 export const teleportEl = document.getElementById('teleport');
 // grouped by region: its tabs, the one you're in (the nearest teleport's) open on opening; the search box finds a place

@@ -9,8 +9,14 @@
 //   default   the region open on opening, at Home, Kuantan home and Melaka
 //   shots     every menu at 1440x900 and 1280x720, and pad.html's places list at phone size (PNG in <out dir>)
 //   country   the basement bay's countries (home's menu): Malaysia the one you're in, Germany and Japan greyed; a click or
-//             Enter on Malaysia and a click on Germany do nothing; countryUrl keeps the page's params; Germany made
-//             clickable reloads the page with ?country=de and the rest, which falls back to Malaysia (not built yet)
+//             Enter on Malaysia and a click on Germany do nothing; countryUrl drops ?at, keeps the rest; Germany made
+//             clickable flies (the flight screen, then the page reloaded with ?country=de and the rest), which falls back
+//             to Malaysia (not built yet)
+//   desk      the airport's departures desk: shut 12 m off its box; in it, engine off, its board opens (not held): a line a
+//             country (flight, city, country, side, status); greyed lines and Malaysia's do nothing (click, Enter, arrows);
+//             Esc closes it for the stop; a line made clickable shows the flight screen ~1.6 s, then reloads with
+//             ?country= set and ?at= dropped (the new page starts at its country's start: Malaysia's, the basement) - and
+//             sends the server what a car swap does; shots at 1440 and 1280
 // SAFE: drive.html only with ?test_drive=1, car pages as /raw?test_drive=1, every non-GET answered here (never sent), the
 // pad relay (:8765, :8766) stubbed; the garage/mechanic/pit/home/depot menus are held open for their shots by a patch
 // to the served loop.js and ui/fuel.js (window.__hold), not by driving into them.
@@ -43,10 +49,10 @@ const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerU
 await new Promise(r => ws.on('open', r));
 let id = 0;
 const pending = new Map(), send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const problems = [], blocked = [], pages = []; // (pages: every drive.html loaded, its query)
+const problems = [], blocked = [], pages = [], pageAt = []; // (pages: every drive.html loaded, its query; pageAt: when)
 const fulfil = (requestId, body, type, code = 200) => send('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: type }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(body).toString('base64') });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const HOLD = { '/js/drive/loop.js': /^(\s*)(garageEl|shopEl|pitEl|homeEl|homeSwap)\.hidden = /gm, '/js/drive/ui/fuel.js': /^(\s*)(depotEl)\.hidden = (?=b\?\.place)/gm };
+const HOLD = { '/js/drive/loop.js': /^(\s*)(garageEl|shopEl|pitEl|homeEl|homeSwap|deskEl)\.hidden = /gm, '/js/drive/ui/fuel.js': /^(\s*)(depotEl)\.hidden = (?=b\?\.place)/gm };
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }
@@ -56,7 +62,7 @@ ws.on('message', async raw => {
   const { requestId, request } = m.params, url = new URL(request.url);
   try {
     if (request.method !== 'GET' && request.method !== 'HEAD') { blocked.push(request.method + ' ' + url.pathname); return fulfil(requestId, '{}', 'application/json'); } // never to the server
-    if (url.host === 'sim-app.test' && url.pathname === '/drive.html') pages.push(url.search);
+    if (url.host === 'sim-app.test' && url.pathname === '/drive.html') pages.push(url.search), pageAt.push(Date.now());
     if (url.host === 'sim-app.test' && (url.pathname === '/drive.html' || url.pathname === '/pad.html' || url.pathname.startsWith('/js/drive/') || url.pathname === '/drive/modules.js' || /^\/js\/johor(\.js|-terrain\.bin)$/.test(url.pathname))) {
       if (url.pathname === '/drive/modules.js') return fulfil(requestId, modulesJs(ROOT), TYPES['.js']);
       const file = path.join(ROOT, url.pathname);
@@ -182,7 +188,7 @@ for (const [name, want] of [['Home', 'city'], ['Kuantan home', 'kuantan'], ['Mel
 }
 
 // shots: every menu at both sizes
-const menus = { garage: '', shop: '', pit: '', home: `document.getElementById('home').hidden = document.getElementById('home-swap').hidden = false`, depot: '', teleport: '__dbg.toggleTeleport()', weather: '__dbg.toggleWeather()',
+const menus = { garage: '', shop: '', pit: '', home: `document.getElementById('home').hidden = document.getElementById('home-swap').hidden = false`, depot: '', desk: '', teleport: '__dbg.toggleTeleport()', weather: '__dbg.toggleWeather()',
   'settings-gfx': `__dbg.toggleSettings(), document.querySelector('#set-tabs [data-tab=gfx]').click()`, 'settings-cam': `__dbg.toggleSettings(), document.querySelector('#set-tabs [data-tab=cam]').click()`,
   'settings-audio': `__dbg.toggleSettings(), document.querySelector('#set-tabs [data-tab=audio]').click()`, 'settings-pad': `__dbg.toggleSettings(), document.querySelector('#set-tabs [data-tab=pad]').click()` };
 const shots = [];
@@ -229,16 +235,80 @@ shots.push(await shot('home-countries-1280'));
 await size(1440, 900); await sleep(300);
 const url = await ev(`[__dbg.countryUrl('de'), __dbg.countryUrl('my', '?car=bmw-m3&at=bay3&test_drive=1&country=de&hour=5')]`);
 ok(url[0] === '?car=x1&test_drive=1&hour=12&season=summer&sky=clear&country=de', `countryUrl('de') keeps this page's params: ${url[0]}`);
-ok(url[1] === '?car=bmw-m3&at=bay3&test_drive=1&country=my&hour=5', `countryUrl('my', ...) replaces ?country=, keeps ?car, ?at, ?test_drive: ${url[1]}`);
+ok(url[1] === '?car=bmw-m3&test_drive=1&country=my&hour=5', `countryUrl('my', ...) replaces ?country=, drops ?at, keeps ?car, ?test_drive, ?hour: ${url[1]}`);
 { // a flight, with Germany made clickable: the page again with ?country=de, everything else kept; not built, so Malaysia
   const n0 = pages.length;
   await ev(`(document.querySelector('#home-countries [data-country="de"]').disabled = false, 0)`);
-  await click('#home-countries [data-country="de"]');
+  await click('#home-countries [data-country="de"]'); await sleep(300);
+  ok(await ev(`!document.getElementById('flight').hidden && document.querySelector('#flight b').textContent === 'DR 202 to Nürburg'`), 'the flight screen: DR 202 to Nürburg');
+  shots.push(await shot('home-flight-1440'));
   for (let i = 0; i < 100 && !/country=de/.test(await ev('location.search').catch(() => '')); i++) await sleep(100); // (the new page, not the old one still up)
   await loaded();
   ok(ready && pages.length === n0 + 1 && pages.at(-1) === '?car=x1&test_drive=1&hour=12&season=summer&sky=clear&country=de', `a click on Germany reloads with ${pages.at(-1)}`);
   ok(await ev('__dbg.country.code') === 'my' && await ev(`document.querySelector('#home-countries .on')?.dataset.country`) === 'my', '?country=de (not built yet) falls back to Malaysia');
   await sleep(2000);
+}
+{ // desk: the departures desk, opened for real (not held) by stopping in its box
+  const tp = await ev(`__dbg.TELEPORTS.findIndex(t => t[0] === 'Airport departures')`);
+  ok(tp === await ev('__dbg.TELEPORTS.length - 1') && await ev(`__dbg.TELEPORTS[${tp}][3] === 'tracks' && __dbg.TELEPORTS[${tp}][4] === 'road'`), `"Airport departures" is the last teleport (${tp}), in the airfield's region and kind`);
+  const desk = () => ev(`({ open: !document.getElementById('desk').hidden, flight: !document.getElementById('flight').hidden, at: __dbg.atDesk(), ign: !!__dbg.carPage.ignition, href: location.href, panel: __dbg.panelOpen, keys: __dbg.keys.size })`);
+  await ev(`(document.querySelectorAll('.menu').forEach(e => e.hidden = true), __dbg.teleport({ ...__dbg.TELEPORTS[${tp}][2], x: __dbg.TELEPORTS[${tp}][2].x + 12 }), 0)`); await sleep(600);
+  let d = await desk();
+  ok(!d.open && !d.at, 'off its box (12 m on): the desk stays shut');
+  await ev(`(__dbg.teleport(__dbg.TELEPORTS[${tp}][2]), 0)`); await sleep(600);
+  d = await desk();
+  ok(d.open && d.at && !d.ign, `in its box, engine off: the board opens (${JSON.stringify({ open: d.open, at: d.at, ignition: d.ign })})`);
+  const rows = await ev(`[...document.querySelectorAll('#desk-board button')].map(b => [b.dataset.country, b.classList.contains('on'), b.disabled, [...b.children].map(c => c.textContent)])`);
+  ok(JSON.stringify(rows.map(r => r[3])) === JSON.stringify([['DR 101', 'Kuala Lumpur', 'Malaysia', 'Left', 'You are here'], ['DR 202', 'Nürburg', 'Germany', 'Right', 'Coming soon'], ['DR 303', 'Tokyo', 'Japan', 'Left', 'Coming soon']]),
+    `the board: ${JSON.stringify(rows.map(r => r[3].join(' | ')))}`);
+  ok(rows[0][0] === 'my' && rows[0][1] && !rows[0][2] && rows.slice(1).every(r => !r[1] && r[2]), 'Malaysia on (you are here), Germany and Japan greyed');
+  for (const [w, h] of [[1440, 900], [1280, 720]]) {
+    await size(w, h); await sleep(400);
+    ok(await ev(`(() => { const r = document.getElementById('desk').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })()`), `desk at ${w}x${h} fits the window`);
+    shots.push(await shot(`desk-open-${w}`));
+  }
+  await size(1440, 900); await sleep(300);
+  const quiet = async what => { const n0 = pages.length, href0 = (await desk()).href; await sleep(800); const s = await desk();
+    ok(pages.length === n0 && s.href === href0 && s.open && !s.flight && !s.panel && !s.keys, `${what}: nothing happens (no flight, no reload, the board still open, no car menu, no key held)`); };
+  await click('#desk-board [data-country="my"]'); await quiet('a click on Malaysia (you are here)');
+  await click('#desk-board [data-country="de"]'); await quiet('a click on greyed Germany');
+  await click('#desk-board [data-country="jp"]'); await quiet('a click on greyed Japan');
+  await ev(`(document.querySelector('#desk-board [data-country="my"]').focus(), 0)`);
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
+  ok(await ev(`document.activeElement.dataset.country`) === 'my', 'ArrowDown from Malaysia: the focus stays (the rest are greyed)');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', windowsVirtualKeyCode: 13 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await quiet('Enter on Malaysia');
+  await ev(`(document.activeElement.blur(), 0)`);
+  await typeKey('Escape', 'Escape'); await sleep(600);
+  d = await desk();
+  ok(!d.open && d.at, 'Esc closes it, and it stays shut for this stop');
+  await ev(`(__dbg.teleport({ ...__dbg.TELEPORTS[${tp}][2], x: __dbg.TELEPORTS[${tp}][2].x + 12 }), 0)`); await sleep(300);
+  await ev(`(__dbg.teleport(__dbg.TELEPORTS[${tp}][2]), 0)`); await sleep(600);
+  ok((await desk()).open, 'out of the box and back: it opens again');
+  // a flight: Japan made clickable, this page's URL given an ?at= (a Malaysian start) - it must go, so Japan's start wins
+  await size(1280, 720); await sleep(300);
+  await ev(`(document.querySelector('#desk-board [data-country="jp"]').disabled = false, history.replaceState(null, '', location.pathname + location.search + '&at=home1'), 0)`);
+  const n0 = pages.length, b0 = blocked.length, t0 = Date.now();
+  await click('#desk-board [data-country="jp"]'); await sleep(300);
+  const f = await ev(`({ on: !document.getElementById('flight').hidden, b: document.querySelector('#flight b').textContent, small: document.querySelector('#flight small').textContent, fits: (r => r.width === innerWidth && r.height === innerHeight)(document.getElementById('flight').getBoundingClientRect()) })`);
+  ok(f.on && f.fits && f.b === 'DR 303 to Tokyo' && f.small === 'Leaving Malaysia…', `the flight screen, full-window: "${f.b}", "${f.small}"`);
+  shots.push(await shot('desk-flight-1280'));
+  for (let i = 0; i < 100 && pages.length === n0; i++) await sleep(50);
+  const took = pageAt[n0] - t0;
+  for (let i = 0; i < 100 && !/country=jp/.test(await ev('location.search').catch(() => '')); i++) await sleep(100);
+  await loaded();
+  ok(ready && pages.length === n0 + 1 && pages.at(-1) === '?car=x1&test_drive=1&hour=12&season=summer&sky=clear&country=jp', `the flight reloads with ${pages.at(-1)} (?at=home1 dropped)`);
+  ok(took >= 1400 && took <= 2600, `the flight screen held ${took} ms before the reload`);
+  ok(await ev('__dbg.country.code') === 'my' && await ev('__dbg.inBasement(__dbg.state.x, __dbg.state.z, __dbg.state.y)'), "?country=jp (not built yet) is Malaysia, started at its start (the basement), not ?at=home1's drive");
+  const flightSent = blocked.slice(b0).sort();
+  await sleep(2000);
+  const b1 = blocked.length;
+  await ev(`(__dbg.swapCar(__dbg.CAR.page, 'basement'), 0)`); // (a car swap's reload, the same car, for what it sends)
+  for (let i = 0; i < 100 && !/at=basement/.test(await ev('location.search').catch(() => '')); i++) await sleep(100); // (the new page, not the old one still up)
+  await loaded();
+  const swapSent = blocked.slice(b1).sort();
+  ok(JSON.stringify(flightSent) === JSON.stringify(swapSent), `the flight sends the server what a car swap does: ${JSON.stringify(flightSent)} / swap ${JSON.stringify(swapSent)} (every non-GET answered here, never sent)`);
+  await size(1440, 900); await sleep(2000);
 }
 const overview = await ev('JSON.stringify(__dbg.mapOverview())');
 await size(852, 393, true);

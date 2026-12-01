@@ -4,7 +4,7 @@ import { keys, resetLook } from './look.js';
 import { audioOn, signal } from '../audio.js';
 import { LIMIT_KEYS, setLimit, frame } from '../carpage/frame.js';
 import { depotEl, setDepotClosed } from '../ui/fuel.js';
-import { garageEl, setGarageClosed, shopEl, setShopClosed, homeEl, setHomeClosed, pitEl, setPitClosed } from '../ui/menus.js';
+import { garageEl, setGarageClosed, shopEl, setShopClosed, homeEl, setHomeClosed, pitEl, setPitClosed, deskEl, setDeskClosed } from '../ui/menus.js';
 import { setPanel, panelOpen } from '../ui/panel.js';
 import { setView, inCar } from '../camera.js';
 import { toggleTeleport, toggleOverview, ovEl, teleportEl, closeTeleport } from '../ui/map.js';
@@ -32,7 +32,7 @@ export function onKey(e) {
   if (LIMIT_KEYS[e.code]) setLimit(...LIMIT_KEYS[e.code]);
   if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') signal.side = e.code === 'ArrowLeft' ? 1 : -1, signal.t = 0;
 }
-// what Esc closes, the top one first: the car menu, the teleport or weather menu, the garage, mechanic or pit menu
+// what Esc closes, the top one first: the car menu, the teleport or weather menu, the garage, mechanic, pit, depot or departures menu
 export function topOpen() {
   if (panelOpen) return () => setPanel(false);
   if (!ovEl.hidden) return () => ovEl.hidden = true;
@@ -44,6 +44,7 @@ export function topOpen() {
   if (!homeEl.hidden) return () => { setHomeClosed(true); homeEl.hidden = true; };
   if (!pitEl.hidden) return () => { setPitClosed(true); pitEl.hidden = true; };
   if (!depotEl.hidden) return () => { setDepotClosed(true); depotEl.hidden = true; };
+  if (!deskEl.hidden) return () => { setDeskClosed(true); deskEl.hidden = true; };
 }
 // C (view), Tab (car menu), ` (teleport), ' (overview map), / (lap timer), \ (time & weather), ] (settings), the arrows (signals, throttle limit), O/P (brake limit) and Space (handbrake) are this
 // page's; the car page never sees them - the M3's uses C itself, and Space is its footbrake. Space still reaches it in

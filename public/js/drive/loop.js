@@ -5,7 +5,7 @@ import { setHD, HD0, steerInput, drift, driftMode, roadGrip, HD, CH, roadMu, wet
 import { gfx, camSet } from './settings.js';
 import { scene, renderer, camera, sun, hemi } from './render.js';
 import { KK, KP, LP, E2, JP, eachNear, onRoad, inBasement, inCarPark, CP, UG, rampY } from './roads/index.js';
-import { state, inUgBay, atHome, homeGarage, inPit, inGarage } from './state.js';
+import { state, inUgBay, atHome, homeGarage, inPit, inGarage, atDesk } from './state.js';
 import { turnFerris } from './world/ferris.js';
 import { surfaceAt, terrainAt } from './world/terrain.js';
 import { ugShell, ugTubes } from './world/basement.js';
@@ -23,7 +23,7 @@ import { carPage, frame, limits } from './carpage/frame.js';
 import { pad } from './input/pad-link.js';
 import { hudAnchor, hole, cssPose, cssScaling, cluster, cssCam, cssRenderer, cssScene } from './render/css3d.js';
 import { atPump, carFuel, fuelPlace, level, fueling, fuelShown, tankUse, setFuelShown, tanks, tankSend, tankerTick, haulBay, showTank, carried, refuel, placeName, fuelName } from './ui/fuel.js';
-import { inShop, setGarageClosed, garageEl, garageClosed, setShopClosed, shopEl, shopClosed, setPitClosed, pitEl, pitClosed, setHomeClosed, homeEl, homeClosed, homeSwap, wasInShop, setWasInShop } from './ui/menus.js';
+import { inShop, setGarageClosed, garageEl, garageClosed, setShopClosed, shopEl, shopClosed, setPitClosed, pitEl, pitClosed, setHomeClosed, homeEl, homeClosed, homeSwap, wasInShop, setWasInShop, deskEl, deskClosed, setDeskClosed } from './ui/menus.js';
 import { panelOpen, clusterH, panelCam, panelAnchor, panelFit } from './ui/panel.js';
 import { setPull, pull, lastRoll, handedBack, setLastRoll, setHandedBack, speedFeel, inCar, camLag } from './camera.js';
 import { drawMap, ovEl, drawOverview } from './ui/map.js';
@@ -199,6 +199,9 @@ renderer.setAnimationLoop(() => {
   if (!home) setHomeClosed(false);
   homeEl.hidden = !home || (bay && carPage.ignition) || homeClosed || panelOpen || Math.abs(state.speed) > 0.6;
   homeSwap.hidden = !bay;
+  const desk = atDesk();
+  if (!desk) setDeskClosed(false);
+  deskEl.hidden = !desk || carPage.ignition || deskClosed || panelOpen || Math.abs(state.speed) > 0.6;
   html?.classList.toggle('drive-pump', pump); // (no element while the car page is between documents)
   html?.classList.toggle('drive-shop', atShop);
   if (wasInShop && !atShop) frame.contentWindow.document.querySelector('.cs-tab[data-tab="service"][aria-selected="true"]')
