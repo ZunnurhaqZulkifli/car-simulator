@@ -54,7 +54,7 @@
   .tank small:empty { display: none; }
   #depot-fuels svg { color: var(--fc); background: color-mix(in srgb, var(--fc) 16%, transparent); fill: currentColor; stroke: none; }
   #depot .svc button.on { box-shadow: 0 0 0 2px var(--fc, #8cc6ff); }
-  #depot .svc button:disabled { opacity: .45; cursor: default; }
+  .svc button:disabled { opacity: .45; cursor: default; } /* (the depot's fuels, a country not built yet) */
   /* every menu (garage, mechanic, pit, home, depot, teleport, time & weather, settings): one dark panel that fits the
      window - its title, Esc pill, tabs and search stay put and .menu-body scrolls under them. Inside: cards (.svc, an icon
      tile, a title and a small grey line), chips (.wx-row, .set-row), pill tabs (.tabs); the cars as photo cards like the
@@ -252,7 +252,7 @@
       <button data-tab="handling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7"/></svg>Handling<small>Suspension, alignment, aero</small></button>
       <button data-tab="dyno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16c3-6 6-9 9-9s3 2 4 3"/></svg>Dyno<small>Power, torque, live data</small></button>
     </div>
-    <div id="home-swap" hidden><h3>Change car</h3><div id="home-cars" class="cars"></div></div>
+    <div id="home-swap" hidden><h3>Change car</h3><div id="home-cars" class="cars"></div><h3>Country</h3><div id="home-countries" class="svc"></div></div>
   </div>
   <button class="menu-leave" data-leave>Leave</button>
 </div>

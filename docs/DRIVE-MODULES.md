@@ -12,6 +12,7 @@ modules are the source now - edit them, not `tools/modular/manifest.mjs` (which 
 - [Shared state: setters](#shared-state-setters)
 - [Adding a car](#adding-a-car)
 - [Adding a road](#adding-a-road)
+- [Countries](#countries)
 - [Adding a module](#adding-a-module)
 - [Debugging](#debugging)
 - [Caching](#caching)
@@ -21,7 +22,7 @@ modules are the source now - edit them, not `tools/modular/manifest.mjs` (which 
 Imports only point down this list (the checker refuses a cycle), and `main.js` imports every module in this order, so
 they run in the order the one script did:
 
-1. **data**: `cars/` (a file per car), `config.js` (the URL's options, the car driven)
+1. **data**: `cars/` (a file per car), `countries/` (the countries), `config.js` (the URL's options, the car driven, the country)
 2. **engine**: `physics/tyres.js`, `settings.js`, `render.js` (renderer, scene, camera)
 3. **roads**: `roads/` (a file per road or group, `roads/index.js` the registry), `state.js` (the car's live state)
 4. **world**: `world/` (everything built along the roads: meshes, lamps, buildings, the land, sites)
@@ -44,7 +45,8 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `cars/registry.js` | 15 | CARS, every drivable car by its key (?car=), and addCar(key, entry), which each car's file registers itself with. |
 | `cars/<slug>.js (18)` | 353 | a file per drivable car, named by its car page: its CARS entry (`addCar(key, {...})`) |
 | `cars/index.js` | 24 | the drivable cars: one import per car file (cars/<page slug>.js), in the order the garage lists them and the basement parks them; PARKED. |
-| `config.js` | 11 | what the page was opened with (?car=, ?test_drive=1, ?at=) and the car it drives (CAR); starts the Genting and Johor lands' downloads. |
+| `countries/index.js` | 19 | the countries (COUNTRIES): one per page load, picked by ?country= (config.js: country); a flight to another is the page reloaded in it (countryUrl). |
+| `config.js` | 13 | what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=), the car it drives (CAR) and the country (country); starts the Genting and Johor lands' downloads. |
 | `physics/tyres.js` | 204 | the car's tyres and steering: grip by weather and tune, the bicycle model (step) and drift mode's slide; steering self-checks. |
 | `settings.js` | 24 | Settings kept by this browser: graphics (gfx), camera (camSet), this page's own sound volumes (vol). |
 | `render.js` | 74 | the WebGL renderer, its tone mapping, the scene, camera, sky reflections and the two lights; texture quality. |
@@ -125,7 +127,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `render/css3d.js` | 31 | the CSS3D layer under the WebGL canvas that draws the car page as the cluster, and the HUD anchor. |
 | `ui/panel.js` | 44 | the car menu (Tab): the car page over the view at 1:1 (setPanel, panelOpen). |
 | `ui/fuel.js` | 144 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
-| `ui/menus.js` | 64 | the garage, mechanic, home and pit menus: their car lists, swapCar, when each opens. |
+| `ui/menus.js` | 70 | the garage, mechanic, home and pit menus: their car lists, swapCar, home's countries, when each opens. |
 | `camera.js` | 82 | the view: in-car or chase (setView), the windows tinted from inside, the sense of speed (FOV, lag), the wind's sound. |
 | `ui/map.js` | 363 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
 | `ui/timers.js` | 108 | the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. |
@@ -152,8 +154,8 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `input/keyboard.js` | 76 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 285 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
-| `main.js` | 83 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8538 | (130 files) |
+| `main.js` | 84 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
+| | 8566 | (131 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -248,8 +250,24 @@ every region by its name or line (typing there drives nothing: `menuKey` in `inp
 Every menu in drive.html is one `.menu`: `<h2>`, an optional `<p>`, optional header extras (`.tabs` of pill buttons, a
 `type=search` input), then a `.menu-body` that scrolls (the wheel scrolls it: `input/look.js` turns the camera only
 outside a menu) and the `.menu-leave` Esc pill last. Inside: `.svc` card grids (a button with an `<svg>` icon tile, a
-title and a `<small>` line; `--kc` colours the tile), `.cars` photo cards, `.wx-row` / `.set-row` chip rows, `<h3>`
+title and a `<small>` line; `--kc` colours the tile, `disabled` greys it), `.cars` photo cards, `.wx-row` / `.set-row` chip rows, `<h3>`
 section heads, `.tank` gauges. A new menu needs no CSS of its own; it joins `topOpen()` (`input/keyboard.js`) for Esc.
+
+## Countries
+
+The world is split by country, one per page load: `?country=<code>`, read once by `config.js` (`country`, the
+`COUNTRIES` entry; `__dbg.country`), a missing or unknown code - or one not built yet - giving Malaysia. A country is
+an entry in `countries/index.js`: `code`, `name`, `label` (its card's tile), `start` (the `?at=` a drive starts at
+without one: `state.js`), `tz` (its clock's zone) and `world` (what it loads). Malaysia (`my`) is today's whole world
+(`world: 'all'`: every road and world module `main.js` imports; `start: 'basement'`, the car's own bay; `tz` isn't read
+yet - Live weather keeps the Nordschleife's clock and sky, `weather/sky.js`, till the Ring moves). Germany (`de`) and
+Japan (`jp`) are listed with `soon: true`: greyed in the picker, never loaded.
+
+The picker is home's menu in a basement bay (park, switch off): **Country** under **Change car**, a `.svc` card per
+country - the one you're in `.on`, the rest greyed till built. Another country is a flight: `location.search =
+countryUrl(code)` (the page's own query with `?country=` set, `?car`, `?at`, `?test_drive` and the rest kept; the
+airport desk will fly with the same call), the page reloading like a car swap. Germany plugs in here: its entry without
+`soon`, and the roads and world modules it loads. `node tools/menus/probe.mjs` checks the picker.
 
 ## Adding a module
 

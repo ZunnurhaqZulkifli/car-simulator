@@ -8,6 +8,9 @@
 //   click     a card in each region, clicked with the mouse, lands on TELEPORTS[n]; the pad's { teleport: n } too
 //   default   the region open on opening, at Home, Kuantan home and Melaka
 //   shots     every menu at 1440x900 and 1280x720, and pad.html's places list at phone size (PNG in <out dir>)
+//   country   the basement bay's countries (home's menu): Malaysia the one you're in, Germany and Japan greyed; a click or
+//             Enter on Malaysia and a click on Germany do nothing; countryUrl keeps the page's params; Germany made
+//             clickable reloads the page with ?country=de and the rest, which falls back to Malaysia (not built yet)
 // SAFE: drive.html only with ?test_drive=1, car pages as /raw?test_drive=1, every non-GET answered here (never sent), the
 // pad relay (:8765, :8766) stubbed; the garage/mechanic/pit/home/depot menus are held open for their shots by a patch
 // to the served loop.js and ui/fuel.js (window.__hold), not by driving into them.
@@ -40,7 +43,7 @@ const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerU
 await new Promise(r => ws.on('open', r));
 let id = 0;
 const pending = new Map(), send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const problems = [], blocked = [];
+const problems = [], blocked = [], pages = []; // (pages: every drive.html loaded, its query)
 const fulfil = (requestId, body, type, code = 200) => send('Fetch.fulfillRequest', { requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: type }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(body).toString('base64') });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const HOLD = { '/js/drive/loop.js': /^(\s*)(garageEl|shopEl|pitEl|homeEl|homeSwap)\.hidden = /gm, '/js/drive/ui/fuel.js': /^(\s*)(depotEl)\.hidden = (?=b\?\.place)/gm };
@@ -53,6 +56,7 @@ ws.on('message', async raw => {
   const { requestId, request } = m.params, url = new URL(request.url);
   try {
     if (request.method !== 'GET' && request.method !== 'HEAD') { blocked.push(request.method + ' ' + url.pathname); return fulfil(requestId, '{}', 'application/json'); } // never to the server
+    if (url.host === 'sim-app.test' && url.pathname === '/drive.html') pages.push(url.search);
     if (url.host === 'sim-app.test' && (url.pathname === '/drive.html' || url.pathname === '/pad.html' || url.pathname.startsWith('/js/drive/') || url.pathname === '/drive/modules.js' || /^\/js\/johor(\.js|-terrain\.bin)$/.test(url.pathname))) {
       if (url.pathname === '/drive/modules.js') return fulfil(requestId, modulesJs(ROOT), TYPES['.js']);
       const file = path.join(ROOT, url.pathname);
@@ -83,7 +87,8 @@ const pos = () => ev(`({ x: __dbg.state.x, z: __dbg.state.z, keys: __dbg.keys.si
 await size(1440, 900);
 await send('Page.navigate', { url: 'http://sim-app.test/drive.html?car=x1&test_drive=1&hour=12&season=summer&sky=clear' });
 let ready = false;
-for (let i = 0; i < 120 && !ready; i++) { await sleep(500); ready = await ev('!!window.__dbg && !!document.querySelector("iframe")?.contentWindow?.CarTune?.on').catch(() => false); }
+const loaded = async () => { ready = false; for (let i = 0; i < 120 && !ready; i++) { await sleep(500); ready = await ev('!!window.__dbg && !!document.querySelector("iframe")?.contentWindow?.CarTune?.on').catch(() => false); } };
+await loaded();
 if (!ready) { console.log('NOT READY', problems); quit(); process.exit(1); }
 await sleep(4000);
 
@@ -198,6 +203,43 @@ await ev('(window.__hold = false, 0)');
 await ev(`(__dbg.toggleOverview(), 0)`); await sleep(500); shots.push(await shot('overview-1280')); await ev(`(__dbg.toggleOverview(), 0)`);
 
 // the pad: its places list, grouped, at phone size (landscape), fed the drive page's own overview
+// country: the bay's countries in home's menu (held open), then a flight
+await size(1440, 900); await sleep(300);
+await ev(`(window.__hold = true, document.querySelectorAll('.menu').forEach(e => e.hidden = true), document.getElementById('home').hidden = document.getElementById('home-swap').hidden = false, document.getElementById('home-countries').scrollIntoView({ block: 'center' }), 0)`); await sleep(350);
+const cards = await ev(`[...document.querySelectorAll('#home-countries button')].map(b => [b.dataset.country, b.classList.contains('on'), b.disabled, b.textContent])`);
+ok(await ev('__dbg.country.code') === 'my' && await ev('__dbg.country === __dbg.COUNTRIES.my'), `no ?country=: the country is Malaysia (__dbg.country ${await ev('__dbg.country.name')})`);
+ok(JSON.stringify(cards.map(c => c[0])) === '["my","de","jp"]', `three cards: ${JSON.stringify(cards.map(c => c[3]))}`);
+ok(cards[0][1] && !cards[0][2] && /You are here/.test(cards[0][3]), 'Malaysia: on, enabled, "You are here"');
+ok(cards.slice(1).every(c => !c[1] && c[2] && /Coming soon/.test(c[3])), 'Germany, Japan: disabled, "Coming soon"');
+shots.push(await shot('home-countries-1440'));
+const still = async (what, n0, href0) => { await sleep(800); const s = await ev(`({ href: location.href, home: !document.getElementById('home').hidden, panel: __dbg.panelOpen, keys: __dbg.keys.size })`);
+  ok(pages.length === n0 && s.href === href0 && s.home && !s.panel && !s.keys, `${what}: nothing happens (no reload, home's menu still open, no car menu, no key held)`); };
+{
+  const n0 = pages.length, href0 = await ev('location.href');
+  await click('#home-countries [data-country="my"]'); await still('a click on Malaysia', n0, href0);
+  await click('#home-countries [data-country="de"]'); await still('a click on greyed Germany', n0, href0);
+  await ev(`(document.querySelector('#home-countries [data-country="my"]').focus(), 0)`);
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  ok(await ev(`document.activeElement.dataset.country`) === 'my', 'ArrowRight from Malaysia: the focus stays (Germany is greyed)');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', windowsVirtualKeyCode: 13 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await still('Enter on Malaysia', n0, href0);
+}
+await size(1280, 720); await sleep(300); await ev(`(document.getElementById('home-countries').scrollIntoView({ block: 'center' }), 0)`); await sleep(200);
+shots.push(await shot('home-countries-1280'));
+await size(1440, 900); await sleep(300);
+const url = await ev(`[__dbg.countryUrl('de'), __dbg.countryUrl('my', '?car=bmw-m3&at=bay3&test_drive=1&country=de&hour=5')]`);
+ok(url[0] === '?car=x1&test_drive=1&hour=12&season=summer&sky=clear&country=de', `countryUrl('de') keeps this page's params: ${url[0]}`);
+ok(url[1] === '?car=bmw-m3&at=bay3&test_drive=1&country=my&hour=5', `countryUrl('my', ...) replaces ?country=, keeps ?car, ?at, ?test_drive: ${url[1]}`);
+{ // a flight, with Germany made clickable: the page again with ?country=de, everything else kept; not built, so Malaysia
+  const n0 = pages.length;
+  await ev(`(document.querySelector('#home-countries [data-country="de"]').disabled = false, 0)`);
+  await click('#home-countries [data-country="de"]');
+  for (let i = 0; i < 100 && !/country=de/.test(await ev('location.search').catch(() => '')); i++) await sleep(100); // (the new page, not the old one still up)
+  await loaded();
+  ok(ready && pages.length === n0 + 1 && pages.at(-1) === '?car=x1&test_drive=1&hour=12&season=summer&sky=clear&country=de', `a click on Germany reloads with ${pages.at(-1)}`);
+  ok(await ev('__dbg.country.code') === 'my' && await ev(`document.querySelector('#home-countries .on')?.dataset.country`) === 'my', '?country=de (not built yet) falls back to Malaysia');
+  await sleep(2000);
+}
 const overview = await ev('JSON.stringify(__dbg.mapOverview())');
 await size(852, 393, true);
 await send('Page.navigate', { url: 'http://sim-app.test/pad.html' }); await sleep(2500);

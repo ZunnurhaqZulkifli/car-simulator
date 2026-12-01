@@ -1,6 +1,7 @@
-// ui/menus.js - the garage, mechanic, home and pit menus: their car lists, swapCar, when each opens. Uses: cars, config, state, ui/panel, world.
+// ui/menus.js - the garage, mechanic, home and pit menus: their car lists, swapCar, home's countries, when each opens. Uses: cars, countries, config, state, ui/panel, world.
 import { CARS } from '../cars/index.js';
-import { CAR, query } from '../config.js';
+import { COUNTRIES, countryUrl } from '../countries/index.js';
+import { CAR, query, country } from '../config.js';
 import { startBay, inBay, atHome, inSite, startUg, inPit } from '../state.js';
 import { SHOPS } from '../world/workshops.js';
 import { setPanel } from './panel.js';
@@ -39,13 +40,18 @@ shopEl.addEventListener('click', e => {
 });
 export const inShop = () => SHOPS.some(p => inSite(p, 4, 5));
 // home's garage, and its basement's bays with the engine off: the mechanic's tabs and the house's fuel tank (atPump);
-// in a bay the car list too (closed in the bay a swap started in)
+// in a bay the car list and the countries too (closed in the bay a swap started in). Another country is a flight: the
+// page again with ?country=, the car and the rest kept; the one you're in does nothing, one not built yet is greyed
 export const homeEl = document.getElementById('home'), homeSwap = document.getElementById('home-swap');
+document.getElementById('home-countries').innerHTML = Object.values(COUNTRIES).map(c => `<button data-country="${c.code}"${c === country ? ' class="on"' : ''}${c.soon ? ' disabled' : ''}>`
+  + `<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" stroke="none">${c.label}</text></svg>`
+  + `${c.name}<small>${c === country ? 'You are here' : c.soon ? 'Coming soon' : 'Fly there'}</small></button>`).join('');
 export let homeClosed = !!startUg; export const setHomeClosed = v => (homeClosed = v);
 homeEl.addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (!b || b.dataset.car === CAR.page) return;
+  if (!b || b.disabled || b.dataset.car === CAR.page || b.dataset.country === country.code) return;
   if (b.dataset.car) return swapCar(b.dataset.car, 'basement');
+  if (b.dataset.country) return location.search = countryUrl(b.dataset.country);
   homeClosed = true;
   homeEl.hidden = true;
   if (b.dataset.tab) setPanel(true, b.dataset.tab);
