@@ -3,6 +3,9 @@
 // and down the next to the level below - and the same back up - in the chase view and from the seat (the car set along
 // the path each frame, 0.25 m a frame). Each frame the outdoors is left out, it's drawn again with everything and the
 // two compared pixel for pixel (any difference: exit 1); every 350 ms a screenshot (<out>/<view>-<way>-<frame>.jpg).
+// The car smokes all the way, as the page makes it - exhaust puffs, fumes off the engine's lid, tyre smoke at a rear
+// wheel - so its smoke is there to be left out (a run where one of the three is never in a compared frame's view: exit
+// 1); and everything in INDOORS has to be one of the scene's own children, as drawWorld looks for it (strays: exit 1).
 // On a page without drawWorld (master before it) it records the draw calls and the screenshots only, to set beside.
 // Headless Chrome (--mute-audio, a fresh profile, killed on exit), ROOT's drive.html + js/drive/** (default this
 // checkout's public/), the rest from http://sim-app.test; ?test_drive=1, every non-GET answered here (never sent), the
@@ -72,6 +75,8 @@ for (let i = 0; i < 160 && !ready; i++) { await sleep(500); ready = await ev('!!
 if (!ready) { console.log('NOT READY', problems); process.exit(1); }
 await sleep(6000);
 const result = { hide: await ev('typeof __dbg.drawWorld === "function"'), seqs: {} };
+// what's in INDOORS but not a child of the scene (the trailer of a car without one aside), counted by kind
+result.strays = result.hide ? await ev(`(() => { const g = __dbg, n = {}; for (const o of g.INDOORS) if (o.parent !== g.scene && (o !== g.trailer || g.rig)) { const k = o.type ?? '{' + Object.keys(o) + '}'; n[k] = (n[k] || 0) + 1; } return n; })()`) : {};
 result.bay = await ev(`new Promise(res => setTimeout(() => res({ calls: __dbg.renderer.info.render.calls, tris: __dbg.renderer.info.render.triangles, programs: __dbg.renderer.info.programs.length, hidden: __dbg.seesOut ? !__dbg.seesOut() : null }), 300))`);
 // the path, as [x, z, heading] every 0.25 m: down from the drive through the garage, the first ramp, round onto the top
 // level, up it, round onto the next ramp, down it, round onto the level below; up is the same backwards
@@ -84,6 +89,20 @@ await ev(`(() => {
   window.__paths = { down: head(pts), up: head(pts.slice().reverse()) };
   const gl = g.renderer.getContext(), a = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4), b = new Uint8Array(a.length);
   const read = px => gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const pools = [g.puffs, g.fumes, g.tyreSmoke], view = new g.THREE.Frustum(), m = new g.THREE.Matrix4();
+  const shown = () => { // how many of each pool's sprites are showing in the camera's view
+    g.camera.updateMatrixWorld();
+    view.setFromProjectionMatrix(m.multiplyMatrices(g.camera.projectionMatrix, g.camera.matrixWorldInverse), g.THREE.WebGLCoordinateSystem, g.camera.reversedDepth);
+    return pools.map(l => l.reduce((n, p) => n + (p.s.visible && view.containsPoint(p.s.position)), 0));
+  };
+  const smoke = i => { // every 4th frame, thin (the view stays clear to compare): a puff out of the exhaust, a fume off the lid (as the blown engine's trickle), a tyre's puff (as fx/skids.js tyres lays one)
+    if (i % 4) return;
+    g.puffOut(1, 0x1a1a1a, 3.5, 0.2);
+    g.fume(g.ENGINE.x, g.ENGINE.y + 0.03, g.ENGINE.z, 0, 0.8, 0, 3, 0.3, 1.6, 0x84878d, 0.2, false, -0.25, 0.6);
+    const q = g.tyreSmoke[i / 4 % g.tyreSmoke.length];
+    g.wheels.find(w => w.position.z <= 0).getWorldPosition(q.s.position);
+    q.vel.set(0, 0.5, 0); q.age = 0; q.alpha = 0.2;
+  };
   window.__beforeFrame = () => { // (the frame just drawn: what it left out, then drawn both ways and compared; then the car on along the path)
     const D = window.__drive; if (!D || D.i > D.path.length) return;
     if (D.i > 0) {
@@ -95,14 +114,16 @@ await ev(`(() => {
           g.drawWorld(); f.calls = g.renderer.info.render.calls; read(b);
           let px = 0; for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2] || a[k + 3] !== b[k + 3]) px++;
           f.diff = px;
+          f.smoke = shown();
         }
       }
       D.rec.push(f);
     }
-    if (D.i < D.path.length) { const [x, z, h] = D.path[D.i]; g.state.x = x; g.state.z = z; g.state.heading = h; }
+    if (D.i < D.path.length) { const [x, z, h] = D.path[D.i]; g.state.x = x; g.state.z = z; g.state.heading = h; smoke(D.i); }
     D.i++;
   };
   return 0; })()`);
+const SMOKE = ['puffs', 'fumes', 'tyres'];
 for (const view of ['chase', 'incar']) for (const way of ['down', 'up']) {
   const key = view + '-' + way;
   await ev(`(() => { const g = __dbg, [x, z, h] = __paths.${way}[0]; g.setView(${view === 'incar'}); g.teleport({ x, y: ${way === 'down' ? 0 : '-2 * g.UG.h'}, z, heading: h }); return 0; })()`);
@@ -121,13 +142,15 @@ for (const view of ['chase', 'incar']) for (const way of ['down', 'up']) {
   const hid = rec.filter(f => f.hidden), avg = (l, k) => l.length ? Math.round(l.reduce((s, f) => s + f[k], 0) / l.length) : null;
   result.seqs[key] = { frames: rec.length, hidden: hid.length, diffFrames: hid.filter(f => f.diff).length, maxDiff: Math.max(0, ...hid.map(f => f.diff)),
     callsHidden: avg(hid, 'calls'), callsFull: avg(hid, 'full'), callsShown: avg(rec.filter(f => !f.hidden), 'calls'),
+    smoke: Object.fromEntries(SMOKE.map((k, n) => [k, hid.filter(f => f.smoke?.[n]).length])), // the hidden frames with each in view
     switches: rec.reduce((n, f, i) => n + (i > 0 && !!f.hidden !== !!rec[i - 1].hidden), 0), firstDiff: hid.find(f => f.diff) ?? null,
     track: rec.filter((f, i) => i % 20 === 0).map(f => `${f.i}:${f.y}${f.hidden ? 'H' : ''}`).join(' ') };
 }
 result.programs = await ev('__dbg.renderer.info.programs.length');
 result.problems = problems;
+result.blind = result.hide ? SMOKE.filter(k => !Object.values(result.seqs).some(s => s.smoke[k])) : []; // smoke no compared frame had in view
 fs.writeFileSync(path.join(OUT, 'hide.json'), JSON.stringify(result, null, 1));
-const bad = result.hide && Object.values(result.seqs).some(s => s.diffFrames);
+const bad = result.hide && (Object.values(result.seqs).some(s => s.diffFrames) || Object.keys(result.strays).length || result.blind.length);
 console.log(JSON.stringify({ ok: !bad && !problems.length, ...result }, null, 1));
 quit();
 process.exit(bad || problems.length ? 1 : 0);
