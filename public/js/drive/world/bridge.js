@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { BR, nearestSample } from '../roads/index.js';
-import { setBatch, strip, solid } from './build.js';
+import { setBatch, strip, solid, setPiece } from './build.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the bridge: parapets along its pavements once it's off the ground, the deck's edges and underside, and piers every
 // ~21 m - two columns under a cap - none on the autobahn's carriageways or the on-ramp, one in the median
 {

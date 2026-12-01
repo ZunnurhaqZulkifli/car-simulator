@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { scene } from '../render.js';
 import { RW } from '../roads/index.js';
-import { strip, paint, endBatch } from './build.js';
+import { strip, paint, endBatch, setPiece } from './build.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the runway: asphalt, paler shoulders, white edges, a dashed centre line, piano keys at the thresholds, the aiming
 // point's bars 400 m in from each end, and its numbers, upright for the way in at each end
 strip(RW, -22.5, 0.011, 22.5, 0.011, 0x333336);

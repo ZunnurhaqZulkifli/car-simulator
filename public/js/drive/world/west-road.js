@@ -1,10 +1,11 @@
 // world/west-road.js - the west road built. Uses: roads, world/build, world/road-meshes, world/stations, world/workshops, three.
 import * as THREE from 'three';
 import { W, XW, WS, NW } from '../roads/index.js';
-import { opens, spot, batch, setBatch, strip, paint, dashed, endBatch } from './build.js';
+import { opens, spot, batch, setBatch, strip, paint, dashed, endBatch, setPiece } from './build.js';
 import { sideSpots, bayJoins } from './road-meshes.js';
 import { fuelStation, away } from './stations.js';
 import { workshop } from './workshops.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the west road: the highway's asphalt, double centre line, dashed lane lines, edges, gravel shoulders and rails (open
 // at its roadside stations, and clear of the autobahn and the city at its ends); the autobahn's as the oval's, its
 // rails open along the service area (fuel, then a workshop 120 m on, each side); and between, the asphalt widening and

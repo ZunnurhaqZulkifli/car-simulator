@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { VIL, CR, VL, SL, onRoad } from '../roads/index.js';
-import { solid } from './build.js';
+import { solid, setPiece } from './build.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the village's buildings, the same every drive (a seeded random): stone houses along its lanes, one or two
 // storeys, each turned to face its lane with a door and small windows front and back, a chimney and a gabled roof of
 // old tiles or slate; the church on the square's far side from the road, its bell tower by the south lane; the

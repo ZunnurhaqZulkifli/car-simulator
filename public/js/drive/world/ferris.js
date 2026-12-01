@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { MID, X2, Z2 } from '../roads/index.js';
-import { solid } from './build.js';
+import { solid, setPiece } from './build.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // Midtown's big wheel, in its park by the bridge: 110 m across on two pairs of legs, its axle 62 m up and along x (it
 // faces the autobahn), 36 gondolas that hang level as it turns once every 15 minutes (turnFerris, each frame)
 export const [ferrisX, ferrisZ] = MID.bend((X2[4] + X2[5]) / 2, (Z2[1] + Z2[2]) / 2); // (its park's middle, bent)

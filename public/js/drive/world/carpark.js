@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
 import { CP, CP_RAMPS } from '../roads/index.js';
-import { batch, solid, setBatch, strip, endBatch } from './build.js';
+import { batch, solid, setBatch, strip, endBatch, setPiece } from './build.js';
 import { POOLS, GLOWS, roadPool, lampPost } from './lamps.js';
+setPiece('core'); // (world/build: the piece it's built in)
 // the car parks' concrete (the multi-storey's and the basement's): a box w x bh x d standing on y at (x, z), merged with
 // the strips by colour; a wall 25 cm thick along x or z, standing on y, solid all the way up
 export const deckBox = (w, bh, d, x, y, z, color) => {
