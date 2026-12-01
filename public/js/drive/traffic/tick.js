@@ -52,7 +52,7 @@ export function trafficTick(dt) {
     if (far && ((trafficN + Math.floor(n.at.x / 2000) * 7 + Math.floor(n.at.z / 2000) * 3) % farEvery + farEvery) % farEvery) continue;
     const step = n.owe;
     n.owe = 0; n.step = step;
-    const r = n.r, N = r.N, i = Math.min(Math.floor(n.s), N - 1), lanes = laneSet(n.row, r, i);
+    const r = n.r, N = r.N, i = Math.min(Math.floor(n.s), N - 1), lanes = laneSet(n.row, r, i), sd = n.d * r.keep; // (sd: its lanes' side of the centre line, 1 left)
     let gap = Infinity, lv = 0; // the next car in its lane, or yours: how far to its back (m), how fast it goes
     const list = on.get(r), Lc = list.length, see = Math.max(150, n.v * 6); // (from just behind it, the way it goes, until 150 m on - 6 s when fast)
     for (let c = -2; c < Lc; c++) {
@@ -126,23 +126,23 @@ export function trafficTick(dt) {
     const v0 = Math.max(0.1, Math.min(n.v0, vmaxOf(r, n.d)[i], cap)), want = 3 + n.v * 1.4 + n.v * (n.v - lv) / 4.4;
     n.v = Math.max(0, n.v + Math.max(-9, Math.max(1.6, n.v0 / 25) * (1 - (n.v / v0) ** 4 - (gap < Infinity ? (Math.max(want, 0) / Math.max(gap, 0.5)) ** 2 : 0))) * step);
     if (n.v > cap) n.v = Math.max(cap, n.v - 3.5 * step); // (braking for the turn)
-    // flashed by a faster car close behind in its lane, on a road of lanes: it moves over - left if it can, never into
-    // your lane - and stays there a while
+    // flashed by a faster car close behind in its lane, on a road of lanes: it moves over - to its kept side (a slower lane)
+    // if it can, never into your lane - and stays there a while
     if ((n.yieldT -= step) < 0 && flashing && lanes.length > 1 && f < -4 && f > -160 && Math.abs(rx * fz - rz * fx) < 1.9 && Math.abs((state.y || 0) - n.at.y) < 2
       && Math.cos(state.heading - n.heading) > 0.9 && state.speed > Math.max(n.v + 2, 60 / 3.6)) {
-      const po = (state.x - r.P[i].x) * r.L[i].x + (state.z - r.P[i].z) * r.L[i].z, k = [n.k + 1, n.k - 1].find(k => k >= 0 && k < lanes.length && Math.abs(n.d * lanes[k] - po) > 2.2 && free(n, n.d * lanes[k], 15, 30));
+      const po = (state.x - r.P[i].x) * r.L[i].x + (state.z - r.P[i].z) * r.L[i].z, k = [n.k + 1, n.k - 1].find(k => k >= 0 && k < lanes.length && Math.abs(sd * lanes[k] - po) > 2.2 && free(n, sd * lanes[k], 15, 30));
       if (k !== undefined) n.k = k, n.look = n.yieldT = 8;
     }
     // out into the faster lane past a slower car, back in once clear - each move once it's in its lane (not swerving
     // back halfway), back in only where the lane's clear past where it would pull out again; none with a move ahead
-    if (lanes.length > 1 && !n.next && (n.look -= step) < 0 && Math.abs(n.o - n.d * lanes[Math.min(n.k, lanes.length - 1)]) < 0.2) {
+    if (lanes.length > 1 && !n.next && (n.look -= step) < 0 && Math.abs(n.o - sd * lanes[Math.min(n.k, lanes.length - 1)]) < 0.2) {
       n.look = 1;
       const pass = Math.max(45, n.v * 3);
-      if (gap < pass && lv < n.v0 - 3 && n.k > 0 && free(n, n.d * lanes[n.k - 1], 15, 35)) n.k--;
-      else if (n.k < Math.min(n.k0, lanes.length - 1) && gap > 60 && free(n, n.d * lanes[n.k + 1], 25, pass + 20)) n.k++;
+      if (gap < pass && lv < n.v0 - 3 && n.k > 0 && free(n, sd * lanes[n.k - 1], 15, 35)) n.k--;
+      else if (n.k < Math.min(n.k0, lanes.length - 1) && gap > 60 && free(n, sd * lanes[n.k + 1], 25, pass + 20)) n.k++;
     }
     const o0 = n.o, side = Math.min(1.5, 0.1 + n.v * 0.12) * step; // (sideways no faster than it steers at its speed)
-    n.o += THREE.MathUtils.clamp(n.d * lanes[Math.min(n.k, lanes.length - 1)] - n.o, -side, side);
+    n.o += THREE.MathUtils.clamp(sd * lanes[Math.min(n.k, lanes.length - 1)] - n.o, -side, side);
     const s0 = n.s;
     n.s += n.d * n.v * step / 3;
     if (r.curve.closed) n.s = (n.s + N) % N;

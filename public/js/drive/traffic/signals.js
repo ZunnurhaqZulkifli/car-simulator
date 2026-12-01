@@ -52,7 +52,7 @@ export let sigDirty = true;
       const clearOf = ([x, z]) => { let m = Infinity; eachNear(x, z, 1, (q, j) => { if (others.includes(q)) m = Math.min(m, Math.hypot(q.P[j].x - x, q.P[j].z - z)); }); return m; };
       let z = 0, D = 0;
       for (let t = 1; t <= 10; t++) { const g = gap(at(t)); if (zebra(at(t))) z = t; else if (g >= 14.5 || (z && g < 11.5)) break; }
-      for (let t = Math.max(3, d > 0 ? z : z + 1); t <= 12 && !D; t++) if ([0, d * (maxLane(r, at(t)) + 1.75)].every(o => clearOf(lanePos(r, at(t), o)) > 6.5)) D = 3 * t + 0.5;
+      for (let t = Math.max(3, d > 0 ? z : z + 1); t <= 12 && !D; t++) if ([0, r.keep * d * (maxLane(r, at(t)) + 1.75)].every(o => clearOf(lanePos(r, at(t), o)) > 6.5)) D = 3 * t + 0.5;
       D ||= 9.5;
       const stop = r.curve.closed ? ((s0 - d * D / 3) % r.N + r.N) % r.N : Math.min(Math.max(s0 - d * D / 3, 0), r.N - 0.01);
       legs.push({ r, d, s: s0, stop, D, h: dirOf(r, Math.floor(stop), d), p: 0, J: null, thru: !ends(r, s0), box: 0 });
@@ -71,10 +71,10 @@ export let sigDirty = true;
   }
   for (const r of trafficOf.keys()) for (const d in r.sg || {}) r.sg[d].sort((a, b) => a.stop - b.stop); // (each road's lines each way, in order)
 }
-// drawn: each leg's pole at the left of its stop line, its head facing the traffic coming in and - where a leg comes in
-// opposite - one back to back with it for that one (across the junction on its right); a leg with none opposite gets
-// a pole across the junction on its right too. The lamps lit by colour, never lights; at night a glow over each lit
-// one (additive points), seen from in front. And the stop lines
+// drawn: each leg's pole on its kept side of its stop line (the left, keeping left), its head facing the traffic coming in
+// and - where a leg comes in opposite - one back to back with it for that one (across the junction, on its far side); a
+// leg with none opposite gets a pole across the junction on its far side too. The lamps lit by colour, never lights; at
+// night a glow over each lit one (additive points), seen from in front. And the stop lines
 export const SIG_LAMP = [[1, 0.12, 0.06], [1, 0.6, 0.04], [0.1, 1, 0.42]].map(c => new THREE.Color(...c)), SIG_OFF = SIG_LAMP.map(c => c.clone().multiplyScalar(0.07)); // red, amber, green
 export const sigHeads = []; // [x, y, z, yaw, J, phase]
 export const sigLamps = [3.36, 3.05, 2.74]; // each lamp's height: red, amber, green
@@ -83,26 +83,26 @@ export let sigPoles, sigHousings, sigLit, sigGlow;
   const poles = [], lines = [], m = new THREE.Matrix4();
   const at = (r, s, o) => { const i = Math.min(Math.floor(s), r.N - 1), t = s - i, a = r.P[i], b = r.P[i + 1], L = r.L[i]; return [a.x + (b.x - a.x) * t + L.x * o, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t + L.z * o]; };
   const out = r => STREETS.includes(r) ? 5.6 : maxLane(r, 0) + 3.4; // (on the pavement, or the verge)
-  const clear = (x, y, z) => { let ok = true; eachNear(x, z, 1, (r, i) => { const row = ok && trafficOf.get(r); if (row && i <= r.N && Math.abs(r.P[i].y - y) < 3) for (const w of waysOf(r)) for (const l of laneSet(row, r, Math.min(i, r.N - 1))) if (Math.hypot(r.P[i].x + r.L[i].x * w * l - x, r.P[i].z + r.L[i].z * w * l - z) < 3) ok = false; }); return ok; };
+  const clear = (x, y, z) => { let ok = true; eachNear(x, z, 1, (r, i) => { const row = ok && trafficOf.get(r); if (row && i <= r.N && Math.abs(r.P[i].y - y) < 3) for (const w of waysOf(r)) for (const l of laneSet(row, r, Math.min(i, r.N - 1))) if (Math.hypot(r.P[i].x + r.L[i].x * r.keep * w * l - x, r.P[i].z + r.L[i].z * r.keep * w * l - z) < 3) ok = false; }); return ok; };
   const spot = ([x, y, z], [px, pz]) => { for (let k = 0; k <= 3; k++) if (clear(x + px * k, y, z + pz * k)) return [x + px * k, y, z + pz * k]; return null; }; // (nudged out up to 3 m till it's 3 m from every lane - or none)
   const faced = new Set(); // (the legs with a head facing them)
   for (const J of SIGNALS) for (const l of J.legs) {
-    const { r, d, stop, h } = l, yaw = Math.atan2(-h[0], -h[1]), L = r.L[Math.min(Math.floor(stop), r.N - 1)], o = J.legs.find(g => g !== l && g.p === l.p && g.h[0] * h[0] + g.h[1] * h[1] < -0.6);
-    const p = spot(at(r, stop, d * out(r)), [d * L.x, d * L.z]);
+    const { r, d, stop, h } = l, e = r.keep * d, yaw = Math.atan2(-h[0], -h[1]), L = r.L[Math.min(Math.floor(stop), r.N - 1)], o = J.legs.find(g => g !== l && g.p === l.p && g.h[0] * h[0] + g.h[1] * h[1] < -0.6);
+    const p = spot(at(r, stop, e * out(r)), [e * L.x, e * L.z]);
     if (p) {
       poles.push(p);
       sigHeads.push([p[0] - h[0] * 0.12, p[1], p[2] - h[1] * 0.12, yaw, J, l.p]);
       faced.add(l);
       if (o) sigHeads.push([p[0] + h[0] * 0.12, p[1], p[2] + h[1] * 0.12, yaw + Math.PI, J, l.p]), faced.add(o);
     }
-    if (!o) { // (across the junction: past the road it meets - its line ahead, crossed at a slant - on its right)
+    if (!o) { // (across the junction: past the road it meets - its line ahead, crossed at a slant - on its far side)
       const on = s => [s.r, Math.min(Math.max(s.s, 0), s.r.N - 0.01)], me = at(...on(l), 0), far = (a, b) => Math.hypot(a[0] - me[0], a[2] - me[2]) - Math.hypot(b[0] - me[0], b[2] - me[2]);
       const [g, c] = J.legs.filter(g => g.p !== l.p).map(g => [g, at(...on(g), 0)]).reduce((a, b) => far(b[1], a[1]) < 0 ? b : a), t = dirOf(g.r, Math.floor(on(g)[1]), 1);
       const k = (c[0] - me[0]) * h[0] + (c[2] - me[2]) * h[1] + out(g.r) / Math.max(0.5, Math.abs(h[0] * t[1] - h[1] * t[0]));
-      const f = spot([me[0] + h[0] * k - d * L.x * out(r), c[1], me[2] + h[1] * k - d * L.z * out(r)], h);
+      const f = spot([me[0] + h[0] * k - e * L.x * out(r), c[1], me[2] + h[1] * k - e * L.z * out(r)], h);
       if (f) poles.push(f), sigHeads.push([f[0] - h[0] * 0.12, f[1], f[2] - h[1] * 0.12, yaw, J, l.p]), faced.add(l);
     }
-    const w = maxLane(r, Math.floor(stop)) + 1.75, T = [h[0] * 0.2, h[1] * 0.2], a = at(r, stop, 0), b = at(r, stop, d * w); // (across its way's lanes, 0.4 m deep)
+    const w = maxLane(r, Math.floor(stop)) + 1.75, T = [h[0] * 0.2, h[1] * 0.2], a = at(r, stop, 0), b = at(r, stop, e * w); // (across its way's lanes, 0.4 m deep)
     const q = [[a[0] - T[0], a[2] - T[1]], [b[0] - T[0], b[2] - T[1]], [b[0] + T[0], b[2] + T[1]], [a[0] + T[0], a[2] + T[1]]].map(([x, z]) => [x, a[1] + 0.025, z]);
     lines.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
   }

@@ -142,7 +142,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
 | `world/reflectors.js` | 106 | reflector posts, plates and their glints in the headlights. |
 | `world/streetlights.js` | 105 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
-| `traffic/lanes.js` | 170 | TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
+| `traffic/lanes.js` | 176 | TRAFFIC: which roads carry traffic, their lanes, speeds and density, the side each keeps to (keep); top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
 | `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
 | `traffic/signals.js` | 168 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
 | `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
@@ -155,7 +155,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 288 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
 | `main.js` | 84 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8632 | (131 files) |
+| | 8638 | (131 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -202,7 +202,7 @@ edge (5.6 for a two-lane road), `dip` the ditch beside it.
    import { makeRoad, addRoad } from './core.js';
    import { k1At } from './links.js';
    export const QUARRY = addRoad(makeRoad([k1At(3000, 0), [3000, 0, -1300], [3020, 0, -1500], [3100, 4, -1750], [3200, 8, -1950]], false, 5.6),
-     { traffic: [[2.25], true, 65, 3, 3, 110] }); // lanes (m left of the line), both ways, km/h, cars per km, grip, fast km/h
+     { traffic: [[2.25], true, 65, 3, 3, 110] }); // lanes (m out on its side of the line), both ways, km/h, cars per km, grip, fast km/h
    ```
 
 2. One line in `public/js/drive/roads/index.js`, above the marked line (after the roads it's built from):
@@ -279,6 +279,28 @@ has its own row. `stationKey` (`roads/fuel.js`: `STATIONS`, `FUEL_SITES` and the
 code only from its own list (`FuelTankController::capacity`: `de`, `jp`; never `my:`, one key per tank), so a new
 country's code goes there too.
 
+### The side of the road
+
+A country's `side` (`'left'` or `'right'`: Malaysia and Japan left, Germany right) is the side its traffic keeps to.
+`traffic/lanes.js` gives every road with traffic `keep` (1 left, -1 right): the road's own `side` if it has one, else
+its country's. A car going way `d` (1 along the road's samples, -1 back) in lane `l` (a TRAFFIC row's lanes: metres out
+from the centre line on the kept side, fast to slow) sits `keep * d * l` m left of the centre line, and everything that
+picks or judges a lane goes through that: where a car spawns and which lane it joins a road in (`onto`), overtaking
+(towards the centre) and the high-beam yield (towards the kerb), which exits, turns and dead ends a lane has (within
+6.5 m of the lane taken), which moves cut across the other way, a roundabout's exits, the head-on checks, the lights'
+poles and stop lines (`traffic/signals.js`; their phases go by heading, not side). A one-way road - a slip, a
+roundabout, a U-turn, a crossover - is drawn for its country's side and runs the way it's drawn; set to the other side,
+it runs backwards (`oneWay` -1). So a country's roads all flipped are those roads as the other side would drive them: an
+exit becomes the other carriageway's entrance, a roundabout turns the other way round, a U-turn leaves from the other
+side.
+
+Germany's roads, drawn as Germany drives them (a one-way road, the Nordschleife, in its own direction), need nothing
+but its `side`. One road keeping to the other side than its country's: `side` on the road object before
+`traffic/lanes.js` runs (`addRoad(Object.assign(makeRoad(...), { side: 'right' }), ...)`). `tools/traffic/npc-probe.mjs`
+with `SIDE=right` sets it on every road with traffic - Malaysia keeping right, judged by the right-hand rule. What isn't
+traffic doesn't read it: a teleport's spot is its own offset (`spotOn`'s `side`, m left of the line - a keep-right
+country's teleports pass it negative), and the world's markings and barriers are drawn where each road's file puts them.
+
 Malaysia's way out is the airfield's departures desk: `DESK` (`roads/runway.js`), a yellow box on the forecourt between
 the airfield road (AR) and the terminal's north end (`world/towns.js`: asphalt on the bare ground, off every road; the
 doors, the sign lit at night by `nightLit`, a lamp whose head joins `GLOWS`). Stopped in it (`atDesk`,
@@ -327,7 +349,8 @@ modules it loads. `node tools/menus/probe.mjs` checks the desk, the board, the f
   NPC every frame.
   `tools/traffic/npc-probe.mjs` counts the NPCs' faults: `SEED=<n>` the same run every time (two pages compare), `FAR=1`
   with the stepping on, `ROAM=<steps>` the camera hopping round so the edge sweeps every kind of road, `DT=0.05` a slow
-  page's frames (with `FAR=1`, the far ones moved 0.4 s at once); a step that throws exits 1.
+  page's frames (with `FAR=1`, the far ones moved 0.4 s at once), `SIDE=right` every road keeping right (the side of
+  the road, above); a step that throws exits 1.
 - **Lamps near the car** (`world/streetlights.js`): `nearLightsTick` looks only at `GLOWS` in the 32 m squares within
   the longest reach of the car (`glowCells`, indexed as `GLOWS` grows; one changed in place isn't moved - push a new one).
   `node tools/lights/lamp-grid.mjs` holds it to one pass down `GLOWS` at ~57,000 spots (decks, the basement, tunnels,

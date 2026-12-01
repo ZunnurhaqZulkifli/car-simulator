@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { state } from '../state.js';
 import { TRAFFIC, vmaxOf, laneSet, NPC_MODELS, paceOf, NPC_PAINT, deadAhead, headOn, trafficOf, nearLane, lanePos } from './lanes.js';
 export const npcs = [];
-for (const row of TRAFFIC) for (const r of row[0]) for (const d of row[2] ? [1, -1] : [1]) {
+for (const row of TRAFFIC) for (const r of row[0]) for (const d of row[2] ? [1, -1] : [r.oneWay]) {
   vmaxOf(r, d);
   const n = Math.round(r.N * 3 / 1000 * row[4]);
   for (let c = 0; c < n; c++) {
     const at = Math.min(r.N - 1, (c + Math.random() * 0.6) * r.N / n), lanes = laneSet(row, r, Math.floor(at)), k = Math.floor(Math.random() * lanes.length);
     const p = r.P[Math.floor(at)], model = Math.floor(Math.random() * NPC_MODELS.length), pace = Math.random() ** 2;
     if (Math.hypot(p.x - state.x, p.z - state.z) < 40) continue; // (not on top of the car)
-    const npc = { r, row, s: at, d, k, k0: k, o: d * lanes[k], pace, v0: paceOf(row, k, pace), v: row[3] / 3.6 * 0.7, model, len: NPC_MODELS[model][1],
+    const npc = { r, row, s: at, d, k, k0: k, o: r.keep * d * lanes[k], pace, v0: paceOf(row, k, pace), v: row[3] / 3.6 * 0.7, model, len: NPC_MODELS[model][1],
       paint: new THREE.Color(NPC_PAINT[Math.floor(Math.random() * NPC_PAINT.length)]), at: new THREE.Vector3(), heading: 0, pitch: 0, look: Math.random(), cd: 0, detail: false,
       bx: 0, bz: 0, bh: 0, kvx: 0, kvz: 0, kw: 0, ease: 3, jump: false, hold: 0, next: null, yieldT: 0, tk: -1, xc: null, exit: undefined, clear: false, chk: 0, pt: Math.random() / 4, yaw: 0, sg: -1, go: false }; // (drawn off its place by b*, knocked by kv*/kw; sg/go: the light it judged, whether it goes)
     if (row[2] && deadAhead(npc)) Object.assign(npc, { d: -d, o: -npc.o }); // (on a closed lane: the other way)
@@ -21,7 +21,7 @@ export function onto(n, q, at, d) { // carrying on along road q from sample at, 
   const row = trafficOf.get(q), lanes = laneSet(row, q, Math.floor(at)), [, k] = nearLane(q, Math.round(at), d, ...lanePos(n.r, Math.min(Math.max(Math.round(n.s), 0), n.r.N), n.o)); // (n.s can be past its road's end: one moved by a long step - out of sight, on a slow frame)
   Object.assign(n, { r: q, row, s: Math.min(Math.max(at, 0.5), q.N - 0.5), d, k, k0: k, jump: true, hold: 0, next: null, tk: -1, xc: null, clear: false, exit: q.outs && pickExit(q, at) });
   n.v0 = paceOf(row, k, n.pace);
-  n.o = d * lanes[k];
+  n.o = q.keep * d * lanes[k];
 }
 // each road's cars, in order along it; the roads under your car, where you are on each - sample s, o m out - how you lie
 // across it (c: your heading's cosine to its way, wide/long: your car's half size across/along it); trafficTick's frames

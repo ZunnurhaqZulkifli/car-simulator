@@ -123,7 +123,7 @@ if (SCEN.includes('free')) out.free = await js(`(() => { ${COMMON}
         if (dir && lastDir[i] && dir !== lastDir[i]) { rev++; if (t - dirT[i] < 3) swerve++; }
         if (dir && dir !== lastDir[i]) dirT[i] = t;
         if (dir) lastDir[i] = dir;
-        if (n.k !== prevK[i]) { lc++; if (Math.abs(n.o - n.d * lanes[Math.min(prevK[i], lanes.length - 1)]) > 0.3) abort++; }
+        if (n.k !== prevK[i]) { lc++; if (Math.abs(n.o - n.d * (n.r.keep ?? 1) * lanes[Math.min(prevK[i], lanes.length - 1)]) > 0.3) abort++; }
       }
       prevO[i] = n.o; prevK[i] = n.k; prevR[i] = n.r;
     });
