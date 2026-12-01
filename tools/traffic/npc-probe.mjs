@@ -3,6 +3,10 @@
 // (two-way road, lane offset on the wrong side of its way), wrong way (a one-way road driven d -1), stack (two NPCs
 // < 2.5 m apart), head-on (every 15th step: on another road's lane that runs the other way). Saves, sendBeacon and the pad relay stubbed; ?test_drive=1. EVAL=<js> runs after (has __dbg)
 // DATA=<dir> serves karak.js and karak-terrain.bin from there (tools/karak/gen.mjs's OUT)
+// SEED=<n>: Math.random seeded and the page's frame loop never started, so the same page steps the same every run (and two
+// pages compare: master's, a branch's). FAR=1: the NPCs out of sight moved every 8th step as on the page (not every NPC
+// every step), jump and spin judged per step's worth of the time each was moved by; ROAM=<steps>: the camera (what's out of sight is
+// judged from) hops to another NPC every <steps> steps, so the edge sweeps over every kind of road
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -42,6 +46,7 @@ ws.on('message', async raw => {
 await send('Runtime.enable');
 await send('Page.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  ${process.env.SEED ? `{ let s = ${+process.env.SEED} >>> 0; Math.random = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); } if (window === window.top) window.requestAnimationFrame = () => 0;` : ''}
   const f = window.fetch; window.fetch = (u, o) => (o && o.method && o.method !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, o);
   navigator.sendBeacon = () => true;
   const W = window.WebSocket; window.WebSocket = function (u, p) { if (/:876[56]/.test(String(u))) return { readyState: 3, send() {}, close() {}, addEventListener() {} }; return new W(u, p); };
@@ -58,19 +63,23 @@ const result = NOSIM ? {} : await js(`(() => {
   const nm = r => names.get(r) || (r.town ? r.town.name : (g.KUANTAN_STREETS || []).includes(r) ? 'kuantan' : g.STREETS.includes(r) ? 'street' : r.name || 'road' + g.ROADS.indexOf(r)); // (the runs' roads by name, the Johor run's towns by town)
   g.renderer.setAnimationLoop(null);
   g.state.x = 1e6; g.state.z = 1e6; // (the car out of everyone's way)
-  g.setFarEvery?.(1); // (and every NPC moved every step: the run to Johor Bahru's far ones are otherwise moved every 8th)
+  if (!${!!process.env.FAR}) g.setFarEvery?.(1); // (and every NPC moved every step: those out of sight are otherwise moved every 8th)
+  const ROAM = ${+(process.env.ROAM || 0)}; let rs = 7; const rnd = () => ((rs = (rs * 1664525 + 1013904223) >>> 0) / 4294967296); // (its own: the page's sequence untouched)
   const faults = {}, eg = {}, add = (kind, n, info) => { const k = kind + ' ' + nm(n.r); faults[k] = (faults[k] || 0) + 1; if (!eg[k]) eg[k] = info; };
   const dt = 1 / 60, prev = g.npcs.map(n => [n.at.x, n.at.z, n.heading, n.r]);
-  let tickMs = 0, top = 0;
+  let tickMs = 0, top = 0, moves = 0, farMoves = 0; const pairs = new Set(); // (stack counts every step two stand stacked; pairs, each two once)
   for (let s = 0; s < ${+steps}; s++) {
+    if (ROAM && s % ROAM === 0) { const n = g.npcs[Math.floor(rnd() * g.npcs.length)]; g.camera.position.set(n.at.x, n.at.y + 2, n.at.z); }
     const t0 = performance.now(); g.trafficTick(dt); tickMs += performance.now() - t0;
     const grid = new Map();
     g.npcs.forEach((n, i) => {
       if (n.v > top) top = n.v;
       const [x, z, h, r] = prev[i], moved = Math.hypot(n.at.x - x, n.at.z - z);
       let dh = Math.abs(n.heading - h) % (2 * Math.PI); if (dh > Math.PI) dh = 2 * Math.PI - dh;
-      if (s > 0 && moved > n.v * dt + 2.5) add('jump', n, { from: nm(r), to: nm(n.r), moved: +moved.toFixed(1), at: [Math.round(n.at.x), Math.round(n.at.z)] });
-      if (s > 0 && dh > 0.35) add('spin', n, { from: nm(r), to: nm(n.r), dh: +dh.toFixed(2), v: +n.v.toFixed(1), at: [Math.round(n.at.x), Math.round(n.at.z)] });
+      const step = Math.max(dt, n.step || dt); // (how long it was moved by: out of sight, up to 8 steps' worth)
+      if (moved > 0) moves++, farMoves += step > dt * 1.5;
+      if (s > 0 && moved > (n.v * dt + 2.5) * step / dt) add('jump', n, { from: nm(r), to: nm(n.r), moved: +moved.toFixed(1), at: [Math.round(n.at.x), Math.round(n.at.z)] });
+      if (s > 0 && dh > Math.min(3, 0.35 * step / dt)) add('spin', n, { from: nm(r), to: nm(n.r), dh: +dh.toFixed(2), v: +n.v.toFixed(1), at: [Math.round(n.at.x), Math.round(n.at.z)] });
       const lanes = g.laneSet(n.row, n.r, Math.floor(n.s));
       if (n.row[2] && lanes.every(l => l > 0) && Math.sign(n.o) !== n.d && Math.abs(n.o) > 0.3) add('wrongside', n, { o: +n.o.toFixed(1), d: n.d, at: [Math.round(n.at.x), Math.round(n.at.z)] });
       if (!n.row[2] && n.d < 0) add('wrongway', n, { at: [Math.round(n.at.x), Math.round(n.at.z)] });
@@ -85,13 +94,13 @@ const result = NOSIM ? {} : await js(`(() => {
         }
       });
       const key = Math.floor(n.at.x / 5) + ',' + Math.floor(n.at.z / 5);
-      for (const o of grid.get(key) || []) if (Math.hypot(o.at.x - n.at.x, o.at.z - n.at.z) < 2.5 && Math.abs(o.at.y - n.at.y) < 2) add('stack', n, { with: nm(o.r), at: [Math.round(n.at.x), Math.round(n.at.z)] });
-      if (!grid.has(key)) grid.set(key, []); grid.get(key).push(n);
+      for (const o of grid.get(key) || []) if (Math.hypot(o.at.x - n.at.x, o.at.z - n.at.z) < 2.5 && Math.abs(o.at.y - n.at.y) < 2) add('stack', n, { with: nm(o.r), at: [Math.round(n.at.x), Math.round(n.at.z)] }), pairs.add(Math.min(i, o.pi) * 1e5 + Math.max(i, o.pi));
+      n.pi = i; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(n);
       prev[i] = [n.at.x, n.at.z, n.heading, n.r];
     });
   }
   const kmh = g.npcs.map(n => n.v * 3.6);
-  return { npcs: g.npcs.length, msPerTick: +(tickMs / ${+steps}).toFixed(3), topKmh: Math.round(top * 3.6), over250: kmh.filter(v => v > 250).length, over300: kmh.filter(v => v > 300).length, meanKmh: Math.round(kmh.reduce((a, b) => a + b, 0) / kmh.length), faults, eg };
+  return { npcs: g.npcs.length, farEvery: g.farEvery, moves, farMoves, stackPairs: pairs.size, msPerTick: +(tickMs / ${+steps}).toFixed(3), topKmh: Math.round(top * 3.6), over250: kmh.filter(v => v > 250).length, over300: kmh.filter(v => v > 300).length, meanKmh: Math.round(kmh.reduce((a, b) => a + b, 0) / kmh.length), faults, eg };
 })()`);
 if (process.env.EVAL) result.eval = await js(process.env.EVAL);
 // SNAP=name: a plain screenshot of the page as it is after EVAL (half a second on), saved to OUT
