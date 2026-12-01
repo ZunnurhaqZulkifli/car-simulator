@@ -24,19 +24,30 @@ modules are the source now - edit them, not `tools/modular/manifest.mjs` (which 
 Imports only point down this list (the checker refuses a cycle), and `main.js` imports every module in this order, so
 they run in the order the one script did:
 
-1. **data**: `cars/` (a file per car), `countries/` (the countries), `config.js` (the URL's options, the car driven, the country)
-2. **engine**: `physics/tyres.js`, `settings.js`, `render.js` (renderer, scene, camera)
-3. **roads**: `roads/` (a file per road or group, `roads/index.js` the registry), `state.js` (the car's live state)
-4. **world**: `world/` (everything built along the roads: meshes, lamps, buildings, the land, sites)
-5. **car and physics**: `physics/collide.js` and its self-checks, `car/` (body, model, rig, parked cars, lights,
-   suspension), `camera.js`, `audio.js`, `fx/`
-6. **input, UI, traffic, weather**: `input/`, `ui/`, `carpage/`, `traffic/`, `weather/`, `teleport.js`
-7. **wiring**: `input/keyboard.js`, `carpage/bridge.js` (the car page wired in), `loop.js` (the warm-up and the frame
-   loop), `main.js`
+1. **data**: `cars/` (a file per car), `countries/` (the countries; `countries/teleports.js`, every country's
+   teleports), `config.js` (the URL's options, the car driven, the country, its lands' downloads)
+2. **engine**: `physics/tyres.js`, `settings.js`, `render.js` (renderer, scene, camera); `physics/collide.js` with
+   what it brings - `roads/core.js` (making a road), `roads/cells.js` and `roads/pieces.js` (the registries a country's
+   roads fill: their cells, their pieces), `world/build.js` (what the world is built with)
+3. **the country**: `world/country.js` - its pack, `countries/<code>/index.js`, imported and awaited there: its roads,
+   its world built along them, its tables ([Countries](#countries)). Malaysia's is `roads/` (`roads/index.js` its road
+   registry) and most of `world/`; Germany's `countries/de/`
+4. **car and physics**: `state.js` (the car's live state, where a drive starts), `car/` (body, model, rig, parked cars,
+   lights, suspension), `camera.js`, `audio.js`, `fx/`
+5. **input, UI, traffic, weather**: `input/`, `ui/`, `carpage/`, `traffic/`, `weather/`, `teleport.js`; the passes over
+   the country's roads (`world/reflectors.js`, `world/streetlights.js`)
+6. **wiring**: `input/keyboard.js`, `carpage/bridge.js` (the car page wired in), `world/stream.js`, `loop.js` (the
+   warm-up and the frame loop), `main.js`
 
-`world/terrain.js` has the page's one top-level `await` (the Genting land's tiles). Everything evaluated after it
-imports it, directly or not, so it all still runs after that await resumes, as before (`split.mjs` adds a plain
-`import '../world/terrain.js'` where nothing else does; `check.mjs` refuses a module that doesn't).
+The country's pack is a dynamic import (`world/country.js`: ``await import(`../countries/${code}/index.js`)``), and the
+browser runs it once every module of `main.js`'s own graph that doesn't wait for it has run. So every module after
+`world/country.js` in `main.js` imports it, directly or not (a plain `import '../world/country.js'` where nothing else
+does, as `split.mjs` once added `world/terrain.js`'s), and none of them imports a module the pack builds in its order -
+`world/lamps.js`, `sites`, `merge`, `land`, `solids`: they'd run first, out of the world's order. They read those through
+`world/country.js`. And the pack imports none of the modules after it (they wait for it: neither would ever run).
+Inside Malaysia's pack `world/land.js` has a top-level `await` (its runs' land tiles, downloading since `config.js`): what
+comes after it there imports it, directly or not (`world/terrain.js`, `world/merge.js`). `check.mjs` follows the pack as
+the browser runs it, once per country, and refuses what breaks any of that.
 
 ## The modules
 
@@ -47,13 +58,18 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `cars/registry.js` | 15 | CARS, every drivable car by its key (?car=), and addCar(key, entry), which each car's file registers itself with. |
 | `cars/<slug>.js (18)` | 353 | a file per drivable car, named by its car page: its CARS entry (`addCar(key, {...})`) |
 | `cars/index.js` | 24 | the drivable cars: one import per car file (cars/<page slug>.js), in the order the garage lists them and the basement parks them; PARKED. |
-| `countries/index.js` | 22 | the countries (COUNTRIES): one per page load, picked by ?country= (config.js: country); a flight to another is the page reloaded in it (countryUrl). |
-| `config.js` | 19 | what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=, ?stream=0), the car it drives (CAR), the country (country) and its fuel tanks' places (placeKey); starts the Genting and Johor lands' downloads. |
+| `countries/index.js` | 29 | the countries (COUNTRIES): one per page load, picked by ?country= (config.js: country); a flight to another is the page reloaded in it (countryUrl). |
+| `countries/teleports.js` | 61 | every country's teleports (TELEPORT_LINES), in the order the pad sends them by ({ teleport: n }): name, where, region, kind, country. |
+| `config.js` | 18 | what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=, ?stream=0), the car it drives (CAR), the country (country) and its fuel tanks' places (placeKey); starts the downloads of its lands (LANDS_IN). |
 | `physics/tyres.js` | 204 | the car's tyres and steering: grip by weather and tune, the bicycle model (step) and drift mode's slide; steering self-checks. |
 | `settings.js` | 24 | Settings kept by this browser: graphics (gfx), camera (camSet), this page's own sound volumes (vol). |
 | `render.js` | 74 | the WebGL renderer, its tone mapping, the scene, camera, sky reflections and the two lights; texture quality. |
-| `roads/core.js` | 88 | making a road: a curve through points sampled every ~3 m (P, L), laid onto another (onGrade), ramps, offsets, aprons. |
-| `roads/autobahn.js` | 18 | the autobahn oval (A): 3 lanes each way, its fuel stations. |
+| `roads/core.js` | 99 | making a road: a curve through points sampled every ~3 m (P, L), laid onto another (onGrade), ramps, offsets, aprons. |
+| `roads/cells.js` | 38 | the country's roads in 40 m cells (addCells: its ROADS, as its road list is made): eachNear, onRoad (the road under a point, its height). |
+| `roads/pieces.js` | 42 | the world in pieces (PIECES), each what can be built and dropped as one - the country's own (Malaysia's: roads/tags.js): addPiece, tag (r.piece), a run's towns and squares (addRun), pieceAt / pieceNear; what each built (PIECE: world/build.js) and those streamed (STREAMED: world/stream.js). |
+| `world/build.js` | 170 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). |
+| `physics/collide.js` | 63 | collisions: the car's three circles against the solids and the traffic (collide), a knock with an NPC, a frame's move in short steps. |
+| `roads/autobahn.js` | 19 | the autobahn oval (A): 3 lanes each way, its fuel stations. |
 | `roads/mountain.js` | 25 | the mountain loop (M). |
 | `roads/links.js` | 26 | the valley road (K1) and the direct road (K2) between the autobahn and the mountain; loops off the valley road. |
 | `roads/uturns.js` | 12 | the autobahn's U-turn flyovers. |
@@ -71,25 +87,22 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `roads/melaka.js` | 7 | Melaka's streets (MK_STREETS), at the end of its road in from Ayer Keroh (ML). |
 | `roads/batu-pahat.js` | 6 | Batu Pahat's streets (BP_STREETS), at the end of FT50 in from Ayer Hitam (BL). |
 | `roads/johor-bahru.js` | 7 | Johor Bahru's streets (JB_STREETS), at the end of the E2 and Jalan Tebrau (JL). |
-| `roads/homes.js` | 18 | the homes (HOMES): each a garage, its drive and yard. |
+| `roads/homes.js` | 19 | the homes (HOMES): each a garage, its drive and yard. |
 | `roads/runway.js` | 8 | the airfield's runway (RW) and the departures desk's stop by its terminal (DESK). |
 | `roads/westlink.js` | 6 | the west link from the autobahn to Midtown (K3). |
 | `roads/crossovers.js` | 22 | the crossovers and the west interchange (XK, XW, KS, WS, NW), the closed lanes. |
 | `roads/parks.js` | 11 | north of Midtown: the drift park (DP), the drag strip (DS), the mall (MP). |
 | `roads/carpark.js` | 22 | the multi-storey car park (CP): decks, ramps, bays. |
 | `roads/basement.js` | 30 | the basement under home (UG): decks, ramps, a bay for every car. |
-| `roads/circuit.js` | 37 | the racetrack (T), its road (TR) and pit lane (PL), the team garage (PIT). |
-| `roads/nordschleife.js` | 36 | the Nordschleife (NR), its pits (NPL), the Ring road up to them (NA) and its U-turn (NU). |
+| `roads/circuit.js` | 38 | the racetrack (T), its road (TR) and pit lane (PL), the team garage (PIT). |
+| `roads/ring-road.js` | 20 | the Ring road (NA): up from the mountain loop below the summit to where the Nordschleife's pit lane was (it's Germany's now: countries/de), and its U-turn (NU). |
 | `roads/bypass.js` | 8 | the Ring bypass (BP1, BP2). |
 | `roads/roadside.js` | 36 | the roadside aprons: fuel stations, workshops (SIDE; the Johor towns' JSIDE), the Genting sights, Kuantan's car parks. |
 | `roads/depot.js` | 14 | the fuel depot's loop (TD) and tank farm, where the tanker loads. |
 | `roads/fuel.js` | 39 | fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). |
-| `roads/lists.js` | 50 | STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on. |
-| `roads/cells.js` | 37 | the roads in 40 m cells: eachNear, onRoad (the road under a point, its height). |
-| `roads/pieces.js` | 62 | the world in pieces (PIECES), each what can be built and dropped as one: core, ring, and the two runs - each its long roads, its towns and its squares; every road tagged with the one it's in (tag, r.piece), pieceAt / pieceNear. |
-| `roads/index.js` | 38 | the road registry: every road file, in the order they are built (export *). |
-| `state.js` | 39 | the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). |
-| `world/build.js` | 168 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). |
+| `roads/lists.js` | 52 | STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on, in its cells (roads/cells). |
+| `roads/tags.js` | 31 | Malaysia's pieces (roads/pieces.js): core and the two runs - each its long roads, its towns and its squares, the run to Johor Bahru's streamed; every road tagged with the one it's in. |
+| `roads/index.js` | 39 | Malaysia's road registry: every road file, in the order they are built (export *). |
 | `world/road-meshes.js` | 181 | the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. |
 | `world/lamps.js` | 51 | street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. |
 | `world/towns.js` | 328 | the towns' buildings, landmarks and street lamps; the airfield's. |
@@ -98,12 +111,13 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `world/carpark.js` | 82 | the multi-storey car park built: slabs, walls, ramps, bays. |
 | `world/ferris.js` | 40 | Midtown's big wheel. |
 | `world/sites.js` | 52 | sites things stand on in their own axes; start lines and pit garages. |
-| `world/tracks.js` | 126 | the racetrack, the Nordschleife, the drift park, the drag strip and the mall built. |
-| `world/terrain.js` | 156 | the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh and the trees (core's and the ring's); the car rests on the roads (self-checks). |
+| `world/tracks.js` | 100 | the racetrack, the drift park, the drag strip and the mall built. |
+| `world/land.js` | 9 | the land under the country's roads: its runs' tiles (LANDS: config.js's downloads, awaited here - the page's one wait for the network while its world is built) and its heights as its terrain gives them (terrainAt, surfaceAt: setLand). |
+| `world/terrain.js` | 178 | Malaysia's land: terrain heights (terrainAt, surfaceAt: world/land's), the runs' land grids, its mesh and the trees; the car rests on the roads (self-checks). |
 | `world/merge.js` | 30 | a site's meshes merged by kind, its boxes made solid on the land. |
 | `world/resort.js` | 47 | the Genting Highlands resort and Gohtong Jaya buildings. |
 | `world/stations.js` | 37 | fuel stations built (STATIONS). |
-| `world/ring-uturn.js` | 45 | the Ring road's U-turn built. |
+| `world/ring-uturn.js` | 52 | the Ring road's U-turn built, and the barrier at its end. |
 | `world/depot.js` | 102 | the fuel depot built, the tanker bays' tanks. |
 | `world/homes.js` | 42 | the homes built: garage and house. |
 | `world/basement.js` | 64 | the basement built (ugShell). |
@@ -111,13 +125,18 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `world/crossovers.js` | 65 | the crossovers built. |
 | `world/west-road.js` | 55 | the west road built. |
 | `world/karak.js` | 569 | the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. |
-| `world/karak-tiles.js` | 190 | a run's land and roads drawn tile by tile near the car (tileRun; the Karak run's kBuild, karakTick). |
+| `world/karak-tiles.js` | 189 | a run's land and roads drawn tile by tile near the car (tileRun; the Karak run's kBuild, karakTick). |
 | `world/johor.js` | 117 | the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops - streamed, each place's built when it's wanted (JOHOR_BUILDS). |
 | `world/johor-tiles.js` | 15 | the run to Johor Bahru's land, roads and trees drawn tile by tile near the car (JOHOR_TILES, johorTick). |
 | `world/village.js` | 93 | the village's buildings. |
 | `world/solids.js` | 10 | every box in the world that stands at bumper height made solid. |
-| `physics/collide.js` | 64 | collisions: the car's three circles against the solids and the traffic (collide), a knock with an NPC, a frame's move in short steps. |
 | `physics/checks.js` | 140 | collision self-checks: walls stop the car, every lane clear of solids, every car's U-turn at the Ring road, a rig's swept path round the depot and house loops, the basement's bays. |
+| `countries/my/traffic.js` | 33 | Malaysia's traffic (TRAFFIC): which of its roads carry it, their lanes, speeds and density - traffic/lanes.js drives them. |
+| `countries/my/map.js` | 78 | Malaysia's maps: the roads on them (MAP_ROADS), its marked spots by kind (MARKS), its places (MAP_PLACES), the overview's roads by kind (OV_ROADS) and its teleports (TP_SPOTS) - ui/map.js draws them. |
+| `countries/my/lamps.js` | 34 | Malaysia's lamps along its roads (LAMP_ROWS) and its reflector posts (POST_ROWS): world/reflectors.js puts them up. |
+| `countries/my/index.js` | 56 | Malaysia's pack (world/country.js imports it for ?country=my): its roads and pieces (roads/index.js), its world built in the order it always was (the engine's world modules in their places: world/lamps, sites, land, merge, solids), its self-checks and its tables (traffic, maps, lamps) - and the modules, for __dbg (MODULES). |
+| `world/country.js` | 23 | the country driven in (config.js: country) - its pack (countries/<code>/index.js: its roads, its world built along them, its tables), imported here once and awaited before anything that reads it - and what the engine reads of it (W, and each name below). |
+| `state.js` | 45 | the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). |
 | `car/body.js` | 173 | the car: its groups (car, body), materials, the stand-in X1 built from primitives until the model loads, the cabin, wheels, the dash anchor. |
 | `car/model.js` | 44 | the car's model's parts by name (modelParts), its lamp groups and pop-up pods, usingModel. |
 | `car/rig.js` | 136 | the semi-trailer, for a car with `trailer` (the Actros): built from its model, dragged after the kingpin (rigStep), posed, its span (rigSpan). |
@@ -129,37 +148,41 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `input/pad-link.js` | 22 | the phone pad's state: its input (pad), its socket, link health and log (kept by this browser). |
 | `render/css3d.js` | 31 | the CSS3D layer under the WebGL canvas that draws the car page as the cluster, and the HUD anchor. |
 | `ui/panel.js` | 44 | the car menu (Tab): the car page over the view at 1:1 (setPanel, panelOpen). |
-| `ui/fuel.js` | 145 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
+| `ui/fuel.js` | 144 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
 | `ui/menus.js` | 97 | the garage, mechanic, home, pit and departures menus: their car lists, swapCar, home's countries, the departures board and a flight (fly), when each opens. |
 | `camera.js` | 82 | the view: in-car or chase (setView), the windows tinted from inside, the sense of speed (FOV, lag), the wind's sound. |
-| `ui/map.js` | 365 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
-| `ui/timers.js` | 108 | the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. |
+| `ui/map.js` | 309 | the mini map (drawMap, markers), the teleport menu (TELEPORTS: every country's, the pad's order), the overview map ('): the country's roads, spots and places (world/country: MAP_ROADS, MARKS, MAP_PLACES, OV_ROADS, TP_SPOTS). |
+| `ui/timers.js` | 110 | the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. |
 | `car/suspension.js` | 42 | the body on its springs: pitch, roll and bounce (suspension), the steering wheel's and wheels' turn; the camera's yaw and pitch state. |
 | `ui/telemetry.js` | 122 | the telemetry panel: g-meter, pedals, temperatures, worn parts (drawTele, drawWear). |
 | `fx/smoke.js` | 153 | exhaust smoke, backfire flames, an engine blowing (fumes, oil, steam, the flash). |
 | `fx/skids.js` | 80 | skid marks (one dynamic mesh) and tyre smoke (tyres). |
-| `teleport.js` | 29 | teleport(): the car set down somewhere, stopped, facing along the road (the teleport menu's buttons, the pad, probes). |
+| `teleport.js` | 33 | teleport(): the car set down somewhere, stopped, facing along the road (the teleport menu's buttons, the pad, probes); goTo(n): TELEPORTS[n] - in another country, a flight there. |
 | `weather/state.js` | 41 | time and weather: SEASONS, SKIES, the weather picked (hour, season, sky; kept by this browser and ?hour= / ?season= / ?sky=), sunAt. |
 | `car/lights.js` | 45 | the headlights (SpotLights at the lamps, dipped or high beam), their level per car, high-beam flashing, pop-up lamps (headlightsTick). |
 | `carpage/switches.js` | 46 | the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. |
 | `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
-| `world/reflectors.js` | 110 | reflector posts, plates and their glints in the headlights. |
-| `world/streetlights.js` | 153 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
-| `traffic/lanes.js` | 176 | TRAFFIC: which roads carry traffic, their lanes, speeds and density, the side each keeps to (keep); top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
+| `world/reflectors.js` | 82 | reflector posts, plates and their glints in the headlights. |
+| `world/streetlights.js` | 152 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
+| `traffic/lanes.js` | 147 | the country's TRAFFIC (countries/my/traffic.js: which roads carry traffic, their lanes, speeds and density), the side each keeps to (keep); top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
 | `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
 | `traffic/signals.js` | 184 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
 | `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
 | `traffic/models.js` | 33 | the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. |
-| `traffic/tick.js` | 239 | trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. |
-| `weather/sky.js` | 195 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
+| `traffic/tick.js` | 240 | trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. |
+| `weather/sky.js` | 193 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
 | `ui/settings.js` | 97 | the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. |
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
 | `input/keyboard.js` | 77 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
-| `world/stream.js` | 230 | the streaming: the run to Johor Bahru's towns and squares (world/build: STREAMED) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame; a jump into one not built faded till it is; its outline where it isn't. |
-| `loop.js` | 297 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
-| `main.js` | 85 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 9240 | (133 files) |
+| `world/stream.js` | 229 | the streaming: the run to Johor Bahru's towns and squares (world/build: STREAMED) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame; a jump into one not built faded till it is; its outline where it isn't. |
+| `loop.js` | 292 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
+| `main.js` | 62 | drive.html's entry: every module, in the order they run (each after what it imports) - the country's world (world/country.js: its pack, countries/<code>/index.js) before what reads it - then window.__dbg |
+| `countries/de/roads/nordschleife.js` | 25 | the Nordschleife (NR), its pit lane (NPL) and garages (NPG), the team's (NR_PIT: PITS) across from the start / finish line (RIG, tNR); Germany's roads (ROADS) in their cells and its one piece, ring. |
+| `countries/de/world/ring.js` | 34 | the Nordschleife built: asphalt, lines, kerbs, verges, Armco; the pit lane, its wall and apron; the start / finish line and the pit garages. |
+| `countries/de/world/terrain.js` | 87 | Germany's land: the Eifel hills the Nordschleife runs through (LAND: its box and 700 m round, flat at its edges where it meets the plain), their heights (terrainAt, surfaceAt: world/land's), the mesh, the plain round it and the forest along the track (on a seed of its own); the car rests on the roads (self-checks). |
+| `countries/de/index.js` | 35 | Germany's pack (world/country.js imports it for ?country=de): the Nordschleife - its roads, its world built (the engine's world modules in their places: world/lamps, sites, land, merge, solids), its land and forest - and its tables (traffic keeping right, maps, lamps, teleports); the modules, for __dbg (MODULES). |
+| | 9604 | (145 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -209,10 +232,10 @@ edge (5.6 for a two-lane road), `dip` the ditch beside it.
      { traffic: [[2.25], true, 65, 3, 3, 110] }); // lanes (m out on its side of the line), both ways, km/h, cars per km, grip, fast km/h
    ```
 
-2. One line in `public/js/drive/roads/index.js`, above the marked line (after the roads it's built from):
-   `export * from './quarry.js';`
+2. One line in `public/js/drive/roads/index.js` (Malaysia's road registry), above the marked line (after the roads it's
+   built from): `export * from './quarry.js';`
 
-That's all: `addRoad` puts it in `ADDED` (core's piece, unless `roads/pieces.js` tags it into another: [Pieces](#pieces)), and from there it's driven on (`ROADS`: `onRoad`, the cells, the land shaped
+That's all: `addRoad` puts it in `ADDED` (core's piece, unless `roads/tags.js` tags it into another: [Pieces](#pieces)), and from there it's driven on (`ROADS`: `onRoad`, the cells, the land shaped
 round it), drawn as a two-lane road (asphalt, dashed centre line, edges, gravel, rails - none within 25 m of its ends,
 and a two-lane road it ends on opens its rails there), on the mini map and the overview (`map: false` to leave it off)
 and, given `traffic`, driven by NPCs that join it from the roads it meets. Pass no `traffic` for a road with none.
@@ -238,19 +261,30 @@ join `FUEL_SITES` last (`roads/fuel.js`), each with its tanker bay and its own `
 What `addRoad` doesn't do: a road drawn other than two-lane (a street with kerbs, a highway) or one that joins the
 autobahn, a town street or the run to Genting needs its own drawing in `world/` and an opening in the host's (look for
 the host's `strip(...)` / `twoLane(...)` calls, and its `opens(...)` spots), and a teleport spot needs its line in
-`TELEPORTS` (`ui/map.js`). The built-in roads are drawn by hand in `world/road-meshes.js` and the modules after it;
+`countries/teleports.js` and its spot in the country's `TP_SPOTS` (Malaysia's: `countries/my/map.js`). A road in
+another country is that country's pack's (Germany's: `countries/de/roads/`). The built-in roads are drawn by hand in `world/road-meshes.js` and the modules after it;
 their files hold their shape and the data that goes with it (stations, bays, places).
 
 ### Teleports and the menus
 
-A teleport is one line in `TELEPORTS` (`ui/map.js`): `[name, where, spot, region, kind]`. `region` is a key of
-`REGIONS` (the teleport menu's tabs, in order; a new run gets its key there), `kind` a key of `TP_KINDS` (home, fuel,
-mech, sight, start, village, fun, road, town: the card's icon tile, coloured as the mini map's legend); a sixth, its
-piece ([Pieces](#pieces)), is filled in below the list from the nearest road (`pieceNear`). The menu groups
-them by region when it draws, so add a road's lines anywhere in the array - but keep the existing ones where they are:
-the phone pad teleports by index (`{ teleport: n }`), and gets `[name, where, region name, kind]` plus `regions` in
-`mapOverview()`'s `to`. The menu opens on the region of the teleport nearest the car; its search box finds a place in
-every region by its name or line (typing there drives nothing: `menuKey` in `input/keyboard.js`; Esc clears it first).
+A teleport is a line in `countries/teleports.js` (`TELEPORT_LINES`: `[name, where, region, kind, country]`, every
+country's) and its spot in its country's pack (`TP_SPOTS`: `[name, where, spot, region, kind]`, its own lines in the
+same order - Malaysia's in `countries/my/map.js`, Germany's in `countries/de/index.js`). `ui/map.js` makes `TELEPORTS`
+from them, the pad's order: this country's lines with their spots (each asserted to match its line), another country's
+with none here and its country for its region. `region` is a key of `REGIONS` (the teleport menu's tabs, in order; a
+new run gets its key there, after the rest - `de` and `my` are another country's lines), `kind` a key of `TP_KINDS`
+(home, fuel, mech, sight, start, village, fun, road, town: the card's icon tile, coloured as the mini map's legend); a
+sixth, its piece ([Pieces](#pieces)), is filled in from the nearest road (`pieceNear`). The menu groups them by region
+when it draws, so add a place's line at the end of `TELEPORT_LINES` and its spot in its country's `TP_SPOTS` - but keep
+the existing ones where they are: the phone pad teleports by index (`{ teleport: n }`), and gets `[name, where, region
+name, kind]` plus `regions` in `mapOverview()`'s `to`. The menu's tabs are the regions with a teleport
+(`HERE_REGIONS`); it opens on the region of the teleport nearest the car; its search box finds a place in every region
+by its name or line (typing there drives nothing: `menuKey` in `input/keyboard.js`; Esc clears it first).
+
+Another country's teleport is a flight (`goTo` in `teleport.js`, the menu's cards - "Fly to Nürburg · ..." - and the
+pad's): `fly(code, 'tp' + n)` (`ui/menus.js`), the page reloaded with `?country=` and `?at=tp<n>` (`countryUrl`), and
+`state.js` starts there (`startTp`: this country's n-th line's spot). An `?at=tp<n>` naming another country's line, or
+none, is as no `?at=`: the country's start.
 
 Every menu in drive.html is one `.menu`: `<h2>`, an optional `<p>`, optional header extras (`.tabs` of pill buttons, a
 `type=search` input), then a `.menu-body` that scrolls (the wheel scrolls it: `input/look.js` turns the camera only
@@ -266,13 +300,46 @@ The world is split by country, one per page load: `?country=<code>`, read once b
 an entry in `countries/index.js`: `code`, `name`, `label` (its card's tile), `flight`, `city` and `side` (its line on
 the departures board: the flight, where it lands, the side of the road it drives on), `start` (the `?at=` a drive starts
 at without one: `state.js`), `tz` (its clock's zone), `wx` (Live weather's spot: lat, lon), `place` (Live's name for
-it, else `city`), `tropical` and `world` (what it loads). Malaysia (`my`) is today's whole world (`world: 'all'`: every
-road and world module `main.js` imports; `start: 'basement'`, the car's own bay). Germany (`de`) and Japan (`jp`) are
-listed with `soon: true`: greyed in the picker, never loaded.
+it, else `city`), `tropical`, `world` (what it loads) and `lands` (its runs' land tiles: their downloads start in
+`config.js`, `LANDS_IN`, and `world/land.js` awaits them as its world is built - another country's are never fetched).
+Japan (`jp`) is listed with `soon: true`: greyed in the picker, never loaded.
+
+A country's world is its pack, `countries/<code>/index.js`, the one module `world/country.js` imports for it (and
+awaits: [The layers](#the-layers)). Its evaluation builds the country, in this order: its roads, in their cells and
+pieces (`addCells(ROADS)`, `roads/cells.js`; `addPiece`, `tag`, `roads/pieces.js`); its world along them, the engine's
+world modules in their places (`world/lamps.js` before what puts up lamps, `world/sites.js`, its terrain calling
+`setLand` - `world/land.js`'s `terrainAt` and `surfaceAt` are the country's - and `world/solids.js` last); its tables.
+It exports what the engine reads of it, by name - `world/country.js` lists them, each with what the engine does in a
+country without it (no homes, no basement, no car park, no stations, no runs to stream, no drag strip...):
+
+- the places: `PITS` (the team's garages, each with its `?at=`), `HOMES`, `HOME_SPOTS`, `CP_BAYS`, `UG_BAYS`, `UG`,
+  `inBasement`, `inCarPark`, `TANKER_DEPOT`, `DESK`, `STATIONS`, `SHOPS`, `HOME_BAY`, `FUEL_SITES`
+- its traffic, `TRAFFIC` (`traffic/lanes.js`: its rows), and the towns' streets the lights stand on (`STREETS`...)
+- its maps: `MAP_ROADS`, `MARKS` (each marker kind's spots: `ui/map.js`'s `MARKER_KINDS` has the kinds and colours),
+  `MAP_PLACES`, `OV_ROADS` (the overview's roads by kind), `TP_SPOTS` (its teleports)
+- its lamps along its roads, `LAMP_ROWS` and `POST_ROWS` (`world/reflectors.js` puts them up)
+- its land and what the world's modules hold as it built them: `terrainAt`, `surfaceAt`, `lands`, `POLES`, `POOLS`,
+  `GLOWS`, `nightLit`, `lampPost`, `roadPool`, `boxSolid`
+- Malaysia's runs and what moves (`KK`, `JOHOR_TILES`, `turnFerris` ...: `loop.js`, `world/stream.js`), the lap's line
+  (`NR`, `RIG`, `tNR`: `ui/timers.js`), the drag strip (`DRAG`)
+- `MODULES`: its modules, for `__dbg` (`main.js`)
+
+Malaysia (`my`, `start: 'basement'`, the car's own bay) is `countries/my/index.js`: `roads/index.js` (its road
+registry) and `roads/tags.js` (its pieces), its world modules in `world/` in the order they were always built, its
+collision self-checks (`physics/checks.js`), its tables (`countries/my/traffic.js`, `map.js`, `lamps.js`). Germany (`de`,
+`start: 'ring'`: outside the Nordschleife's team garage) is `countries/de/`: the Nordschleife (`roads/nordschleife.js`:
+NR, its pit lane NPL, the garages' floors NPG, the team's NR_PIT, its one piece `ring`), its world (`world/ring.js`:
+the track, kerbs, Armco, the pit wall, the start line, the garages), its land (`world/terrain.js`: the Eifel hills, LAND
+the track's box and 700 m round, the plain past it, 6000 trees along the track on a seed of their own, `kRnd`) and its
+tables (`index.js`: the Nordschleife's traffic, lamps, maps and its two teleports). Nothing in one country's pack
+imports another's: only the engine's modules are shared (`node tools/countries/probe.mjs` holds each to it by the
+network log). Malaysia keeps the Ring road up from the mountain (`roads/ring-road.js`: NA, its last points frozen where
+the pit lane met it, and its U-turn NU) - it ends at a barrier past the U-turn - and its hills keep the shape the
+Nordschleife's samples gave them (`world/terrain.js`: `RING_COARSE`).
 
 Live weather (`\`, `weather/sky.js` `liveSync`) follows the country: its clock is `tz`'s, the sky is Open-Meteo's at
 `wx`, the menu says "Following Kuala Lumpur" / "Kuala Lumpur now: Malaysia's clock, the season, the weather" (Germany's
-`place` keeps "the Nürburgring"). A `tropical` country has no winter: Live keeps spring all year (its sun, up 06:30 to
+`place`: "the Nürburgring"). A `tropical` country has no winter: Live keeps spring all year (its sun, up 06:30 to
 19:30, is near KL's) and Open-Meteo's snow codes fall as rain; seasons and skies picked by hand are unchanged.
 `node tools/weather/live-probe.mjs <out dir>` checks Malaysia and Germany with Open-Meteo answered locally.
 
@@ -283,6 +350,12 @@ has its own row. `stationKey` (`roads/fuel.js`: `STATIONS`, `FUEL_SITES` and the
 (`ui/fuel.js`: the pit lanes) call it; `home` (one garage for every country) and `tanker` don't. The server takes a
 code only from its own list (`FuelTankController::capacity`: `de`, `jp`; never `my:`, one key per tank), so a new
 country's code goes there too.
+
+A new country: its entry in `countries/index.js` (without `soon`), its pack (`countries/<code>/index.js`, as Germany's:
+its roads with `addCells` and its pieces, its world modules in order with `world/solids.js` last, its terrain calling
+`setLand`, its tables and `MODULES`), its teleports' lines appended to `countries/teleports.js` (its spots in its
+`TP_SPOTS`, in the same order), a `REGIONS` key for them in another country's menu (its code, appended), its code in
+`FuelTankController::capacity`. `node tools/modular/check.mjs` checks every country with a pack.
 
 ### The side of the road
 
@@ -300,7 +373,8 @@ exit becomes the other carriageway's entrance, a roundabout turns the other way 
 side.
 
 Germany's roads, drawn as Germany drives them (a one-way road, the Nordschleife, in its own direction), need nothing
-but its `side`. One road keeping to the other side than its country's: `side` on the road object before
+but its `side`: its traffic keeps right, the slow lane the right one and passing on the left (`tools/countries/probe.mjs`:
+side). One road keeping to the other side than its country's: `side` on the road object before
 `traffic/lanes.js` runs (`addRoad(Object.assign(makeRoad(...), { side: 'right' }), ...)`). `tools/traffic/npc-probe.mjs`
 with `SIDE=right` sets it on every road with traffic - Malaysia keeping right, judged by the right-hand rule. What isn't
 traffic doesn't read it: a teleport's spot is its own offset (`spotOn`'s `side`, m left of the line - a keep-right
@@ -312,26 +386,29 @@ doors, the sign lit at night by `nightLit`, a lamp whose head joins `GLOWS`). St
 `state.js`) with the engine off, `#desk` opens (`loop.js`; Esc: `topOpen`): the departures board, a line a country -
 flight, city, country, the side it drives on, status (`You are here`, `Coming soon` greyed, `Boarding`). The teleport
 menu's last line, "Airport departures", lands in the box. Home's menu in a basement bay (park, switch off) has the same
-countries as `.svc` cards under **Change car**.
+countries as `.svc` cards under **Change car**. Germany has no desk yet (its arrival car park and desk come next): its
+way back is a teleport in Malaysia ([Teleports and the menus](#teleports-and-the-menus)).
 
-Either way another country is a flight: `fly(code)` (`ui/menus.js`) shows `#flight` - "DR 202 to Nürburg", leaving
-Malaysia, a plane over a bar, 1.6 s - then `location.search = countryUrl(code)`: the page's own query with `?country=`
-set and `?at=` dropped (the only param naming a place, one in the country left, so the new country's `start` wins),
-`?car`, `?test_drive`, `?hour` / `?season` / `?sky` kept. The page reloads as a car swap does (`swapCar`: the car page
-saves on its way out, nothing else is sent). Germany plugs in here: its entry without `soon`, and the roads and world
-modules it loads. `node tools/menus/probe.mjs` checks the desk, the board, the flight and the picker.
+Any way another country is a flight: `fly(code, at)` (`ui/menus.js`) shows `#flight` - "DR 202 to Nürburg", leaving
+Malaysia, a plane over a bar, 1.6 s - then `location.search = countryUrl(code, location.search, at)`: the page's own
+query with `?country=` set and `?at=` dropped (the only param naming a place, one in the country left, so the new
+country's `start` wins) - or, a teleport's flight, set to it (`tp<n>`) - `?car`, `?test_drive`, `?hour` / `?season` /
+`?sky` kept. The page reloads as a car swap does (`swapCar`: the car page saves on its way out, nothing else is sent).
+`node tools/menus/probe.mjs` checks the desk, the board, the picker and the flights: Malaysia to Germany from home's
+countries, by a teleport and by the desk, back by a teleport, and the pad's `{ teleport: n }` across.
 
 ## Pieces
 
-The world is cut into pieces (`roads/pieces.js`: `PIECES`), each what can be built and dropped as one - what the
-streaming builds near the car and lets go of far from it. What each builds is recorded and nothing is built for several
-at once. The run to Johor Bahru's towns and squares stream ([Streaming](#streaming)); the rest is built as the page loads,
-and with `?stream=0` all of it is - Malaysia exactly as before (the same triangles and materials, the same random
-draws: `tools/stream/views.mjs`, `tools/traffic/npc-probe.mjs`).
+The world is cut into pieces (`roads/pieces.js`: `PIECES`, the registry a country's roads fill: `addPiece`, `addRun`,
+`tag`), each what can be built and dropped as one - what the streaming builds near the car and lets go of far from it.
+What each builds is recorded and nothing is built for several at once. The run to Johor Bahru's towns and squares
+stream ([Streaming](#streaming)); the rest is built as the page loads, and with `?stream=0` all of it is - Malaysia
+exactly as before (the same triangles and materials, the same random draws: `tools/stream/views.mjs`,
+`tools/traffic/npc-probe.mjs`).
 
+Malaysia's (`roads/tags.js`):
 - `core`: everything near the start - home and the basement, the city, Midtown and Southgate, the circuits, the
   autobahn, the west road and Westhaven, the airfield, the village and the mountain, the Ring road (NA, NU): always built
-- `ring`: the Nordschleife (NR), its pit lane and garages (NPL, NPG)
 - a run, `karak` or `johor`: its long roads (the KL-Karak and the LPT; the city link, the E2 and the road to Batu
   Pahat) and what's built along its places at once (the Karak run's piers, one mesh)
 - a run's towns: `kuantan`, `genting` (the Genting Highlands, from Genting Sempah up), `melaka`, `batu-pahat`,
@@ -339,13 +416,16 @@ draws: `tools/stream/views.mjs`, `tools/traffic/npc-probe.mjs`).
 - a run's squares, `<run>:<a>,<b>`: 12 x 12 of its land tiles (`SQUARE_TILES`, 11.5 km) - what its tiles (land, the
   roads' stripes, trees) and its stretch of the run hold
 
+Germany's (`countries/de/roads/nordschleife.js`): `ring`, the Nordschleife (NR), its pit lane and garages (NPL, NPG) and
+all built along them, its land and forest: always built.
+
 A piece is `{ id, kind, box: [x0, z0, x1, z1], roads, run }`: its box (its roads' extent; a square's, the square) for
-distance tests. Every road in `ROADS` is in exactly one (`r.piece`, `tag(id, ...roads)`): the Nordschleife's in the
-ring, a run's road in the town or square it lies wholly in (else the run's own), the rest in core. `pieceAt(run, x, z)`
+distance tests. Every road in `ROADS` is in exactly one (`r.piece`, `tag(id, ...roads)`): a run's road in the town or
+square it lies wholly in (else the run's own), the rest of Malaysia's in core, Germany's in the ring. `pieceAt(run, x, z)`
 is a run's place at a point (its town, else its square, else the run), `pieceNear(x, z)` the nearest road's piece (a
 run's: its place there). A teleport carries its piece as `TELEPORTS`' sixth field, a pit garage as `PITS`' `piece`.
 
-What each piece built is in `PIECE[id]` (`world/build.js`): while `setPiece(id)` is in force, everything built is its -
+What each piece built is in `PIECE[id]` (made as each piece is added: `roads/pieces.js`; `world/build.js`): while `setPiece(id)` is in force, everything built is its -
 `solids` (each solid's cells: `i0, i1, j0, j1`, four numbers a solid), `poles`, `pools` and `glows` (index ranges
 `[from, to)` in `POLES`, `POOLS`, `GLOWS`: `recordList`), `trees` (the terrain's tree instances, ranges) and `scene`
 (every object added to the scene: `scene.add`). Each world module sets its piece before it builds; a loop over things
@@ -371,10 +451,9 @@ material, so no new shader for the warm-up to build. Split so:
 - the traffic lights (`traffic/signals.js`): a junction's poles, heads, lamps, glows and stop lines the piece it stands
   in (`sigPiece`: its first way in's road's, a run's its place); `sigLit` and `sigGlow` per piece, `sigWhere[k]` head k's
   piece and index there
-- the land round the mountains and the Nordschleife (`world/terrain.js`: `lands`), cut along the grid row under the
-  ring's box - north of it the ring's, south of it core's, the row on the cut in both, the same corners, normals and
-  colours; and the terrain's trees, three meshes on one cone: 0-9999 and 16000-18999 core's, 10000-15999 the ring's
-  (`userData.k0`, a mesh's first: each tree keeps its colour)
+- the terrain's trees (`world/terrain.js`), two meshes on one cone: 0-9999 (the autobahn's, the hills', the track's)
+  and 10000-12999 (the west road's), core's both (`userData.k0`: each tree's colour, the west road's from 16000 as when
+  the Nordschleife's forest came between - Germany's own, `countries/de/world/terrain.js`, the ring's)
 
 **A split doesn't move the page's random draws**: three draws four `Math.random` for every object, geometry, material
 and texture it makes (their uuids), and the trees, the traffic and more are placed by `Math.random` after them - a
@@ -383,7 +462,7 @@ seeded probe replays them only while the same objects are made in the same order
 is made as ever.
 
 **Anything new is built inside its piece**: a module sets its piece before it builds, and a loop over things in
-several pieces sets each one's. `node tools/stream/pieces-check.mjs [out.json]` holds it to that once the page has
+several pieces sets each one's. `node tools/stream/pieces-check.mjs [out.json]` (`QUERY='&country=de'`: Germany's) holds it to that once the page has
 booted: every road in exactly one piece and inside its box; every solid, pole, pool, glow, terrain tree and scene object
 owned by exactly one piece (the engine's - lights, the car, the traffic, smoke, rain - counted by type), `shared` empty;
 each place's objects inside its box - or, one reaching out past it (Kuantan's and Melaka's sea and river), out of sight
@@ -397,8 +476,9 @@ world's) - with `shared` last: what the streaming plans against.
 
 `node tools/stream/views.mjs <out dir>` (`ROOT=` another checkout's `public/`), then `compare <a> <b>`, holds a change
 to the pieces to "looks and runs the same" while the scene's shape changes: the world as built (triangles in all and per
-material, objects), and at 16 fixed views - the start bay in the basement (drawn as the page draws it there, only
-what's down there), core, the ring, the Karak run, Genting, Kuantan, the run to Johor and its towns; `NIGHT=1` at 21:00
+material, objects), and at 17 fixed views - the start bay in the basement (drawn as the page draws it there, only
+what's down there), core, the ring, the Karak run, Genting, Kuantan, the run to Johor and its towns, the Ring road's
+end looking north (a view of a place in another country is left out: `QUERY='&country=de'`); `NIGHT=1` at 21:00
 too - the frame time (uncapped: mean, p95), draw calls and triangles drawn, and a shot of the
 world from a fixed camera (the car and traffic hidden, the clock, ferris wheel, SkyWay and traffic lights held), its
 pixels compared.
@@ -407,8 +487,8 @@ pixels compared.
 
 `world/stream.js` builds the run to Johor Bahru's towns and squares (`STREAMED`, `world/build.js`) within 6 km of the
 camera (`BUILD`, from the piece's box) and drops them past 10 km (`DROP`); `?stream=0` (`config.js`: `STREAM`) builds
-them all as the page loads instead. Core, the ring and the Karak run (its towns and squares too) are always built: the
-engine is proved on Johor first. Its tiles (the land, the roads' stripes, the trees: `tileRun`) stream as before - built
+them all as the page loads instead. Core and the Karak run (its towns and squares too) are always built: the engine is
+proved on Johor first. Germany streams nothing yet (its one piece, the ring, always built; no runs). Its tiles (the land, the roads' stripes, the trees: `tileRun`) stream as before - built
 within 2.7 km, let go past 3.7 - now through the same loader.
 
 - **One job at a time**, a slice a frame: a tile, a piece's build or a piece's drop - the nearest tile or piece wanted
@@ -460,8 +540,12 @@ loader's figures), `__dbg.finish(__dbg.jobOf('drop', id))` for a probe of its ow
 
 1. The file under `public/js/drive/`, a one-line header (`// <path> - what it owns. Uses: what it imports.`), every
    top-level name exported (so `__dbg` sees it).
-2. Its import in `main.js`, in its layer's place, and its namespace in the `expose({...})` call below them.
-3. `node tools/modular/check.mjs`: no cycles, no TDZ hazards, every import resolved.
+2. Its import in `main.js`, in its layer's place, and its namespace in the `expose({...})` call below them - or, a
+   module that builds a country's world, in its pack (`countries/<code>/index.js`) in its place and in its `MODULES`.
+   One after `world/country.js` in `main.js` reads the country's world through it, never by importing a world module
+   ([The layers](#the-layers)).
+3. `node tools/modular/check.mjs`: no cycles, no TDZ hazards, every import resolved - for every country (`--country=de`:
+   its order).
 4. A module that builds part of the world calls `setPiece(<its piece>)` first, and splits a mesh it builds for several
    pieces a piece each (`byPiece`; `squares`' `by`) ([Pieces](#pieces)); in a streamed piece, see [Streaming](#streaming).
 
@@ -474,15 +558,21 @@ loader's figures), `__dbg.finish(__dbg.jobOf('drop', id))` for a probe of its ow
   `__dbg.level('tanker', '95')`, `__dbg.where('onRoad')` (which module declares it), `__dbg.modules` (them all). A `let`
   is set through its setter: `__dbg.wet = 0.4`. `__ev("setGfx('fps', 30)")` runs code as if in the old single
   script's scope (names resolve through `__dbg`).
-- **`node tools/modular/check.mjs`**: the module graph from `drive.html` - the evaluation order with each module's
-  lines, and any import cycle, TDZ hazard ("Cannot access 'x' before initialization"), import of a name a module
-  doesn't export, assignment to an import, or a module that would run before the land's await. `--graph` prints it
-  as Graphviz DOT; `--dbg` checks the names the probes in `tools/` read off `__dbg`.
+- **`node tools/modular/check.mjs`**: the module graph from `drive.html`, once per country with a pack (its pack where
+  the browser runs it) - the evaluation order with each module's lines (`--country=<code>`: that country's), and any
+  import cycle, TDZ hazard ("Cannot access 'x' before initialization"), import of a name a module doesn't export,
+  assignment to an import, a module that would run before an await it should wait for (the country's, its land's), or
+  a pack importing what waits for it. `--graph` prints it as Graphviz DOT; `--dbg` checks the names the probes in
+  `tools/` read off `__dbg`.
 - **`node tools/modular/fingerprint.mjs <out.json>`** loads the page headless (x1, actros, nsx; `?test_drive=1`,
   everything sent stubbed, the pad relay stubbed) and records the console's errors and failed self-checks, the scene
   as built (counts and a hash of its shape), the roads, the traffic, the menus, deterministic samples of `onRoad`,
   `surfaceAt` and `step()`, a short drive and the frame time; `compare <a> <b>` says what changed.
-  `ROOT=<public dir>` loads a staged copy.
+  `ROOT=<public dir>` loads a staged copy, `QUERY='&country=de'` another country (its drive on its first teleport).
+- **`node tools/countries/probe.mjs [out.json]`**: Germany boots clean on its own pack (no Malaysian module or data in
+  the network log), starts outside its team garage, its traffic keeps right, a lap of the Nordschleife is timed; a
+  flight's landing in each country (`?at=tp<n>`); Malaysia fetches nothing of Germany's. `BOOT=<n>` times the first
+  frame, Malaysia, Germany and `MASTER`'s (another checkout's `public/`) in turn.
 - **Traffic out of sight** (`traffic/tick.js`): an NPC further from the camera than a box is drawn (`BOX_FAR`, 1700 m),
   the far plane or the fog's end, and 300 m on, is moved every 8th frame by the time since it last moved - all of a 2 km
   square's in the same frame, the squares staggered - and what it claims at a junction (a crossing, a light's phase, a
@@ -493,7 +583,7 @@ loader's figures), `__dbg.finish(__dbg.jobOf('drop', id))` for a probe of its ow
   `tools/traffic/npc-probe.mjs` counts the NPCs' faults: `SEED=<n>` the same run every time (two pages compare), `FAR=1`
   with the stepping on, `ROAM=<steps>` the camera hopping round so the edge sweeps every kind of road, `DT=0.05` a slow
   page's frames (with `FAR=1`, the far ones moved 0.4 s at once), `SIDE=right` every road keeping right (the side of
-  the road, above); a step that throws exits 1.
+  the road, above), `QUERY='&country=de'` Germany's; a step that throws exits 1.
 - **Lamps near the car** (`world/streetlights.js`): `nearLightsTick` looks only at `GLOWS` in the 32 m squares within
   the longest reach of the car (`glowCells`, indexed as `GLOWS` grows; one changed in place isn't moved - push a new one).
   `node tools/lights/lamp-grid.mjs` holds it to one pass down `GLOWS` at ~57,000 spots (decks, the basement, tunnels,
