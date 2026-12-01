@@ -1,7 +1,7 @@
-// traffic/tick.js - trafficTick: every NPC moved each frame (IDM car-following, lanes, junctions, U-turns), drawn as models near you and boxes further out; npcNear for collisions. Uses: traffic/npcs, traffic/signals, world, car, state, config, roads, traffic/lanes, traffic/drive, render, traffic/models, physics, three.
+// traffic/tick.js - trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. Uses: traffic/npcs, traffic/signals, world, car, state, config, roads, traffic/lanes, traffic/drive, render, traffic/models, physics, three.
 import * as THREE from 'three';
 import { CAR } from '../config.js';
-import { camera } from '../render.js';
+import { camera, scene } from '../render.js';
 import { eachNear } from '../roads/index.js';
 import { state } from '../state.js';
 import { CAR_R } from '../world/build.js';
@@ -14,7 +14,12 @@ import { trafficOn, npcs, setTrafficN, trafficN, setYouOn, youOn, alongOf, youCo
 import { signalsTick } from './signals.js';
 import { plan, nearStop, clearFor, nextX, roadEnd } from './drive.js';
 import { npcM, npcE, npcParts, NPC_DETAIL, npcLamps, npcBox, NPC_LIT } from './models.js';
-export let farLag = 0, farEvery = 8; export const setFarEvery = v => (farEvery = v); // (staggers the far NPCs' frames; 1: every NPC every frame - tools/traffic/npc-probe.mjs)
+// out of sight - further from the camera than a box is drawn (BOX_FAR), the far plane or the fog's end, and 300 m on -
+// an NPC is moved every farEvery-th frame, by the time since it last moved: all of a 2 km square's in the same frame (so
+// those that meet there see each other as fresh as near ones do), the squares' frames staggered. What it claims at a
+// junction (a crossing, a light's phase, its turn asked for) is stamped to hold till its next move. 1: every NPC every frame
+export const BOX_FAR = 1700;
+export let farEvery = 8; export const setFarEvery = v => (farEvery = v); // (tools/traffic/npc-probe.mjs)
 const bySI = (a, b) => a.s - b.s || a.i - b.i; // (along it, then as spawned: as a stable sort of npcs would have them)
 export function trafficTick(dt) {
   const on = trafficOn; // each road's cars, in order along it: kept from frame to frame (so nearly in order already), those gone onto another road left out
@@ -40,11 +45,13 @@ export function trafficTick(dt) {
     if (y && Math.abs(y.o - o) < 1.2 + y.wide) { const a = alongOf(n.r, n.s, y.s, n.d), ps = state.speed * y.c * n.d; if (a < ahead + y.long && a > -Math.max(back, ps * 1.5, (ps - n.v) * 3 + 10)) return false; }
     return on.get(n.r).every(m => m === n || m.d !== n.d || Math.abs(m.o - o) > 1.7 || along(n, m) < -Math.max(back, (m.v - n.v) * 3) || along(n, m) > ahead);
   };
+  const farD2 = (Math.min(BOX_FAR, camera.far, scene.fog?.far ?? Infinity) + 300) ** 2;
   for (const n of npcs) {
-    const far = farEvery > 1 && n.r.run === 'johor' && (n.at.x - state.x) ** 2 + (n.at.z - state.z) ** 2 > 64e6; // (the run to Johor Bahru's, 8 km off and out of sight: moved every 8th frame, 8 frames' worth)
-    if (far && (trafficN + (n.lag ??= farLag++ % farEvery)) % farEvery) continue;
-    const step = far ? dt * farEvery : dt;
-    n.farStep = far;
+    const far = farEvery > 1 && n.cd > farD2, span = far ? farEvery - 1 : 0; // (cd: last frame's, 0 till it's first placed)
+    n.owe = (n.owe || 0) + dt;
+    if (far && ((trafficN + Math.floor(n.at.x / 2000) * 7 + Math.floor(n.at.z / 2000) * 3) % farEvery + farEvery) % farEvery) continue;
+    const step = n.owe;
+    n.owe = 0; n.step = step;
     const r = n.r, N = r.N, i = Math.min(Math.floor(n.s), N - 1), lanes = laneSet(n.row, r, i);
     let gap = Infinity, lv = 0; // the next car in its lane, or yours: how far to its back (m), how fast it goes
     const list = on.get(r), Lc = list.length, see = Math.max(150, n.v * 6); // (from just behind it, the way it goes, until 150 m on - 6 s when fast)
@@ -75,7 +82,7 @@ export function trafficTick(dt) {
       if ((n.chk -= step) < 0 && nearStop(dist - m.back, n.v) && (dist > m.back - 0.5 || n.v < 0.5)) n.chk = 0.2, n.clear = clearFor(n, m); // (rolling past its line: it's going)
       if (m.vt < Infinity) cap = Math.sqrt(m.vt ** 2 + 5 * Math.max(0, dist));
       if (!n.clear && m.wait && nearStop(dist - m.back, n.v)) line = dist - m.back;
-      if (m.end && !n.clear && n.v < 0.5 && n.hold > 8 && !m.q.outs) (m.q.wants ||= new Map()).set(m.j, [trafficN, n, n.hold]);
+      if (m.end && !n.clear && n.v < 0.5 && n.hold > 8 && !m.q.outs) (m.q.wants ||= new Map()).set(m.j, [trafficN + span, n, n.hold]);
     }
     // a traffic light on its way in, within a comfortable stop (and 40 m): once it's left green the car stops at its
     // line - unless it was too near to stop comfortably (3 m/s²; on a red it first sees, 6) - judged once each time
@@ -89,7 +96,7 @@ export function trafficTick(dt) {
       while (lo < hi) { const k = (lo + hi) >> 1; if (sgs[k].stop > at) hi = k; else lo = k + 1; } // (its next line on: sgs is in order)
       let l = (n.d > 0 ? sgs[lo] : sgs[lo - 1]) ?? (r.curve.closed ? (n.d > 0 ? sgs[0] : sgs.at(-1)) : null), f = l ? alongOf(r, n.s, l.stop, n.d) - n.len / 2 : 0;
       if (f > Math.max(60, n.v * n.v / 6 + 40)) l = null;
-      if (l && f < 40) l.J.dem[l.p] = trafficN; // (there, or coming: its phase wanted)
+      if (l && f < 40) l.J.dem[l.p] = Math.max(l.J.dem[l.p], trafficN + span); // (there, or coming: its phase wanted)
       const st = l ? l.J.st[l.p] : 0;
       if (st) {
         const key = l.J.id * 1e7 + l.J.c[l.p] * 2 + l.p;
@@ -105,8 +112,8 @@ export function trafficTick(dt) {
         const busy = n.xc !== X && (X.t.some((t, o) => o !== xk && t >= trafficN - 1) || X.roads.some((q, o) => o !== xk && (youComing(q, X.at[o], X.e[o]) || (X.want[o][0] >= trafficN - 1 && X.want[o][1] > n.hold))));
         if (busy || (n.xc !== X && lv < 1 && gap < front + 2 * X.e[xk] + 2)) { // (or no room past it: it keeps the box clear)
           line = Math.min(line, dc - X.e[xk]);
-          if (busy && n.v < 0.5 && n.hold > 8) X.want[xk] = [trafficN, n.hold]; // (kept waiting: the other road lets it go next)
-        } else if (sgf === Infinity && front < 2 + n.v * n.v / 8) X.t[xk] = trafficN, n.xc = X; // (committed to it once it can't stop easily - only then through it, not crept over its line: the other road waits)
+          if (busy && n.v < 0.5 && n.hold > 8) X.want[xk] = [trafficN + span, n.hold]; // (kept waiting: the other road lets it go next)
+        } else if (sgf === Infinity && front < 2 + n.v * n.v / 8) X.t[xk] = Math.max(X.t[xk], trafficN + span), n.xc = X; // (committed to it once it can't stop easily - only then through it, not crept over its line: the other road waits)
       }
     }
     if (line < Infinity) {
@@ -202,7 +209,7 @@ export function trafficTick(dt) {
   let boxes = 0, lamps = 0;
   const lp = npcLamps.geometry.attributes.position, lc = npcLamps.geometry.attributes.color, lit = lampHeads.visible;
   for (const n of npcs) {
-    if (!n.detail && n.cd < 1700 ** 2) { place(n); npcBox.setMatrixAt(boxes, npcM); npcBox.setColorAt(boxes++, n.paint); }
+    if (!n.detail && n.cd < BOX_FAR ** 2) { place(n); npcBox.setMatrixAt(boxes, npcM); npcBox.setColorAt(boxes++, n.paint); }
     if (lit && n.cd < 900 ** 2 && lamps < NPC_LIT * 4) for (const [x, y, z, c] of [[0.7, 0.68, 0.5, 1], [-0.7, 0.68, 0.5, 1], [0.68, 0.8, -0.5, 0], [-0.68, 0.8, -0.5, 0]]) {
       const zz = z * n.len - Math.sign(z) * 0.1, cs = Math.cos(n.heading), sn = Math.sin(n.heading);
       lp.setXYZ(lamps, n.at.x + x * cs + zz * sn, n.at.y + y, n.at.z - x * sn + zz * cs);
