@@ -18,7 +18,7 @@ for (const row of TRAFFIC) for (const r of row[0]) for (const d of row[2] ? [1, 
   }
 }
 export function onto(n, q, at, d) { // carrying on along road q from sample at, way d, in its lane nearest the car's (drawn easing over)
-  const row = trafficOf.get(q), lanes = laneSet(row, q, Math.floor(at)), [, k] = nearLane(q, Math.round(at), d, ...lanePos(n.r, Math.min(Math.round(n.s), n.r.N), n.o));
+  const row = trafficOf.get(q), lanes = laneSet(row, q, Math.floor(at)), [, k] = nearLane(q, Math.round(at), d, ...lanePos(n.r, Math.min(Math.max(Math.round(n.s), 0), n.r.N), n.o)); // (n.s can be past its road's end: one moved by a long step - out of sight, on a slow frame)
   Object.assign(n, { r: q, row, s: Math.min(Math.max(at, 0.5), q.N - 0.5), d, k, k0: k, jump: true, hold: 0, next: null, tk: -1, xc: null, clear: false, exit: q.outs && pickExit(q, at) });
   n.v0 = paceOf(row, k, n.pace);
   n.o = d * lanes[k];

@@ -7,6 +7,8 @@
 // pages compare: master's, a branch's). FAR=1: the NPCs out of sight moved every 8th step as on the page (not every NPC
 // every step), jump and spin judged per step's worth of the time each was moved by; ROAM=<steps>: the camera (what's out of sight is
 // judged from) hops to another NPC every <steps> steps, so the edge sweeps over every kind of road
+// DT=<s>: each step's dt (1/60) - 0.05 is the page's cap, a slow frame's: with FAR=1 those out of sight move 0.4 s at once.
+// A step that throws (the result is its error): exit 1
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -66,7 +68,7 @@ const result = NOSIM ? {} : await js(`(() => {
   if (!${!!process.env.FAR}) g.setFarEvery?.(1); // (and every NPC moved every step: those out of sight are otherwise moved every 8th)
   const ROAM = ${+(process.env.ROAM || 0)}; let rs = 7; const rnd = () => ((rs = (rs * 1664525 + 1013904223) >>> 0) / 4294967296); // (its own: the page's sequence untouched)
   const faults = {}, eg = {}, add = (kind, n, info) => { const k = kind + ' ' + nm(n.r); faults[k] = (faults[k] || 0) + 1; if (!eg[k]) eg[k] = info; };
-  const dt = 1 / 60, prev = g.npcs.map(n => [n.at.x, n.at.z, n.heading, n.r]);
+  const dt = ${+(process.env.DT || 0)} || 1 / 60, prev = g.npcs.map(n => [n.at.x, n.at.z, n.heading, n.r]);
   let tickMs = 0, top = 0, moves = 0, farMoves = 0; const pairs = new Set(); // (stack counts every step two stand stacked; pairs, each two once)
   for (let s = 0; s < ${+steps}; s++) {
     if (ROAM && s % ROAM === 0) { const n = g.npcs[Math.floor(rnd() * g.npcs.length)]; g.camera.position.set(n.at.x, n.at.y + 2, n.at.z); }
@@ -126,4 +128,4 @@ if (process.env.VIEWS) for (const spec of process.env.VIEWS.split(',')) {
     g.renderer.render(g.scene, cam); return 0; })()`);
   fs.writeFileSync(`${process.env.OUT || '.'}/${name}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 }
-process.exit(0);
+process.exit(typeof result === 'string' ? 1 : 0);
