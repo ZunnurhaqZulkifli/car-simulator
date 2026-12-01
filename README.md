@@ -110,7 +110,7 @@ debugging it (`__dbg`, the boot-error overlay, `tools/modular`) are in [docs/DRI
 | 💥 **Engine failure & smoke** | A blown engine goes up with a fireball and a cloud from its bay (front, mid or rear), sparks and debris, a black cough from the exhaust and a shake, then smokes as it rolls to a stop with the key still on. Worn rings, turbo seals, PCV valve or head gasket blow blue oil smoke; petrol engines running rich at high load puff black |
 | 📊 **Telemetry** | A g-g circle, the pedals, the temperatures that matter on a track day, and the worn parts |
 | 🗺️ **Overview map** | `'` opens the whole world north up: autobahn, highway, racetracks, ramps and flyovers, links and mountain roads, streets and the runway in their own colours with a legend, the places named, fuel, homes, mechanics and pits marked, your car on it, a scale bar; scroll or pinch zooms round the pointer, drag moves it, + / − / All / Me |
-| 📍 **Teleport** | `` ` `` or a click on the mini map: the racetrack, the Nordschleife (both pits), the mountain, the autobahn, the airfield, home, the towns, the car park, the village, the mechanic, the fuel depot, the Ring bypass, the drift park, the drag strip, the mall, the west road, its service area, Westhaven and its home, Gombak toll, Genting Sempah, the Genting Highlands road and its two workshops, Gohtong Jaya, the Awana SkyWay, Chin Swee Temple, the Genting Highlands resort, lookout and safe house, Bentong, Karak toll, Temerloh, Kuantan, Teluk Cempedak and the Kuantan home, Sungai Besi toll, Melaka, Batu Pahat and Johor Bahru |
+| 📍 **Teleport** | `` ` `` or a click on the mini map, grouped by region in tabs (it opens on the one you're in) with a search box that finds a place in any of them (Esc clears it), the phone pad's list under the same region headings: the racetrack, the Nordschleife (both pits), the mountain, the autobahn, the airfield, home, the towns, the car park, the village, the mechanic, the fuel depot, the Ring bypass, the drift park, the drag strip, the mall, the west road, its service area, Westhaven and its home, Gombak toll, Genting Sempah, the Genting Highlands road and its two workshops, Gohtong Jaya, the Awana SkyWay, Chin Swee Temple, the Genting Highlands resort, lookout and safe house, Bentong, Karak toll, Temerloh, Kuantan, Teluk Cempedak and the Kuantan home, Sungai Besi toll, Melaka, Batu Pahat and Johor Bahru |
 | ⏱️ **Lap timer** | `/` times Nordschleife laps: current, last and best, with a leaderboard of every car's best lap (kept in this browser) |
 | 🔥 **Backfire** | Flame from the tips on every overrun pop, burble and upshift crack the car's sound plays, timed to it: a flicker for a crackle, a bigger lick for a bang |
 | 🛞 **Tyres and smoke** | Rubber marks on wheelspin, traction control and hard launches; tyre smoke; black diesel smoke that follows the tune |
@@ -197,7 +197,7 @@ Settings › Pad log.
 | `F`, `,` / `.` | cruise control, set speed −5 / +5 km/h |
 | `↑` / `↓`, `O` / `P` | throttle limit, brake limit |
 | `Tab` | the car menu: the whole car page over the road |
-| `Esc` | close what's open: the car menu, the teleport or weather menu, the garage / mechanic / pit menu |
+| `Esc` | close what's open: the car menu, the teleport or weather menu, the garage / mechanic / pit menu (in the teleport search: clear it first) |
 | `` ` `` | teleport (or click the mini map) |
 | `'` | overview map: every road and track by kind with a legend; scroll or pinch to zoom, drag to move |
 | `/` | Nordschleife lap timer on / off |

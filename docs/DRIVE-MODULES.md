@@ -117,7 +117,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `car/model.js` | 44 | the car's model's parts by name (modelParts), its lamp groups and pop-up pods, usingModel. |
 | `car/rig.js` | 136 | the semi-trailer, for a car with `trailer` (the Actros): built from its model, dragged after the kingpin (rigStep), posed, its span (rigSpan). |
 | `car/parked.js` | 64 | the basement's parked cars: every other drivable car's model in its bay, loaded and warmed as you near (ugTick). |
-| `input/look.js` | 33 | keys held (keys), the chase camera's pitch and distance, looking round (two-finger swipe, the pad's touchpad), setCam. |
+| `input/look.js` | 34 | keys held (keys), the chase camera's pitch and distance, looking round (two-finger swipe, the pad's touchpad), setCam. |
 | `audio.js` | 77 | this page's own sounds on one AudioContext: the turn signals and their tick (showSignal, relayTick), crashes. |
 | `carpage/frame.js` | 22 | the car page's iframe (frame) and what it reports (carPage); the throttle and brake limiters. |
 | `ui/notice.js` | 11 | notice(): a line of text over the view for a few seconds. |
@@ -127,7 +127,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `ui/fuel.js` | 144 | fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. |
 | `ui/menus.js` | 64 | the garage, mechanic, home and pit menus: their car lists, swapCar, when each opens. |
 | `camera.js` | 82 | the view: in-car or chase (setView), the windows tinted from inside, the sense of speed (FOV, lag), the wind's sound. |
-| `ui/map.js` | 325 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
+| `ui/map.js` | 363 | the mini map (drawMap, MAP_ROADS, markers), the teleport menu (TELEPORTS), the overview map ('). |
 | `ui/timers.js` | 108 | the Nordschleife lap timer and its leaderboard, the drift mode switch on the HUD, the drag strip timer. |
 | `car/suspension.js` | 42 | the body on its springs: pitch, roll and bounce (suspension), the steering wheel's and wheels' turn; the camera's yaw and pitch state. |
 | `ui/telemetry.js` | 122 | the telemetry panel: g-meter, pedals, temperatures, worn parts (drawTele, drawWear). |
@@ -149,11 +149,11 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `weather/sky.js` | 179 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
 | `ui/settings.js` | 97 | the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. |
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
-| `input/keyboard.js` | 64 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
+| `input/keyboard.js` | 76 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 259 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. |
 | `main.js` | 83 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8435 | (130 files) |
+| | 8486 | (130 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -234,6 +234,22 @@ autobahn, a town street or the run to Genting needs its own drawing in `world/` 
 the host's `strip(...)` / `twoLane(...)` calls, and its `opens(...)` spots), and a teleport spot needs its line in
 `TELEPORTS` (`ui/map.js`). The built-in roads are drawn by hand in `world/road-meshes.js` and the modules after it;
 their files hold their shape and the data that goes with it (stations, bays, places).
+
+### Teleports and the menus
+
+A teleport is one line in `TELEPORTS` (`ui/map.js`): `[name, where, spot, region, kind]`. `region` is a key of
+`REGIONS` (the teleport menu's tabs, in order; a new run gets its key there), `kind` a key of `TP_KINDS` (home, fuel,
+mech, sight, start, village, fun, road, town: the card's icon tile, coloured as the mini map's legend). The menu groups
+them by region when it draws, so add a road's lines anywhere in the array - but keep the existing ones where they are:
+the phone pad teleports by index (`{ teleport: n }`), and gets `[name, where, region name, kind]` plus `regions` in
+`mapOverview()`'s `to`. The menu opens on the region of the teleport nearest the car; its search box finds a place in
+every region by its name or line (typing there drives nothing: `menuKey` in `input/keyboard.js`; Esc clears it first).
+
+Every menu in drive.html is one `.menu`: `<h2>`, an optional `<p>`, optional header extras (`.tabs` of pill buttons, a
+`type=search` input), then a `.menu-body` that scrolls (the wheel scrolls it: `input/look.js` turns the camera only
+outside a menu) and the `.menu-leave` Esc pill last. Inside: `.svc` card grids (a button with an `<svg>` icon tile, a
+title and a `<small>` line; `--kc` colours the tile), `.cars` photo cards, `.wx-row` / `.set-row` chip rows, `<h3>`
+section heads, `.tank` gauges. A new menu needs no CSS of its own; it joins `topOpen()` (`input/keyboard.js`) for Esc.
 
 ## Adding a module
 
