@@ -139,7 +139,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `carpage/switches.js` | 46 | the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. |
 | `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
 | `world/reflectors.js` | 106 | reflector posts, plates and their glints in the headlights. |
-| `world/streetlights.js` | 89 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car). |
+| `world/streetlights.js` | 105 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
 | `traffic/lanes.js` | 170 | TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
 | `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
 | `traffic/signals.js` | 168 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
@@ -153,7 +153,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 259 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. |
 | `main.js` | 83 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8494 | (130 files) |
+| | 8510 | (130 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -282,6 +282,10 @@ section heads, `.tank` gauges. A new menu needs no CSS of its own; it joins `top
   turn asked for) is stamped to hold till its next move. `__dbg.setFarEvery(1)`: every NPC every frame.
   `tools/traffic/npc-probe.mjs` counts the NPCs' faults: `SEED=<n>` the same run every time (two pages compare), `FAR=1`
   with the stepping on, `ROAM=<steps>` the camera hopping round so the edge sweeps every kind of road.
+- **Lamps near the car** (`world/streetlights.js`): `nearLightsTick` looks only at `GLOWS` in the 32 m squares within
+  the longest reach of the car (`glowCells`, indexed as `GLOWS` grows; one changed in place isn't moved - push a new one).
+  `node tools/lights/lamp-grid.mjs` holds it to one pass down `GLOWS` at ~57,000 spots (decks, the basement, tunnels,
+  the runs, the towns, the world's far ends): the same lamps in the same order, or it exits 1.
 - **Probes**: the ones in `tools/` load the page through `tools/modular/stage.mjs` (`PAGE=` a staged `drive.html`: its
   folder's `js/drive/` comes with it), and patch the module a hook lives in (the frame loop's: `js/drive/loop.js`).
 

@@ -1,4 +1,4 @@
-// world/streetlights.js - street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car). Uses: world/lamps, car, render, roads, three.
+// world/streetlights.js - street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). Uses: world/lamps, car, render, roads, three.
 import './terrain.js'; // (after its top-level await, as when drive.html was one script)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -40,20 +40,36 @@ export const lampSquares = list => list.reduce((m, it) => { const e = it[0].elem
 // nearest glows above the car - not the deck under it - each faded out as it gets as far as the next one in line, so
 // none pops on or off
 export const nearLights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffffff, 0, 30, 2); scene.add(l); return l; });
-export const nearBest = []; // [distance, glow], nearest first, one more than the lights
+export const nearBest = []; // [distance, glow, its index in GLOWS], nearest first (then first in GLOWS), one more than the lights
+// GLOWS by 32 m square of their x, z (glowCells), so a frame looks only at the squares within the longest reach of the
+// car: indexed as they're pushed (shortcut: an entry changed in place isn't moved - push a new one instead)
+export const GLOW_SQ = 32, glowCells = new Map();
+export let glowsIndexed = 0, glowReach = 0;
+export function indexGlows() {
+  if (GLOWS.length < glowsIndexed) glowCells.clear(), glowsIndexed = glowReach = 0; // (some taken out: all again)
+  for (; glowsIndexed < GLOWS.length; glowsIndexed++) {
+    const g = GLOWS[glowsIndexed], k = Math.floor(g[0] / GLOW_SQ) * 1e6 + Math.floor(g[2] / GLOW_SQ);
+    if (glowCells.has(k)) glowCells.get(k).push(glowsIndexed); else glowCells.set(k, [glowsIndexed]);
+    glowReach = Math.max(glowReach, g[4]);
+  }
+}
 export function nearLightsTick(lit) {
   const c = car.position;
   nearBest.length = 0;
-  if (lit > 0.01) for (const g of GLOWS) {
-    const dy = g[1] - c.y;
-    if (dy < 0.5 || dy > 20) continue;
-    const d = Math.hypot(g[0] - c.x, dy, g[2] - c.z);
-    if (d > g[4]) continue;
-    let n = nearBest.length;
-    while (n > 0 && nearBest[n - 1][0] > d) n--;
-    if (n > nearLights.length) continue;
-    nearBest.splice(n, 0, [d, g]);
-    if (nearBest.length > nearLights.length + 1) nearBest.pop();
+  if (lit > 0.01) {
+    if (GLOWS.length !== glowsIndexed) indexGlows();
+    const i0 = Math.floor((c.x - glowReach) / GLOW_SQ), i1 = Math.floor((c.x + glowReach) / GLOW_SQ), j0 = Math.floor((c.z - glowReach) / GLOW_SQ), j1 = Math.floor((c.z + glowReach) / GLOW_SQ);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const k of glowCells.get(i * 1e6 + j) ?? []) {
+      const g = GLOWS[k], dy = g[1] - c.y;
+      if (dy < 0.5 || dy > 20) continue;
+      const d = Math.hypot(g[0] - c.x, dy, g[2] - c.z);
+      if (d > g[4]) continue;
+      let n = nearBest.length;
+      while (n > 0 && (nearBest[n - 1][0] > d || (nearBest[n - 1][0] === d && nearBest[n - 1][2] > k))) n--; // (a tie: the first in GLOWS first, as one pass down it had them)
+      if (n > nearLights.length) continue;
+      nearBest.splice(n, 0, [d, g, k]);
+      if (nearBest.length > nearLights.length + 1) nearBest.pop();
+    }
   }
   const edge = nearBest[nearLights.length]?.[0] ?? Infinity;
   nearLights.forEach((l, n) => {
