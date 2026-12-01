@@ -15,3 +15,4 @@ export const A = makeRoad(autobahnPts, true, 16.75, 0);
 // the autobahn's fuel stations, [sample, side]: northbound 650 m past the start on its keep-left side, and southbound
 // 650 m further north
 export const A_STATIONS = [[nearestSample(A, 2000, -2650), 1], [nearestSample(A, 2000, -2000), -1]];
+export const nearStation = (i, m, s) => A_STATIONS.some(([at, side]) => side === s && Math.abs(i - at) <= m); // (sample i within m of one on side s)

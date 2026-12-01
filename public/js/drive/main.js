@@ -1,44 +1,21 @@
-// main.js - drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg
+// main.js - drive.html's entry: every module, in the order they run (each after what it imports) - the country's world (world/country.js: its pack, countries/<code>/index.js) before what reads it - then window.__dbg
 // and the boot-error overlay switched off. A new module: import it here in its place and name it in expose()
 // (docs/DRIVE-MODULES.md)
 import { expose } from './debug.js';
 import * as cars from './cars/index.js';
 import * as countries from './countries/index.js';
+import * as countries_teleports from './countries/teleports.js';
 import * as config from './config.js';
 import * as physics_tyres from './physics/tyres.js';
 import * as settings from './settings.js';
 import * as render from './render.js';
-import * as roads from './roads/index.js';
-import * as state from './state.js';
+import * as physics_collide from './physics/collide.js'; // (the car's, no world in it: before the country's - and world/build, roads/pieces and roads/cells, the registries the country fills)
+import * as world_country from './world/country.js'; // the country's world, built (its pack: countries/<code>/index.js)
+import * as roads_core from './roads/core.js';
+import * as roads_cells from './roads/cells.js';
+import * as roads_pieces from './roads/pieces.js';
 import * as world_build from './world/build.js';
-import * as world_road_meshes from './world/road-meshes.js';
-import * as world_lamps from './world/lamps.js';
-import * as world_towns from './world/towns.js';
-import * as world_bridge from './world/bridge.js';
-import * as world_runway from './world/runway.js';
-import * as world_carpark from './world/carpark.js';
-import * as world_ferris from './world/ferris.js';
-import * as world_sites from './world/sites.js';
-import * as world_tracks from './world/tracks.js';
-import * as world_terrain from './world/terrain.js';
-import * as world_merge from './world/merge.js';
-import * as world_resort from './world/resort.js';
-import * as world_stations from './world/stations.js';
-import * as world_ring_uturn from './world/ring-uturn.js';
-import * as world_depot from './world/depot.js';
-import * as world_homes from './world/homes.js';
-import * as world_basement from './world/basement.js';
-import * as world_workshops from './world/workshops.js';
-import * as world_crossovers from './world/crossovers.js';
-import * as world_west_road from './world/west-road.js';
-import * as world_karak from './world/karak.js';
-import * as world_karak_tiles from './world/karak-tiles.js';
-import * as world_johor from './world/johor.js';
-import * as world_johor_tiles from './world/johor-tiles.js';
-import * as world_village from './world/village.js';
-import * as world_solids from './world/solids.js';
-import * as physics_collide from './physics/collide.js';
-import * as physics_checks from './physics/checks.js';
+import * as state from './state.js';
 import * as car_body from './car/body.js';
 import * as car_model from './car/model.js';
 import * as car_rig from './car/rig.js';
@@ -80,5 +57,5 @@ import * as carpage_bridge from './carpage/bridge.js';
 import * as world_stream from './world/stream.js';
 import * as loop from './loop.js';
 
-expose({ 'cars': cars, 'countries': countries, 'config': config, 'physics/tyres': physics_tyres, 'settings': settings, 'render': render, 'roads': roads, 'state': state, 'world/build': world_build, 'world/road-meshes': world_road_meshes, 'world/lamps': world_lamps, 'world/towns': world_towns, 'world/bridge': world_bridge, 'world/runway': world_runway, 'world/carpark': world_carpark, 'world/ferris': world_ferris, 'world/sites': world_sites, 'world/tracks': world_tracks, 'world/terrain': world_terrain, 'world/merge': world_merge, 'world/resort': world_resort, 'world/stations': world_stations, 'world/ring-uturn': world_ring_uturn, 'world/depot': world_depot, 'world/homes': world_homes, 'world/basement': world_basement, 'world/workshops': world_workshops, 'world/crossovers': world_crossovers, 'world/west-road': world_west_road, 'world/karak': world_karak, 'world/karak-tiles': world_karak_tiles, 'world/johor': world_johor, 'world/johor-tiles': world_johor_tiles, 'world/village': world_village, 'world/solids': world_solids, 'physics/collide': physics_collide, 'physics/checks': physics_checks, 'car/body': car_body, 'car/model': car_model, 'car/rig': car_rig, 'car/parked': car_parked, 'input/look': input_look, 'audio': audio, 'carpage/frame': carpage_frame, 'ui/notice': ui_notice, 'input/pad-link': input_pad_link, 'render/css3d': render_css3d, 'ui/fuel': ui_fuel, 'ui/menus': ui_menus, 'ui/panel': ui_panel, 'camera': camera, 'ui/map': ui_map, 'ui/timers': ui_timers, 'ui/telemetry': ui_telemetry, 'fx/smoke': fx_smoke, 'fx/skids': fx_skids, 'car/suspension': car_suspension, 'teleport': teleport, 'weather/state': weather_state, 'car/lights': car_lights, 'carpage/switches': carpage_switches, 'car/load': car_load, 'world/reflectors': world_reflectors, 'world/streetlights': world_streetlights, 'traffic/lanes': traffic_lanes, 'traffic/npcs': traffic_npcs, 'traffic/signals': traffic_signals, 'traffic/drive': traffic_drive, 'traffic/models': traffic_models, 'traffic/tick': traffic_tick, 'weather/sky': weather_sky, 'ui/settings': ui_settings, 'input/pad': input_pad, 'input/keyboard': input_keyboard, 'carpage/bridge': carpage_bridge, 'world/stream': world_stream, 'loop': loop });
+expose({ 'cars': cars, 'countries': countries, 'countries/teleports': countries_teleports, 'config': config, 'physics/tyres': physics_tyres, 'settings': settings, 'render': render, ...world_country.MODULES, 'world/country': world_country, 'roads/core': roads_core, 'roads/cells': roads_cells, 'roads/pieces': roads_pieces, 'world/build': world_build, 'state': state, 'physics/collide': physics_collide, 'car/body': car_body, 'car/model': car_model, 'car/rig': car_rig, 'car/parked': car_parked, 'input/look': input_look, 'audio': audio, 'carpage/frame': carpage_frame, 'ui/notice': ui_notice, 'input/pad-link': input_pad_link, 'render/css3d': render_css3d, 'ui/fuel': ui_fuel, 'ui/menus': ui_menus, 'ui/panel': ui_panel, 'camera': camera, 'ui/map': ui_map, 'ui/timers': ui_timers, 'ui/telemetry': ui_telemetry, 'fx/smoke': fx_smoke, 'fx/skids': fx_skids, 'car/suspension': car_suspension, 'teleport': teleport, 'weather/state': weather_state, 'car/lights': car_lights, 'carpage/switches': carpage_switches, 'car/load': car_load, 'world/reflectors': world_reflectors, 'world/streetlights': world_streetlights, 'traffic/lanes': traffic_lanes, 'traffic/npcs': traffic_npcs, 'traffic/signals': traffic_signals, 'traffic/drive': traffic_drive, 'traffic/models': traffic_models, 'traffic/tick': traffic_tick, 'weather/sky': weather_sky, 'ui/settings': ui_settings, 'input/pad': input_pad, 'input/keyboard': input_keyboard, 'carpage/bridge': carpage_bridge, 'world/stream': world_stream, 'loop': loop });
 requestAnimationFrame(() => requestAnimationFrame(() => window.__bootDone?.())); // (the overlay: on until two frames are drawn)

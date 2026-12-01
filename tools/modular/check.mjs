@@ -8,8 +8,11 @@
 //   - a TDZ hazard: code run while a module evaluates (top level, or a function it calls then) reading a binding of a
 //     module that hasn't evaluated yet ("Cannot access 'x' before initialization")
 //   - a top-level await whose later modules don't wait for it (they'd run before it resumes, out of the old order)
-// Then the evaluation order with each module's lines, imports and importers. --graph prints the import graph as DOT;
-// --dbg checks every __dbg.<name> the probes in tools/ use against the modules' exports (what window.__dbg can show).
+// The country's pack (world/country.js: `await import(\`../countries/${code}/index.js\`)`) is followed as an import in
+// that statement's place, once for each country with a pack (js/drive/countries/<code>/index.js) - every check per
+// country. Then the evaluation order (--country=<code>'s, else the first's) with each module's lines, imports and
+// importers. --graph prints the import graph as DOT; --dbg checks every __dbg.<name> the probes in tools/ use against
+// the modules' exports (what window.__dbg can show).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +20,10 @@ import { parse, declared, references, lineIndex } from './analyze.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-export function loadGraph(page) {
+// the countries with a pack, for a page: js/drive/countries/<code>/index.js
+export const countriesOf = page => { const d = path.join(path.dirname(page), 'js/drive/countries'); return fs.existsSync(d) ? fs.readdirSync(d).filter(c => fs.existsSync(path.join(d, c, 'index.js'))).sort((a, b) => (b === 'my') - (a === 'my') || a.localeCompare(b)) : []; };
+
+export function loadGraph(page, country = countriesOf(page)[0]) {
   const html = fs.readFileSync(page, 'utf8'), pub = path.dirname(page);
   const mods = new Map(); // abs path -> module
   const entries = [];
@@ -50,6 +56,7 @@ export function loadGraph(page) {
       for (const d of declared(s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s)) m.decl.set(d.name, { kind: d.kind, stmt: s });
     }
     m.tla = hasTopAwait(m.ast);
+    for (const [at, tpl] of dynamicImports(m.ast)) if (country) { const spec = tpl.replace(/\$\{[^}]*\}/g, country); m.imports.push({ to: resolve(file, spec), spec, at, names: [], dynamic: true }); } // (the country's pack: in that statement's place)
     for (const i of m.imports) if (i.to) load(i.to);
     return m;
   };
@@ -58,6 +65,22 @@ export function loadGraph(page) {
     else entries.push(load(page + '#inline', tag[3]));
   }
   return { mods, entries, page };
+}
+
+// top-level `import(`...`)`s of a template (the country's pack), as [the statement's start, the template with ${...} in it]
+function dynamicImports(ast) {
+  const out = [];
+  for (const s of ast.body) {
+    const walk = n => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (/Function/.test(n.type)) return;
+      if (n.type === 'ImportExpression' && n.source.type === 'TemplateLiteral') out.push([s.start, n.source.quasis.map(q => q.value.cooked).join('${}')]);
+      for (const k in n) if (k !== 'type' && n[k] && typeof n[k] === 'object') walk(n[k]);
+    };
+    walk(s);
+  }
+  return out;
 }
 
 function hasTopAwait(ast) {
@@ -82,17 +105,26 @@ function exportsName(mods, m, name, seen = new Set()) {
 }
 
 export function check(page, opts = {}) {
-  const g = loadGraph(page), { mods } = g, problems = [];
-  // evaluation order: depth first from the entries, each module after the ones it imports (in their source order)
-  const order = [], state = new Map(), stack = [], cycles = [];
-  const visit = m => {
+  const g = loadGraph(page, opts.country), { mods } = g, problems = [];
+  // evaluation order: depth first from the entries, each module after the ones it imports (in their source order). The
+  // country's pack is a dynamic import, fetched once the module asking for it runs: so first every module of the static
+  // graph that doesn't wait for that one (sync), then the pack's own (each not run already), then the ones that wait
+  const order0 = [], state = new Map(), stack = [], cycles = [];
+  const visit = (m, out, dyn) => {
     if (state.get(m) === 2) return;
     if (state.get(m) === 1) { cycles.push([...stack.slice(stack.indexOf(m)), m].map(x => x.rel)); return; }
     state.set(m, 1); stack.push(m);
-    for (const i of [...m.imports].sort((a, b) => a.at - b.at)) if (i.to && mods.has(i.to)) visit(mods.get(i.to));
-    stack.pop(); state.set(m, 2); order.push(m);
+    for (const i of [...m.imports].sort((a, b) => a.at - b.at)) if (i.to && mods.has(i.to) && (dyn || !i.dynamic)) visit(mods.get(i.to), out, dyn);
+    stack.pop(); state.set(m, 2); out.push(m);
   };
-  for (const e of g.entries) visit(e);
+  for (const e of g.entries) visit(e, order0, false);
+  const asker = order0.find(m => m.imports.some(i => i.dynamic)), packs = asker ? asker.imports.filter(i => i.dynamic).map(i => mods.get(i.to)) : [];
+  const waits = new Set(asker ? [asker] : []); // (what waits for it: imports it, directly or not)
+  for (const m of order0) if (m.imports.some(i => !i.dynamic && waits.has(mods.get(i.to)))) waits.add(m);
+  const orderP = [];
+  for (const p of packs) visit(p, orderP, false);
+  for (const m of orderP) for (const i of m.imports) if (!i.dynamic && waits.has(mods.get(i.to))) problems.push(`${m.rel}: the country's pack imports ${mods.get(i.to).rel}, which waits for the pack (${asker.rel}) - neither would ever run`);
+  const order = [...order0.filter(m => !waits.has(m)), ...orderP, ...order0.filter(m => waits.has(m))];
   for (const c of cycles) problems.push(`import cycle: ${c.join(' -> ')}`);
   const pos = new Map(order.map((m, k) => [m, k]));
 
@@ -143,12 +175,14 @@ export function check(page, opts = {}) {
   // script used to stop there
   const deps = m => { const out = new Set(), todo = [m]; while (todo.length) { const x = todo.pop(); for (const i of x.imports) { const t = mods.get(i.to); if (t && !out.has(t)) { out.add(t); todo.push(t); } } } return out; };
   for (const a of order.filter(m => m.tla)) for (const m of order.slice(pos.get(a) + 1)) if (!m.data && !deps(m).has(a) && !g.entries.includes(m)) problems.push(`${m.rel}: evaluates after ${a.rel}'s top-level await without importing it - it would run before that await resumes`);
-  return { ...g, order, problems };
+  return { ...g, order, early: asker ? order0.filter(m => !waits.has(m)) : [], packs, problems };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), page = path.resolve(args.find(a => !a.startsWith('--')) ?? path.join(ROOT, 'public/drive.html'));
-  const r = check(page);
+  const codes = countriesOf(page), pick = args.find(a => a.startsWith('--country='))?.slice(10), runs = (codes.length ? codes : [undefined]).map(c => [c, check(page, { country: c })]);
+  const r = (runs.find(([c]) => c === pick) ?? runs[0])[1];
+  r.problems = runs.flatMap(([c, x]) => x.problems.map(p => (codes.length > 1 ? `[${c}] ` : '') + p));
   const users = new Map(r.order.map(m => [m, []]));
   for (const m of r.order) for (const i of m.imports) if (users.has(r.mods.get(i.to))) users.get(r.mods.get(i.to)).push(m);
   if (args.includes('--graph')) {
@@ -157,7 +191,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log('}');
     process.exit(r.problems.length ? 1 : 0);
   }
-  console.log('evaluation order (lines, imports from / imported by):');
+  console.log(`evaluation order${codes.length ? ` (${(runs.find(([c]) => c === pick) ?? runs[0])[0]}'s; checked: ${codes.join(', ')})` : ''} (lines, imports from / imported by):`);
   r.order.forEach((m, k) => console.log(`${String(k + 1).padStart(3)}. ${m.rel.padEnd(34)} ${String(m.lines).padStart(5)}  ${m.imports.filter(i => r.mods.get(i.to)).length} / ${users.get(m).length}${m.tla ? '  (top-level await)' : ''}`));
   if (args.includes('--dbg')) { // the names the probes read off window.__dbg
     const names = new Set();

@@ -1,8 +1,7 @@
 // ui/fuel.js - fuel: which pump the car is at, the fuel tanks (/tanks, a test drive's own copy), the HUD's gauges, the tanker's loading and unloading. Uses: world, state, carpage, config, roads, car, ui/panel.
 import { TEST_DRIVE, CAR, placeKey } from '../config.js';
-import { TANKER_DEPOT, HOME_BAY, FUEL_SITES } from '../roads/index.js';
+import { TANKER_DEPOT, HOME_BAY, FUEL_SITES, STATIONS } from '../world/country.js';
 import { state, inPit, atHome, inUgBay } from '../state.js';
-import { STATIONS } from '../world/stations.js';
 import { rig, rigSpan } from '../car/rig.js';
 import { frame, carPage } from '../carpage/frame.js';
 import { panelOpen } from './panel.js';

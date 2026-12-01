@@ -2,15 +2,10 @@
 import * as THREE from 'three';
 import { STREAM } from '../config.js';
 import { scene, camera, texQuality } from '../render.js';
-import { ROADS, PIECE_OF, pieceAt } from '../roads/index.js';
+import { PIECE_OF, pieceAt } from '../roads/pieces.js';
+import { ROADS, KARAK_TILES, kMat, JOHOR_TILES, JOHOR_BUILDS, ASPH, boxSolid, GLOWS, POLES, POOLS, nightLit } from './country.js';
 import { state } from '../state.js';
 import { PIECE, STREAMED, UNBUILT, solids, piece, setPiece, claim, ownerOf, extra, setDue, tired, setCollect } from './build.js';
-import { boxSolid } from './merge.js';
-import { GLOWS, POLES, POOLS, nightLit } from './lamps.js';
-import { KARAK_TILES, kMat } from './karak-tiles.js';
-import { JOHOR_TILES } from './johor-tiles.js';
-import { JOHOR_BUILDS } from './johor.js';
-import { ASPH } from './karak.js';
 import { lampsOf, nightLamps, poolMeshes } from './streetlights.js';
 import { glints } from './reflectors.js';
 import { sigLit, sigGlow, setSigDirty } from '../traffic/signals.js';

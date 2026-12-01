@@ -1,17 +1,12 @@
-// loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). Uses: roads, world, render, settings, carpage, ui, state, car, input, physics, camera, audio, config, fx, weather, traffic, three.
+// loop.js - the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). Uses: world/country, roads, world, render, settings, carpage, ui, state, car, input, physics, camera, audio, config, fx, weather, traffic, three.
 import * as THREE from 'three';
 import { CAR, STREAM } from './config.js';
 import { setHD, HD0, steerInput, drift, driftMode, roadGrip, HD, CH, roadMu, wet, tyreWet } from './physics/tyres.js';
 import { gfx, camSet } from './settings.js';
 import { scene, renderer, camera, sun, hemi } from './render.js';
-import { KK, KP, LP, E2, JP, eachNear, onRoad, inBasement, inCarPark, CP, UG, rampY } from './roads/index.js';
+import { eachNear, onRoad } from './roads/cells.js';
+import { KK, KP, LP, E2, JP, inBasement, inCarPark, CP, UG, rampY, turnFerris, ugShell, ugTubes, turnSkyway, kTileKey, kBuild, kDrop, karakTick, JOHOR_TILES, johorTick, surfaceAt, terrainAt } from './world/country.js';
 import { state, inUgBay, atHome, homeGarage, inPit, inGarage, atDesk } from './state.js';
-import { turnFerris } from './world/ferris.js';
-import { surfaceAt, terrainAt } from './world/terrain.js';
-import { ugShell, ugTubes } from './world/basement.js';
-import { turnSkyway } from './world/karak.js';
-import { kTileKey, kBuild, kDrop, karakTick } from './world/karak-tiles.js';
-import { JOHOR_TILES, johorTick } from './world/johor-tiles.js';
 import { placeObject } from './world/build.js';
 import { streamInit, streamTick } from './world/stream.js';
 import { move } from './physics/collide.js';

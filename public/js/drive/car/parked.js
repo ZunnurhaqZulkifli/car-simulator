@@ -1,11 +1,10 @@
-// car/parked.js - the basement's parked cars: every other drivable car's model in its bay, loaded and warmed as you near (ugTick). Uses: cars, roads, config, car/body, render, state, car/model, three.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+// car/parked.js - the basement's parked cars: every other drivable car's model in its bay, loaded and warmed as you near (ugTick). Uses: cars, world/country, config, car/body, render, state, car/model, three.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PARKED } from '../cars/index.js';
 import { CAR } from '../config.js';
 import { env, renderer, scene, texQuality, camera } from '../render.js';
-import { UG_BAYS, inBasement, UG, ugSpot, HOME } from '../roads/index.js';
+import { UG_BAYS, inBasement, UG, ugSpot, HOME } from '../world/country.js';
 import { state } from '../state.js';
 import { windowGlass, shadow, envLit, paintOf } from './body.js';
 import { modelParts, is } from './model.js';

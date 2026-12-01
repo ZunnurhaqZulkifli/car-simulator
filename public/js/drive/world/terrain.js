@@ -1,12 +1,12 @@
-// world/terrain.js - the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh and the trees (core's and the ring's); the car rests on the roads (self-checks). Uses: config, roads, render, world/road-meshes, world/build, three.
+// world/terrain.js - Malaysia's land: terrain heights (terrainAt, surfaceAt: world/land's), the runs' land grids, its mesh and the trees (core's and the ring's); the car rests on the roads (self-checks). Uses: world/land, roads, render, world/road-meshes, world/build, three.
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import KARAK from '../../karak.js?v=6';
 import JOHOR from '../../johor.js?v=1';
-import { karakLandIn, johorLandIn } from '../config.js';
+import { LANDS, setLand } from './land.js';
 import { scene, renderer } from '../render.js';
-import { PIECE_OF, ROADS, STREETS, T, TR, W, X4, GB, SB, KARAK_ROADS, JOHOR_ROADS, KU, D3, Y3, D4, Y4, HOME, D, XK, XW, KS, WS, NW, UTURNS, CP_ROADS, eachNear, onRoad, BR, CITY, inCity, AV, VIL, CR, SL, VL, UG_RAMPS, UG, UG_ROADS, NR, NPL, NA, NU, M, K1, K2, A, K3, BP1, BP2, V, S, TD, TDA, HT, FUEL_SITES, RW, SIDE, JSIDE, SIGHTS, ON } from '../roads/index.js';
-import { nearStation, solid, setPiece, piece, PIECE, addSpan, extra } from './build.js';
+import { PIECE_OF, ROADS, STREETS, T, TR, W, X4, GB, SB, KARAK_ROADS, JOHOR_ROADS, KU, D3, Y3, D4, Y4, HOME, D, XK, XW, KS, WS, NW, UTURNS, CP_ROADS, eachNear, onRoad, BR, CITY, inCity, AV, VIL, CR, SL, VL, UG_RAMPS, UG, UG_ROADS, NR, NPL, NA, NU, M, K1, K2, A, K3, BP1, BP2, V, S, TD, TDA, HT, FUEL_SITES, RW, SIDE, JSIDE, SIGHTS, ON, nearStation } from '../roads/index.js';
+import { solid, setPiece, piece, PIECE, addSpan, extra } from './build.js';
 import { ground } from './road-meshes.js';
 // The land round the mountains and the Nordschleife: a terrain mesh over the box below, flat at its edges where it
 // meets the plain (y 0).
@@ -34,7 +34,7 @@ export function landGrid(T, data) {
   };
   return { T, N, W: T.cell * T.tile, index, data, at, height };
 }
-export const KARAK_GRID = landGrid(KARAK.terrain, new Uint16Array(await karakLandIn)), JOHOR_GRID = landGrid(JOHOR.terrain, new Uint16Array(await johorLandIn));
+export const KARAK_GRID = landGrid(KARAK.terrain, LANDS.karak), JOHOR_GRID = landGrid(JOHOR.terrain, LANDS.johor);
 export const KT = KARAK_GRID.T, KT_N = KARAK_GRID.N, KT_W = KARAK_GRID.W, ktIndex = KARAK_GRID.index, KARAK_LAND = KARAK_GRID.data, ktAt = KARAK_GRID.at, karakLand = KARAK_GRID.height;
 export const johorLand = (x, z) => { const h = JOHOR_GRID.height(x, z); return h === undefined ? h : Math.max(-0.1, h); }; // (the plain's -0.1 is stored as -0.2: the plain where it's faded down to it, by the city)
 export const coarse = ROADS.filter(r => r !== T && r !== W && (!r.name || r === GB) && !r.plaza && r.run !== 'johor' && ![KU, D3, Y3, D4, Y4].includes(r) && ![XK, XW, KS, WS, NW].includes(r) && !UTURNS.includes(r) && !STREETS.includes(r) && !CP_ROADS.includes(r) && !r.under).flatMap(r => r.P.filter((_, i) => i % 50 === 0)), noise = new ImprovedNoise(); // (the flat city and track, and the flyover, don't shape the hills, nor the far-off run to Johor; every 150 m keeps the bigger land quick to build)
@@ -58,6 +58,7 @@ export function terrainAt(x, z) {
 }
 // what the car rests on: the road itself on a road, the land off it (near: the car's height, see onRoad)
 export const surfaceAt = (x, z, near) => { const r = onRoad(x, z, near); return r.on ? r.y : terrainAt(x, z); };
+setLand(terrainAt, surfaceAt);
 
 export let terrain; export const lands = []; // (the mesh: core's part, then the ring's - each userData.kind its own)
 setPiece('core'); // (world/build: the land under core and ring - cut in two below, each its piece's)

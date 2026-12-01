@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, camera } from '../render.js';
-import { STREETS, AV, RB, BR, BV, AR, TOWN_STREETS, eachNear } from '../roads/index.js';
+import { eachNear } from '../roads/cells.js';
+import { STREETS, AV, RB, BR, BV, AR, TOWN_STREETS, gapOf } from '../world/country.js';
 import { squares, setPiece, pieceHere, byPiece } from '../world/build.js';
-import { gapOf } from '../world/road-meshes.js';
 import { blob } from '../car/body.js';
 import { trafficOf, waysOf, maxLane, lanePos, dirOf, laneSet } from './lanes.js';
 import { alongOf, trafficN } from './npcs.js';

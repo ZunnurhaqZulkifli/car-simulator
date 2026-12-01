@@ -1,5 +1,5 @@
 // render/css3d.js - the CSS3D layer under the WebGL canvas that draws the car page as the cluster, and the HUD anchor. Uses: carpage, render, three.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 import * as THREE from 'three';
 import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import { scene, camera } from '../render.js';

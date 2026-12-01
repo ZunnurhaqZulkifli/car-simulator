@@ -1,8 +1,8 @@
-// world/merge.js - a site's meshes merged by kind, its boxes made solid on the land. Uses: world/terrain, world/build, three.
+// world/merge.js - a site's meshes merged by kind, its boxes made solid on the land. Uses: world/land, world/build, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { solid } from './build.js';
-import { surfaceAt } from './terrain.js';
+import { surfaceAt } from './land.js';
 export function mergeSite(g) { // its untextured meshes, by kind (lit or not), into one each - its own frame kept, its boxes solid as before
   const kinds = new Map(), col = new THREE.Color();
   g.updateMatrixWorld(true);

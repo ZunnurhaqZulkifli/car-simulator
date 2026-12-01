@@ -34,4 +34,5 @@ export * from './fuel.js';
 // (a new road's file goes above this line: lists.js and cells.js take in every road made before them)
 export * from './lists.js';
 export * from './cells.js';
-export * from './pieces.js'; // (every road tagged with its piece)
+export * from './pieces.js';
+export * from './tags.js'; // (every road tagged with its piece)

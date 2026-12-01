@@ -1,5 +1,6 @@
-// roads/lists.js - STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on. Uses: 32 files of roads/.
+// roads/lists.js - STREETS (TOWN_STREETS: the towns from OpenStreetMap), JUNCTIONS and ROADS - every road the car can drive on, in its cells (roads/cells). Uses: 32 files of roads/, roads/cells.
 import { makeRoad, ADDED } from './core.js';
+import { addCells } from './cells.js';
 import { A } from './autobahn.js';
 import { M } from './mountain.js';
 import { atK2, K1, K2 } from './links.js';
@@ -47,3 +48,4 @@ export const ROADS = [A, M, K1, K2, K3, RW, D, Y, V, S, ...STREETS, T, TR, PL, P
 }), D2, Y2, ...SIDE.map(p => p.apron), ...Object.values(SIGHTS).map(p => p.apron), ...KQ_PARKS.map(p => p.apron), ...CP_ROADS, ...UG_ROADS, XK, XW, KS, WS, NW,
   ...JOHOR_ROADS, ...JTOLLS.map(({ r, i, w }) => Object.assign(makeRoad(Array.from({ length: 31 }, (_, k) => i - 60 + 4 * k).map(j => [r.P[j].x, r.P[j].y, r.P[j].z]), false, w + 1.5, 0.05), { plaza: true, run: 'johor' })),
   ...JSIDE.map(p => p.apron), ...ADDED]; // (ADDED: roads/core.js)
+addCells(ROADS);

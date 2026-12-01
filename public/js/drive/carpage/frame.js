@@ -1,5 +1,5 @@
 // carpage/frame.js - the car page's iframe (frame) and what it reports (carPage); the throttle and brake limiters.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 // The car page drives: its own I/W/S/R keys run the engine, gearbox and brakes, and every frame it hands its speed
 // to CarDyno.tick. It's same-origin, so this page can reach into it.
 export const frame = document.getElementById('carpage');

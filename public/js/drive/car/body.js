@@ -1,5 +1,5 @@
 // car/body.js - the car: its groups (car, body), materials, the stand-in X1 built from primitives until the model loads, the cabin, wheels, the dash anchor. Uses: render, config, three.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 import * as THREE from 'three';
 import { CAR } from '../config.js';
 import { env, scene } from '../render.js';

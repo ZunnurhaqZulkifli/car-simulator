@@ -3,7 +3,7 @@ import { CARS } from '../cars/index.js';
 import { COUNTRIES, countryUrl } from '../countries/index.js';
 import { CAR, query, country } from '../config.js';
 import { startBay, inBay, atHome, inSite, startUg, inPit } from '../state.js';
-import { SHOPS } from '../world/workshops.js';
+import { SHOPS } from '../world/country.js';
 import { setPanel } from './panel.js';
 // the garage: stop inside it (or in a car park bay) and the car list opens; picking another car restarts the drive in
 // it, here (in the bay: ?at=bay<n>; in a pit garage: ?at=pits at the racetrack, ?at=ring at the Nordschleife; the

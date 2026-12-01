@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { CARS } from '../cars/index.js';
 import { CAR } from '../config.js';
 import { driftOnEl, driftMode, setDriftMode } from '../physics/tyres.js';
-import { NR, RIG, tNR, DRAG, nearestSample } from '../roads/index.js';
+import { nearestSample } from '../roads/core.js';
+import { NR, RIG, tNR, DRAG } from '../world/country.js';
 import { state } from '../state.js';
 import { mapView } from './map.js';
 // Nordschleife lap timer (/ turns it on and off; this browser remembers that, and each car's best lap): it follows

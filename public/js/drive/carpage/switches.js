@@ -1,5 +1,5 @@
 // carpage/switches.js - the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. Uses: carpage/frame, physics, car.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 import { CHASSIS } from '../physics/tyres.js';
 import { frame } from './frame.js';
 import { setBeam, beam } from '../car/lights.js';

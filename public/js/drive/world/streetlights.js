@@ -1,10 +1,9 @@
 // world/streetlights.js - street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). Uses: world/lamps, car, render, roads, three.
-import './terrain.js'; // (after its top-level await, as when drive.html was one script)
+import './country.js'; // (after the country's world, as when drive.html was one script)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
-import { RW } from '../roads/index.js';
-import { POLES, POOLS, GLOWS } from './lamps.js';
+import { RW, POLES, POOLS, GLOWS } from './country.js';
 import { SQ, setPiece, piece, owners, byPiece } from './build.js';
 import { blob, car } from '../car/body.js';
 // the street lamps: their posts, and at night each head lit (warm sodium, or LED white) and the pools of their light.

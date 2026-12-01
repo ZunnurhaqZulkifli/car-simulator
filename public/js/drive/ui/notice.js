@@ -1,5 +1,5 @@
 // ui/notice.js - notice(): a line of text over the view for a few seconds.
-import '../world/terrain.js'; // (after its top-level await, as when drive.html was one script)
+import '../world/country.js'; // (after the country's world, as when drive.html was one script)
 export const noticeEl = document.getElementById('notice');
 export let noticeOff;
 export function notice(text) { // a short line at the top of the view
