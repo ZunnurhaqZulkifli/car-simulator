@@ -107,7 +107,7 @@ const r = await send('Runtime.evaluate', { returnByValue: true, awaitPromise: tr
   if (off) bad(off + ' solid entries in ' + offCells + ' cells not owned by exactly one piece');
   out.solids = { cells: g.solids.size, entries, notOwnedOnce: off };
   // POLES, POOLS, GLOWS, the terrain's trees: each index in exactly one piece's ranges
-  for (const [name, n] of [['poles', g.POLES.length], ['pools', g.POOLS.length], ['glows', g.GLOWS.length], ['trees', g.trees.count]]) {
+  for (const [name, n] of [['poles', g.POLES.length], ['pools', g.POOLS.length], ['glows', g.GLOWS.length], ['trees', g.TREES]]) {
     const hit = new Uint8Array(n); for (const id of ids) for (const [a, b] of REC[id][name]) for (let k = a; k < b; k++) hit[k]++;
     const none = hit.filter(h => !h).length, twice = hit.filter(h => h > 1).length;
     if (none || twice) bad(name + ': ' + none + ' in no piece, ' + twice + ' in two');

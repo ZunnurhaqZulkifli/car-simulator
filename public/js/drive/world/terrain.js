@@ -1,12 +1,12 @@
-// world/terrain.js - the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh, the trees; the car rests on the roads (self-checks). Uses: config, roads, render, world/road-meshes, world/build, three.
+// world/terrain.js - the land: terrain heights (terrainAt, surfaceAt), the runs' land grids, its mesh and the trees (core's and the ring's); the car rests on the roads (self-checks). Uses: config, roads, render, world/road-meshes, world/build, three.
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import KARAK from '../../karak.js?v=6';
 import JOHOR from '../../johor.js?v=1';
 import { karakLandIn, johorLandIn } from '../config.js';
 import { scene, renderer } from '../render.js';
-import { ROADS, STREETS, T, TR, W, X4, GB, SB, KARAK_ROADS, JOHOR_ROADS, KU, D3, Y3, D4, Y4, HOME, D, XK, XW, KS, WS, NW, UTURNS, CP_ROADS, eachNear, onRoad, BR, CITY, inCity, AV, VIL, CR, SL, VL, UG_RAMPS, UG, UG_ROADS, NR, NPL, NA, NU, M, K1, K2, A, K3, BP1, BP2, V, S, TD, TDA, HT, FUEL_SITES, RW, SIDE, JSIDE, SIGHTS, ON } from '../roads/index.js';
-import { nearStation, solid, setPiece, piece, PIECE, addSpan } from './build.js';
+import { PIECE_OF, ROADS, STREETS, T, TR, W, X4, GB, SB, KARAK_ROADS, JOHOR_ROADS, KU, D3, Y3, D4, Y4, HOME, D, XK, XW, KS, WS, NW, UTURNS, CP_ROADS, eachNear, onRoad, BR, CITY, inCity, AV, VIL, CR, SL, VL, UG_RAMPS, UG, UG_ROADS, NR, NPL, NA, NU, M, K1, K2, A, K3, BP1, BP2, V, S, TD, TDA, HT, FUEL_SITES, RW, SIDE, JSIDE, SIGHTS, ON } from '../roads/index.js';
+import { nearStation, solid, setPiece, piece, PIECE, addSpan, extra } from './build.js';
 import { ground } from './road-meshes.js';
 // The land round the mountains and the Nordschleife: a terrain mesh over the box below, flat at its edges where it
 // meets the plain (y 0).
@@ -59,8 +59,8 @@ export function terrainAt(x, z) {
 // what the car rests on: the road itself on a road, the land off it (near: the car's height, see onRoad)
 export const surfaceAt = (x, z, near) => { const r = onRoad(x, z, near); return r.on ? r.y : terrainAt(x, z); };
 
-export let terrain;
-setPiece('shared'); // (world/build: the land under core and ring both)
+export let terrain; export const lands = []; // (the mesh: core's part, then the ring's - each userData.kind its own)
+setPiece('core'); // (world/build: the land under core and ring - cut in two below, each its piece's)
 { // the terrain mesh, ~15 m grid, coloured grass, then rock where steep or high, then snow (high only round the
   // mountain loop: the Nordschleife's hills, as high, stay green)
   const w = LAND.x1 - LAND.x0, h = LAND.z1 - LAND.z0;
@@ -97,17 +97,37 @@ setPiece('shared'); // (world/build: the land under core and ring both)
     new THREE.Plane(new THREE.Vector3(0, 0, -1), UG.cover), new THREE.Plane(new THREE.Vector3(0, 0, 1), 6 - UG.z1)];
   for (const m of [terrain.material, ground.material]) Object.assign(m, { clippingPlanes: cut, clipIntersection: true }); // (cut where inside all four)
   renderer.localClippingEnabled = true;
+  // cut in two along the grid row under the ring's box: north of it the Nordschleife's land (ring), south of it core's -
+  // the same corners (heights, normals, colours), the row on the cut in both; core's kept in this mesh, the ring's a copy
+  // of it made aside (world/build: extra), on the same material
+  const row = Math.floor((PIECE_OF.ring.box[1] - LAND.z0) / (h / gz)), V = gx + 1, part = (r0, r1) => { // (rows of cells r0 to r1: their corners, their triangles)
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(tg.attributes)) g.setAttribute(name, new THREE.BufferAttribute(a.array.slice(r0 * V * a.itemSize, (r1 + 1) * V * a.itemSize), a.itemSize));
+    return g.setIndex(Array.from(tg.index.array.subarray(r0 * gx * 6, r1 * gx * 6), i => i - r0 * V));
+  };
+  terrain.geometry = extra(() => part(0, row));
+  terrain.userData.kind = kind.slice(0, (row + 1) * V);
+  setPiece('ring');
+  const ring = extra(() => new THREE.Mesh(part(row, gz), terrain.material));
+  ring.userData.kind = kind.slice(row * V);
+  scene.add(ring);
+  lands.push(terrain, ring);
 }
 
 // trees: along the autobahn, round the racetrack outside its walls, on gentle grass slopes round the mountains and the
 // village's roads (not in town or the village), and the forest the Nordschleife runs through, thickest by the track -
-// clear of every road (3 m past its edge) and the forecourts; one that runs out of tries by a road isn't planted
-export const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(2, 8, 6).translate(0, 4, 0), new THREE.MeshLambertMaterial({ color: 0x2f5a2a }), 19000);
+// clear of every road (3 m past its edge) and the forecourts; one that runs out of tries by a road isn't planted. 19000,
+// in three meshes on one cone and material, each its piece's: trees 0-9999 (the autobahn's, the hills', the track's:
+// core), 10000-15999 (the Nordschleife's forest: ring), 16000 on (the west road's: core) - the first made as ever, the
+// others aside (world/build: extra); userData.k0 each one's first tree (its colour: weather/sky.js)
+export const TREES = 19000, trees = [new THREE.InstancedMesh(new THREE.ConeGeometry(2, 8, 6).translate(0, 4, 0), new THREE.MeshLambertMaterial({ color: 0x2f5a2a }), 10000)];
+for (const n of [6000, 3000]) trees.push(extra(() => new THREE.InstancedMesh(trees[0].geometry, trees[0].material, n)));
+trees.forEach((t, n) => (t.userData.k0 = [0, 10000, 16000][n]));
 export const m = new THREE.Matrix4();
-for (let k = 0; k < trees.count; k++) {
-  const hills = k >= 6000 && k < 9200, track = k >= 9200 && k < 10000, ring = k >= 10000 && k < 16000, west = k >= 16000;
+for (let k = 0; k < TREES; k++) {
+  const hills = k >= 6000 && k < 9200, track = k >= 9200 && k < 10000, ring = k >= 10000 && k < 16000, west = k >= 16000, mesh = trees[ring ? 1 : west ? 2 : 0], n = k - mesh.userData.k0;
   const r = west ? W : ring ? NR : track ? T : hills ? [M, M, K1, K2, CR, SL][k % 6] : A;
-  if (piece !== (ring ? 'ring' : 'core')) setPiece(ring ? 'ring' : 'core'); // (each tree - its solid, its instance - its piece's: the mesh is shared)
+  if (piece !== (ring ? 'ring' : 'core')) setPiece(ring ? 'ring' : 'core'); // (each tree - its solid, its instance - its piece's)
   addSpan(PIECE[piece].trees, k);
   let x, z, y, i, o, g, tries = 0;
   do {
@@ -116,12 +136,13 @@ for (let k = 0; k < trees.count; k++) {
     x = r.P[i].x + r.L[i].x * o; z = r.P[i].z + r.L[i].z * o; y = terrainAt(x, z); g = onRoad(x, z);
   } while (tries++ < 20 && (g.d < (track ? 55 : 14) || g.out < 3 || (r === A && nearStation(i, 30, Math.sign(o))) || inCity(x, z, 20) || Math.hypot(x - VIL.x, z - VIL.z) < VIL.r + 30 || (west && (x < X4.at(-1) + 80 || Math.abs(i - W.iS - 18) < 70)) ||
     ((hills || ring) && ((hills && y > 200) || Math.abs(terrainAt(x + 4, z) - y) > 3 || Math.abs(terrainAt(x, z + 4) - y) > 3))));
-  if (g.d < (track ? 55 : 14) || g.out < 3) { trees.setMatrixAt(k, m.makeScale(0, 0, 0)); continue; }
-  trees.setMatrixAt(k, m.makeTranslation(x, y, z));
+  if (g.d < (track ? 55 : 14) || g.out < 3) { mesh.setMatrixAt(n, m.makeScale(0, 0, 0)); continue; }
+  mesh.setMatrixAt(n, m.makeTranslation(x, y, z));
   solid(x, z, x, z, 1.8); // the cone, at bumper height
 }
-setPiece('shared');
-scene.add(trees);
+setPiece('core'); scene.add(trees[0], trees[2]);
+setPiece('ring'); scene.add(trees[1]);
+setPiece(null);
 
 // self-checks: the car rests exactly on the mountain and link roads, the drive and the lay-by, the village's roads, the
 // Nordschleife and its roads, the aprons, the runway, the flyovers and the bridge and the autobahn and on-ramp under
