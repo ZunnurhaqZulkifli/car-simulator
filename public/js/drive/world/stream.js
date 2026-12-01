@@ -1,14 +1,16 @@
-// world/stream.js - the streaming: the run to Johor Bahru's towns and squares (world/build: STREAMED) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame; a jump into one not built faded till it is. Uses: config, render, roads, state, world, traffic/signals, weather/sky, three.
+// world/stream.js - the streaming: the run to Johor Bahru's towns and squares (world/build: STREAMED) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame; a jump into one not built faded till it is; its outline where it isn't. Uses: config, render, roads, state, world, traffic/signals, weather/sky, three.
+import * as THREE from 'three';
 import { STREAM } from '../config.js';
 import { scene, camera, texQuality } from '../render.js';
-import { PIECE_OF } from '../roads/index.js';
+import { ROADS, PIECE_OF, pieceAt } from '../roads/index.js';
 import { state } from '../state.js';
 import { PIECE, STREAMED, UNBUILT, solids, piece, setPiece, claim, ownerOf, extra, setDue, tired, setCollect } from './build.js';
 import { boxSolid } from './merge.js';
 import { GLOWS, POLES, POOLS, nightLit } from './lamps.js';
-import { KARAK_TILES } from './karak-tiles.js';
+import { KARAK_TILES, kMat } from './karak-tiles.js';
 import { JOHOR_TILES } from './johor-tiles.js';
 import { JOHOR_BUILDS } from './johor.js';
+import { ASPH } from './karak.js';
 import { lampsOf, nightLamps, poolMeshes } from './streetlights.js';
 import { glints } from './reflectors.js';
 import { sigLit, sigGlow, setSigDirty } from '../traffic/signals.js';
@@ -156,7 +158,7 @@ function pick(c, wants) {
   return null;
 }
 // every frame (loop.js, in the runs' tiles' place): a jump (a teleport) lifts the budget and fades the screen while
-// what's in sight isn't built; then the jobs, till tired
+// what's in sight isn't built; then the jobs, till tired; the outline where its piece isn't built
 export function streamTick() {
   const t0 = performance.now(), c = camera.position;
   if (Math.hypot(state.x - lastX, state.z - lastZ) > 500) {
@@ -173,10 +175,33 @@ export function streamTick() {
   } while (!tired());
   setDue(Infinity);
   if (lifted && (!loadJob || loadJob.kind === 'drop') && wants.every(([, w]) => !w.length) && inSight(c)) lifted = false, Object.assign(fadeEl.style, { transition: 'opacity .4s', opacity: 0 });
+  for (const [id, m] of OUTLINE) m.visible = UNBUILT.has(id);
   loader.ms = performance.now() - t0;
   loader.max = Math.max(loader.max, loader.ms);
 }
 export const inSight = c => Object.values(SP).every(S => S.on || boxD(S.box, c.x, c.z) > scene.fog.far + 1000); // (nothing unbuilt in sight)
+// the roads of the streamed pieces, a flat ribbon a piece every 12 m, under the asphalt - drawn while its piece isn't
+// built, so a road past what's built (a jump, a slow page) isn't missing. Made aside (extra): the page's own draws kept
+export const OUTLINE = new Map();
+function outline() {
+  const tris = new Map(), mat = kMat(ASPH);
+  for (const r of ROADS) if (r.run === 'johor' || STREAMED.has(r.piece)) for (let i = 0; i + 4 <= r.N; i += 4) {
+    const a = r.P[i], b = r.P[i + 4], id = pieceAt('johor', (a.x + b.x) / 2, (a.z + b.z) / 2), h = Math.min(r.half, 11) * 0.8, La = r.L[i], Lb = r.L[i + 4];
+    if (!STREAMED.has(id)) continue;
+    const at = (p, L, s) => [p.x + L.x * s * h, p.y - 0.3, p.z + L.z * s * h], q = [at(a, La, 1), at(a, La, -1), at(b, Lb, 1), at(b, Lb, -1)];
+    (tris.get(id) ?? tris.set(id, []).get(id)).push(...q[0], ...q[1], ...q[2], ...q[1], ...q[3], ...q[2]);
+  }
+  for (const [id, v] of tris) extra(() => {
+    const b = PIECE_OF[id].box, ox = (b[0] + b[2]) / 2, oz = (b[1] + b[3]) / 2;
+    for (let k = 0; k < v.length; k += 3) v[k] -= ox, v[k + 2] -= oz;
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)), m = new THREE.Mesh(g, mat);
+    g.computeVertexNormals();
+    m.position.set(ox, 0, oz);
+    m.updateMatrix(); m.matrixAutoUpdate = false;
+    scene.add(m);
+    OUTLINE.set(id, m);
+  });
+}
 // as the page loads (loop.js, before its warm-up draws everything once): each streamed piece's own as built so far
 // taken as its parked, what the rest of the world draws with as KEEP; then what's near the car built, the rest dropped
 export function streamInit() {
@@ -196,6 +221,8 @@ export function streamInit() {
     for (const m of [o.material].flat()) if (m) { KEEP.add(m); for (const t of texturesOf(m)) KEEP.add(t); }
   });
   for (const id of STREAMED) finish(jobOf(boxD(SP[id].box, state.x, state.z) < BUILD ? 'build' : 'drop', id));
+  outline();
+  for (const [id, m] of OUTLINE) m.visible = UNBUILT.has(id);
   lastX = state.x; lastZ = state.z;
   lifted = true; // (the first frames: the tiles round the start built at once, as before)
   document.body.appendChild(fadeEl);
