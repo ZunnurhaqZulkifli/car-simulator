@@ -73,7 +73,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `roads/crossovers.js` | 22 | the crossovers and the west interchange (XK, XW, KS, WS, NW), the closed lanes. |
 | `roads/parks.js` | 11 | north of Midtown: the drift park (DP), the drag strip (DS), the mall (MP). |
 | `roads/carpark.js` | 22 | the multi-storey car park (CP): decks, ramps, bays. |
-| `roads/basement.js` | 29 | the basement under home (UG): decks, ramps, a bay for every car. |
+| `roads/basement.js` | 30 | the basement under home (UG): decks, ramps, a bay for every car. |
 | `roads/circuit.js` | 37 | the racetrack (T), its road (TR) and pit lane (PL), the team garage (PIT). |
 | `roads/nordschleife.js` | 36 | the Nordschleife (NR), its pits (NPL), the Ring road up to them (NA) and its U-turn (NU). |
 | `roads/bypass.js` | 8 | the Ring bypass (BP1, BP2). |
@@ -101,7 +101,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `world/ring-uturn.js` | 44 | the Ring road's U-turn built. |
 | `world/depot.js` | 100 | the fuel depot built, the tanker bays' tanks. |
 | `world/homes.js` | 40 | the homes built: garage and house. |
-| `world/basement.js` | 62 | the basement built (ugShell). |
+| `world/basement.js` | 63 | the basement built (ugShell). |
 | `world/workshops.js` | 41 | workshops built (SHOPS). |
 | `world/crossovers.js` | 64 | the crossovers built. |
 | `world/west-road.js` | 54 | the west road built. |
@@ -151,9 +151,9 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
 | `input/keyboard.js` | 76 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
-| `loop.js` | 259 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. |
+| `loop.js` | 285 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
 | `main.js` | 83 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8486 | (130 files) |
+| | 8514 | (130 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -276,6 +276,14 @@ section heads, `.tank` gauges. A new menu needs no CSS of its own; it joins `top
   as built (counts and a hash of its shape), the roads, the traffic, the menus, deterministic samples of `onRoad`,
   `surfaceAt` and `step()`, a short drive and the frame time; `compare <a> <b>` says what changed.
   `ROOT=<public dir>` loads a staged copy.
+- **The basement without the outdoors** (`loop.js`: `drawWorld`, `seesOut`, `INDOORS`): with the camera down there,
+  away from the first ramp's flight and the top level's bottom aisle or not looking at the ramp's mouth (`ugMouth`), a
+  frame draws only `INDOORS` (the shell, the cars, the car's smoke and skid marks, the rain, the lamp pools, the
+  cluster's hole) and the lights - `scene.children` swapped for that render call, no object's `visible` touched.
+  Something new that must show in the basement goes in `INDOORS`, or it's missing down there. `node
+  tools/ugpark/hide.mjs <out dir>` drives down and up the ramps in both views, screenshots them, and compares every
+  frame that left the outdoors out with a full draw, pixel for pixel. A probe that patches the render hooks
+  `drawWorld();` (the old `renderer.render(scene, camera);` line).
 - **Probes**: the ones in `tools/` load the page through `tools/modular/stage.mjs` (`PAGE=` a staged `drive.html`: its
   folder's `js/drive/` comes with it), and patch the module a hook lives in (the frame loop's: `js/drive/loop.js`).
 
