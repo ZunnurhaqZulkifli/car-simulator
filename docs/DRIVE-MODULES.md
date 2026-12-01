@@ -89,7 +89,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `world/build.js` | 78 | what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches. |
 | `world/road-meshes.js` | 176 | the roads drawn: ground, autobahn, U-turns, links, village roads, city streets and kerbs. |
 | `world/lamps.js` | 50 | street lamps and floodlights (POLES, POOLS, GLOWS), windows lit at night. |
-| `world/towns.js` | 327 | the towns' buildings, landmarks and street lamps; the airfield's. |
+| `world/towns.js` | 326 | the towns' buildings, landmarks and street lamps; the airfield's. |
 | `world/bridge.js` | 28 | the bridge over the autobahn. |
 | `world/runway.js` | 27 | the runway: asphalt, markings, numbers. |
 | `world/carpark.js` | 81 | the multi-storey car park built: slabs, walls, ramps, bays. |
@@ -155,7 +155,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 288 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
 | `main.js` | 84 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8625 | (131 files) |
+| | 8624 | (131 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -267,7 +267,7 @@ Japan (`jp`) are listed with `soon: true`: greyed in the picker, never loaded.
 
 Malaysia's way out is the airfield's departures desk: `DESK` (`roads/runway.js`), a yellow box on the forecourt between
 the airfield road (AR) and the terminal's north end (`world/towns.js`: asphalt on the bare ground, off every road; the
-doors, a canopy, the sign lit at night by `nightLit`, a lamp whose head joins `GLOWS`). Stopped in it (`atDesk`,
+doors, the sign lit at night by `nightLit`, a lamp whose head joins `GLOWS`). Stopped in it (`atDesk`,
 `state.js`) with the engine off, `#desk` opens (`loop.js`; Esc: `topOpen`): the departures board, a line a country -
 flight, city, country, the side it drives on, status (`You are here`, `Coming soon` greyed, `Boarding`). The teleport
 menu's last line, "Airport departures", lands in the box. Home's menu in a basement bay (park, switch off) has the same

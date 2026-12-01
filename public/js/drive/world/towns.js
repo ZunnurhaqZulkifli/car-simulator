@@ -288,13 +288,12 @@ import { floodlit, litWalls, lampPost, roadPool, POOLS, nightLit } from './lamps
     solid(264, -920, 264, -920, 0.5);
   }
   { // the departures drop-off (DESK) on the forecourt between the road in and the terminal's north end: asphalt at the
-    // ground's height (-0.1: the car rests on it), a pavement along the terminal, the yellow box to stop in, glass doors
-    // under a canopy, the sign over them (lit at night) and a lamp
+    // ground's height (-0.1: the car rests on it), a pavement along the terminal, the yellow box to stop in, glass doors,
+    // the sign over them (lit at night) and a lamp - no canopy: a chase camera swung round over it lost the car
     piece(new THREE.PlaneGeometry(36, 29).rotateX(-Math.PI / 2).translate(320, -0.089, -773.5), 0x3a3a3c);
     piece(new THREE.PlaneGeometry(36, 2).rotateX(-Math.PI / 2).translate(320, -0.085, -789), 0x9a9890);
     for (const [w, d, x, z] of [[7, 0.2, 0, 1.4], [7, 0.2, 0, -1.4], [0.2, 3, 3.4, 0], [0.2, 3, -3.4, 0]]) piece(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(DESK.x + x, -0.08, DESK.z + z), 0xffc94a);
     piece(new THREE.BoxGeometry(12, 3.4, 0.1).translate(320, 1.7, -789.95), 0x1d2731);
-    piece(new THREE.BoxGeometry(24, 0.4, 4.5).translate(320, 4.4, -787.75), 0xe6e6e2);
     const c = document.createElement('canvas'), g = c.getContext('2d'), plane = new Path2D('M12 2c.9 0 1.5 1 1.5 2.5V9l8 5v2l-8-2.5V19l2.5 2v1.5L12 21.6l-4 .9V21l2.5-2v-5.5l-8 2.5v-2l8-5V4.5C10.5 3 11.1 2 12 2z');
     c.width = 1024; c.height = 192;
     g.fillStyle = '#14202c'; g.fillRect(0, 0, 1024, 192);
