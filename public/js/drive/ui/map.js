@@ -71,59 +71,97 @@ export const spotOn = (roads, x, z, toward, side = 0) => {
 };
 export const roof = CP_BAYS[(CP.levels - 1) * CP_BAYS.length / CP.levels];
 export const kTo = (r, i, side = 0) => { const t = r.P[i + 1].clone().sub(r.P[i]); return spotOn([r], r.P[i].x, r.P[i].z, Math.atan2(t.x, t.z), side); }; // on road r at i, facing along it
-export const TELEPORTS = [ // name, where, the spot
-  ['Racetrack', 'the start / finish line', spotOn([T], T.P[ISF].x, T.P[ISF].z, pitSpot(PITS[0]).heading)],
-  ['Racetrack pits', 'outside the team garage', pitSpot(PITS[0])],
-  ['Nordschleife', 'on the grid, behind the start line', spotOn([NR], NR.P[RIG - 3].x, NR.P[RIG - 3].z, pitSpot(PITS[1]).heading)],
-  ['Nordschleife pits', 'outside the team garage', pitSpot(PITS[1])],
-  ['Mountain', 'the viewpoint at the summit', spotOn([V], V.P[V.N >> 1].x, V.P[V.N >> 1].z, Math.PI)],
-  ['Autobahn', 'northbound, the long straight', spotOn([A], 2000, -3200, 0, 7)],
-  ['Airfield', "the runway's south end", spotOn([RW], 150, -2900, 0)],
-  ['Home', 'the drive outside the garage', HOME_SPOT],
-  ['City', 'downtown, on the avenue', spotOn(STREETS, 2700, -900, 0, 2.5)],
-  ['Car park', 'a bay on the roof', { x: roof.x, y: roof.y, z: roof.z, heading: roof.out }],
-  ['Midtown', 'its middle', spotOn(STREETS, ...MID.bend(1000, -625), 0, 2.5)],
-  ['Southgate', 'its middle', spotOn(STREETS, ...SOUTH.bend(1000, -2775), 0, 2.5)],
-  ['Village', 'in among the houses', spotOn([CR, SL, VL], VIL.x, VIL.z, 0, 1.5)],
-  ['Mechanic', 'in the workshop by home', { ...SHOP, y: 0, heading: 0 }],
-  ['Fuel depot', 'off the valley road, by the loading gantry', (({ x, z, heading }) => ({ x: x - 40 * Math.sin(heading), y: 0, z: z - 40 * Math.cos(heading), heading }))(TANKER_DEPOT.bays[1])],
-  ['House tanker bay', 'beside the house, where the tanker unloads', (({ x, z, heading }) => ({ x: x - 22 * Math.sin(heading), y: 0, z: z - 22 * Math.cos(heading), heading }))(HOME_BAY)],
-  ['Ring bypass', 'off the valley road, east of home', spotOn([BP1], BP1.P[12].x, BP1.P[12].z, 0, 2.25)],
-  ['Drift park', 'north of Midtown', { x: 960, y: 0, z: 600, heading: -Math.PI / 2 }],
-  ['Drag strip', 'behind the start line', { x: DRAG.x + 3, y: 0, z: DRAG.z0 - 12, heading: 0 }],
-  ['North Mall', 'its car park', { x: 1000, y: 0, z: 1310, heading: 0 }],
-  ['West road', "off the autobahn's west straight", spotOn([W], W.P[300].x, W.P[300].z, -Math.PI / 2, 5.45)],
-  ['West service area', 'on the autobahn, 21 km out', spotOn([W], W.P[W.iS - 70].x, W.P[W.iS - 70].z, -Math.PI / 2, 11.9)],
-  ['Westhaven', 'the city, 50 km west', spotOn(STREETS, ...WEST.bend(-50130, -1850), 0, 2.25)],
-  ['Westhaven home', 'the drive outside the garage', HOME2_SPOT],
-  ['Gombak toll', 'the KL-Karak, short of the plaza', kTo(KK, KP.gombakToll.i - 70, 8.1)],
-  ['Genting Sempah', 'its rest area, eastbound', kTo(KK, KP.sempahRR.i - 60, 8.1)],
-  ['Genting Highlands road', 'up from Genting Sempah', kTo(GH, 40, 2.4)],
-  ['Genting Sempah mechanic', 'the workshop on the way up', kTo(SIDE.find(p => p.r === GH && !p.fuel).apron, 8)],
-  ['Gohtong Jaya', 'the fuel station on the way up', kTo(GH, KP.gohtongFuel.i - 30, 2.4)],
-  ['Awana SkyWay', 'its car park, by the station', kTo(SIGHTS.skyway.apron, 6)],
-  ['Chin Swee Temple', 'its car park, by the gate', kTo(SIGHTS.chinSwee.apron, 2)],
-  ['Genting Highlands', 'the resort, at the top', kTo(TL, KP.topFuel.i - 30, 1.75)],
-  ['Genting mechanic', 'the workshop at the top', kTo(SIDE.find(p => p.r === TL && !p.fuel).apron, 8)],
-  ['Genting lookout', 'over the valley, on the way down', kTo(SIGHTS.lookout.apron, 4)],
-  ['Genting safe house', 'the drive outside its garage', HOME4_SPOT],
-  ['Bentong', 'its rest area on the KL-Karak', kTo(KK, KP.bentongRR.i - 60, 8.1)],
-  ['Karak toll', 'the end of the KL-Karak', kTo(KK, KP.karakToll.i - 70, 8.1)],
-  ['Temerloh', 'its rest area on the LPT', kTo(LP, KP.temerlohRR.i - 60, 7.6)],
-  ...(KP.kuantanRR ? [['R&R Kuantan', 'the last rest area on the LPT', kTo(LP, KP.kuantanRR.i - 60, 7.6)]] : []),
-  ['Kuantan', 'Jalan Mahkota, by the state mosque', kTo(kqStreet('Jalan Tanah Putih'), nearestSample(kqStreet('Jalan Tanah Putih'), KQ.o[0] + KQ.mosque[0], KQ.o[1] + KQ.mosque[1]), 2.25)],
-  ['Teluk Cempedak', 'the beach, at the end of the road', kTo(kqStreet('Jalan Teluk Sisik'), kqStreet('Jalan Teluk Sisik').N - 40, 2.25)],
-  ['Kuantan home', 'the drive outside the garage', HOME3_SPOT],
-  ...SIDE.filter(p => p.name).map(p => [`${p.fuel ? 'Fuel' : 'Mechanic'} on ${p.name.split(' - ')[0]}`, p.fuel ? 'Kuantan, at the pumps' : 'Kuantan, outside the workshop', kTo(p.apron, p.fuel ? 4 : 8)]),
-  ...(kqStreet('Jalan Padang Golf') ? [['Jalan Padang Golf', 'by the sea, to Tanjung Tembeling', kTo(kqStreet('Jalan Padang Golf'), 10, 2.25)]] : []),
-  ...KQ_PARKS.map(p => p.kind === 'park' ? ['Teluk Cempedak car park', 'by the beach and its food stalls', kTo(p.apron, 3)] : ['Tanjung Tembeling', 'the lookout over the sea', kTo(p.apron, 4)]),
-  ['Sungai Besi toll', 'the North-South Expressway, short of the plaza', kTo(E2, JP.sungaiBesiToll.i - 70, 7.6)],
+// the teleport menu's regions, in tab order (a new road's teleports name one of these, or add it here), and the place
+// kinds' icon tiles, coloured as the mini map's legend (MARKER_KINDS) where it has the kind
+export const REGIONS = { city: 'Home & city', tracks: 'Circuits & tracks', west: 'Autobahn & Westhaven', karak: 'Genting & KL-Karak', kuantan: 'Kuantan (LPT)', johor: 'Johor run (NSE)' };
+export const legendColor = name => MARKER_KINDS.find(k => k[0] === name)[1];
+export const TP_KINDS = {
+  home: [legendColor('Home & car park'), '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/>'],
+  fuel: [legendColor('Fuel'), '<path d="M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M5 10h9M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/>'],
+  mech: [legendColor('Mechanic & pits'), '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'],
+  sight: [legendColor('Sights & views'), '<path d="M3 20l6-10 4 6 3-4 5 8z"/><circle cx="16" cy="6" r="2"/>'],
+  start: [legendColor('Start lines'), '<path d="M5 21V4h12l-2.5 4L17 12H5"/>'],
+  village: [legendColor('Village'), '<path d="M3 20h18M5 20v-7l4-3 4 3v7M13 20v-9l3-3 4 3v9"/>'],
+  fun: [legendColor('Drift, drag & mall'), '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'],
+  road: ['#3d8bfd', '<path d="M8 3L5 21M16 3l3 18M12 4v3M12 11v3M12 18v2"/>'], // (the overview map's autobahn & expressways)
+  town: ['#b8c0ca', '<path d="M3 21h18M5 21V8l5-3v16M10 21V10h9v11M13 13h3M13 17h3"/>'],
+};
+export const TELEPORTS = [ // name, where, the spot, its region (a REGIONS key), its kind (a TP_KINDS key) - the menu groups them; the pad and probes go by index, so add at the end of a run's own lines
+  ['Racetrack', 'the start / finish line', spotOn([T], T.P[ISF].x, T.P[ISF].z, pitSpot(PITS[0]).heading), 'tracks', 'start'],
+  ['Racetrack pits', 'outside the team garage', pitSpot(PITS[0]), 'tracks', 'mech'],
+  ['Nordschleife', 'on the grid, behind the start line', spotOn([NR], NR.P[RIG - 3].x, NR.P[RIG - 3].z, pitSpot(PITS[1]).heading), 'tracks', 'start'],
+  ['Nordschleife pits', 'outside the team garage', pitSpot(PITS[1]), 'tracks', 'mech'],
+  ['Mountain', 'the viewpoint at the summit', spotOn([V], V.P[V.N >> 1].x, V.P[V.N >> 1].z, Math.PI), 'tracks', 'sight'],
+  ['Autobahn', 'northbound, the long straight', spotOn([A], 2000, -3200, 0, 7), 'west', 'road'],
+  ['Airfield', "the runway's south end", spotOn([RW], 150, -2900, 0), 'tracks', 'road'],
+  ['Home', 'the drive outside the garage', HOME_SPOT, 'city', 'home'],
+  ['City', 'downtown, on the avenue', spotOn(STREETS, 2700, -900, 0, 2.5), 'city', 'town'],
+  ['Car park', 'a bay on the roof', { x: roof.x, y: roof.y, z: roof.z, heading: roof.out }, 'city', 'home'],
+  ['Midtown', 'its middle', spotOn(STREETS, ...MID.bend(1000, -625), 0, 2.5), 'city', 'town'],
+  ['Southgate', 'its middle', spotOn(STREETS, ...SOUTH.bend(1000, -2775), 0, 2.5), 'city', 'town'],
+  ['Village', 'in among the houses', spotOn([CR, SL, VL], VIL.x, VIL.z, 0, 1.5), 'city', 'village'],
+  ['Mechanic', 'in the workshop by home', { ...SHOP, y: 0, heading: 0 }, 'city', 'mech'],
+  ['Fuel depot', 'off the valley road, by the loading gantry', (({ x, z, heading }) => ({ x: x - 40 * Math.sin(heading), y: 0, z: z - 40 * Math.cos(heading), heading }))(TANKER_DEPOT.bays[1]), 'city', 'fuel'],
+  ['House tanker bay', 'beside the house, where the tanker unloads', (({ x, z, heading }) => ({ x: x - 22 * Math.sin(heading), y: 0, z: z - 22 * Math.cos(heading), heading }))(HOME_BAY), 'city', 'fuel'],
+  ['Ring bypass', 'off the valley road, east of home', spotOn([BP1], BP1.P[12].x, BP1.P[12].z, 0, 2.25), 'city', 'road'],
+  ['Drift park', 'north of Midtown', { x: 960, y: 0, z: 600, heading: -Math.PI / 2 }, 'city', 'fun'],
+  ['Drag strip', 'behind the start line', { x: DRAG.x + 3, y: 0, z: DRAG.z0 - 12, heading: 0 }, 'tracks', 'fun'],
+  ['North Mall', 'its car park', { x: 1000, y: 0, z: 1310, heading: 0 }, 'city', 'fun'],
+  ['West road', "off the autobahn's west straight", spotOn([W], W.P[300].x, W.P[300].z, -Math.PI / 2, 5.45), 'west', 'road'],
+  ['West service area', 'on the autobahn, 21 km out', spotOn([W], W.P[W.iS - 70].x, W.P[W.iS - 70].z, -Math.PI / 2, 11.9), 'west', 'road'],
+  ['Westhaven', 'the city, 50 km west', spotOn(STREETS, ...WEST.bend(-50130, -1850), 0, 2.25), 'west', 'town'],
+  ['Westhaven home', 'the drive outside the garage', HOME2_SPOT, 'west', 'home'],
+  ['Gombak toll', 'the KL-Karak, short of the plaza', kTo(KK, KP.gombakToll.i - 70, 8.1), 'karak', 'road'],
+  ['Genting Sempah', 'its rest area, eastbound', kTo(KK, KP.sempahRR.i - 60, 8.1), 'karak', 'road'],
+  ['Genting Highlands road', 'up from Genting Sempah', kTo(GH, 40, 2.4), 'karak', 'road'],
+  ['Genting Sempah mechanic', 'the workshop on the way up', kTo(SIDE.find(p => p.r === GH && !p.fuel).apron, 8), 'karak', 'mech'],
+  ['Gohtong Jaya', 'the fuel station on the way up', kTo(GH, KP.gohtongFuel.i - 30, 2.4), 'karak', 'fuel'],
+  ['Awana SkyWay', 'its car park, by the station', kTo(SIGHTS.skyway.apron, 6), 'karak', 'sight'],
+  ['Chin Swee Temple', 'its car park, by the gate', kTo(SIGHTS.chinSwee.apron, 2), 'karak', 'sight'],
+  ['Genting Highlands', 'the resort, at the top', kTo(TL, KP.topFuel.i - 30, 1.75), 'karak', 'town'],
+  ['Genting mechanic', 'the workshop at the top', kTo(SIDE.find(p => p.r === TL && !p.fuel).apron, 8), 'karak', 'mech'],
+  ['Genting lookout', 'over the valley, on the way down', kTo(SIGHTS.lookout.apron, 4), 'karak', 'sight'],
+  ['Genting safe house', 'the drive outside its garage', HOME4_SPOT, 'karak', 'home'],
+  ['Bentong', 'its rest area on the KL-Karak', kTo(KK, KP.bentongRR.i - 60, 8.1), 'karak', 'road'],
+  ['Karak toll', 'the end of the KL-Karak', kTo(KK, KP.karakToll.i - 70, 8.1), 'karak', 'road'],
+  ['Temerloh', 'its rest area on the LPT', kTo(LP, KP.temerlohRR.i - 60, 7.6), 'kuantan', 'road'],
+  ...(KP.kuantanRR ? [['R&R Kuantan', 'the last rest area on the LPT', kTo(LP, KP.kuantanRR.i - 60, 7.6), 'kuantan', 'road']] : []),
+  ['Kuantan', 'Jalan Mahkota, by the state mosque', kTo(kqStreet('Jalan Tanah Putih'), nearestSample(kqStreet('Jalan Tanah Putih'), KQ.o[0] + KQ.mosque[0], KQ.o[1] + KQ.mosque[1]), 2.25), 'kuantan', 'town'],
+  ['Teluk Cempedak', 'the beach, at the end of the road', kTo(kqStreet('Jalan Teluk Sisik'), kqStreet('Jalan Teluk Sisik').N - 40, 2.25), 'kuantan', 'sight'],
+  ['Kuantan home', 'the drive outside the garage', HOME3_SPOT, 'kuantan', 'home'],
+  ...SIDE.filter(p => p.name).map(p => [`${p.fuel ? 'Fuel' : 'Mechanic'} on ${p.name.split(' - ')[0]}`, p.fuel ? 'Kuantan, at the pumps' : 'Kuantan, outside the workshop', kTo(p.apron, p.fuel ? 4 : 8), 'kuantan', p.fuel ? 'fuel' : 'mech']),
+  ...(kqStreet('Jalan Padang Golf') ? [['Jalan Padang Golf', 'by the sea, to Tanjung Tembeling', kTo(kqStreet('Jalan Padang Golf'), 10, 2.25), 'kuantan', 'road']] : []),
+  ...KQ_PARKS.map(p => p.kind === 'park' ? ['Teluk Cempedak car park', 'by the beach and its food stalls', kTo(p.apron, 3), 'kuantan', 'sight'] : ['Tanjung Tembeling', 'the lookout over the sea', kTo(p.apron, 4), 'kuantan', 'sight']),
+  ['Sungai Besi toll', 'the North-South Expressway, short of the plaza', kTo(E2, JP.sungaiBesiToll.i - 70, 7.6), 'johor', 'road'],
   ...[[MELAKA, MK_STREETS, 'Jalan Laksamana', 'Jalan Laksamana, by Christ Church and the Stadthuys'], [BATU_PAHAT, BP_STREETS, 'Jalan Rahmat', 'Jalan Rahmat, in the town centre'],
-    [JOHOR_BAHRU, JB_STREETS, 'Jalan Tebrau', 'Jalan Wong Ah Fook, by JB Sentral']].map(([T, streets, name, where]) => { const r = townStreet(streets, name); return [T.name, where, kTo(r, Math.min(r.N - 2, Math.max(2, nearestSample(r, T.o[0], T.o[1]))), 2.25)]; }),
+    [JOHOR_BAHRU, JB_STREETS, 'Jalan Tebrau', 'Jalan Wong Ah Fook, by JB Sentral']].map(([T, streets, name, where]) => { const r = townStreet(streets, name); return [T.name, where, kTo(r, Math.min(r.N - 2, Math.max(2, nearestSample(r, T.o[0], T.o[1]))), 2.25), 'johor', 'town']; }),
 ];
 export const teleportEl = document.getElementById('teleport');
-document.getElementById('teleport-places').innerHTML = TELEPORTS.map(([name, where], n) => `<button data-to="${n}">${name}<small>${where}</small></button>`).join('');
-export const toggleTeleport = () => { teleportEl.hidden = !teleportEl.hidden || panelOpen; };
+// grouped by region: its tabs, the one you're in (the nearest teleport's) open on opening; the search box finds a place
+// in every region by its name or line, each card then saying which region
+export const tpTabs = document.getElementById('tp-tabs'), tpFind = document.getElementById('tp-find'), tpPlaces = document.getElementById('teleport-places');
+export let tpRegion = 'city';
+tpTabs.innerHTML = Object.entries(REGIONS).map(([k, name]) => `<button data-region="${k}">${name}</button>`).join('');
+export function drawTeleports() {
+  const q = tpFind.value.trim().toLowerCase();
+  for (const b of tpTabs.children) b.classList.toggle('on', !q && b.dataset.region === tpRegion), b.setAttribute('aria-pressed', !q && b.dataset.region === tpRegion);
+  tpPlaces.innerHTML = TELEPORTS.map(([name, where, , region, kind], n) => (q ? `${name} ${where}`.toLowerCase().includes(q) : region === tpRegion)
+    ? `<button data-to="${n}" title="${name}: ${where}"><svg viewBox="0 0 24 24" aria-hidden="true" style="--kc:${TP_KINDS[kind][0]}">${TP_KINDS[kind][1]}</svg>${name}<small>${q ? REGIONS[region] + ' · ' : ''}${where}</small></button>` : '').join('')
+    || '<p>No place matches that</p>';
+  tpPlaces.parentElement.scrollTop = 0;
+}
+drawTeleports();
+tpTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) tpRegion = b.dataset.region, tpFind.value = '', drawTeleports(); });
+tpFind.addEventListener('input', drawTeleports);
+export const toggleTeleport = () => {
+  teleportEl.hidden = !teleportEl.hidden || panelOpen;
+  if (teleportEl.hidden) return;
+  const d = t => Math.hypot(t[2].x - state.x, t[2].z - state.z);
+  tpRegion = TELEPORTS.reduce((a, t) => d(t) < d(a) ? t : a)[3];
+  tpFind.value = '';
+  drawTeleports();
+};
+export const closeTeleport = () => { if (tpFind.value) tpFind.value = '', drawTeleports(); else teleportEl.hidden = true; }; // (Esc: a search first)
 mapEl.addEventListener('click', toggleTeleport);
 // the whole map, north up, for the phone pad's Map tab: a picture of the roads and markers (2048 px across, for its pinch zoom), its middle and scale (px
 // per metre; +x is west, so both axes flip, as on the mini map), the places' names, the teleport list and the legend
@@ -143,7 +181,7 @@ export function mapOverview() {
     g.fillStyle = color;
     g.beginPath(); g.arc(p.x, p.z, 9 / s, 0, Math.PI * 2); g.fill();
   }
-  return { img: c.toDataURL(), x, z, s, w, h, places: PLACES.map(p => [p.name, Math.round(p.x), Math.round(p.z)]), to: TELEPORTS.map(([name, where]) => [name, where]),
+  return { img: c.toDataURL(), x, z, s, w, h, places: PLACES.map(p => [p.name, Math.round(p.x), Math.round(p.z)]), to: TELEPORTS.map(([name, where, , region, kind]) => [name, where, REGIONS[region], kind]), regions: Object.values(REGIONS),
     legend: MARKER_KINDS.map(([name, color]) => [name, color]) };
 }
 // the overview map: ' opens it over everything - every road, track and ramp north up (+x on the left, as the mini map

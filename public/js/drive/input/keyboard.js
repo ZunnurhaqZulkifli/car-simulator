@@ -7,7 +7,7 @@ import { depotEl, setDepotClosed } from '../ui/fuel.js';
 import { garageEl, setGarageClosed, shopEl, setShopClosed, homeEl, setHomeClosed, pitEl, setPitClosed } from '../ui/menus.js';
 import { setPanel, panelOpen } from '../ui/panel.js';
 import { setView, inCar } from '../camera.js';
-import { toggleTeleport, toggleOverview, ovEl, teleportEl } from '../ui/map.js';
+import { toggleTeleport, toggleOverview, ovEl, teleportEl, closeTeleport } from '../ui/map.js';
 import { setLapTimer, lap } from '../ui/timers.js';
 import { toggleWeather, weatherEl } from '../weather/sky.js';
 import { toggleSettings, settingsEl } from '../ui/settings.js';
@@ -36,7 +36,7 @@ export function onKey(e) {
 export function topOpen() {
   if (panelOpen) return () => setPanel(false);
   if (!ovEl.hidden) return () => ovEl.hidden = true;
-  if (!teleportEl.hidden) return () => teleportEl.hidden = true;
+  if (!teleportEl.hidden) return closeTeleport;
   if (!weatherEl.hidden) return () => weatherEl.hidden = true;
   if (!settingsEl.hidden) return () => settingsEl.hidden = true;
   if (!garageEl.hidden) return () => { setGarageClosed(true); garageEl.hidden = true; };
@@ -51,7 +51,19 @@ export function topOpen() {
 export const OWN = new Set(['KeyC', 'Tab', 'Backquote', 'Quote', 'Backslash', 'BracketRight', 'Slash', 'Semicolon', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyO', 'KeyP']);
 // Esc is this page's while it has something open to close; otherwise the car page's (it folds its dyno panel)
 export const own = e => OWN.has(e.code) || (e.code === 'Space' && !panelOpen && !frame.contentWindow.CarDyno?.on) || (e.code === 'Escape' && !!topOpen());
+// in an open menu, a search box's typing, Tab and the arrows between its buttons move round the menu, not the car
+export function menuKey(e) {
+  if (e.type !== 'keydown' || !e.target.closest?.('.menu')) return false;
+  if (typing(e)) return e.code !== 'Escape'; // (Esc: clears the search, then closes)
+  if (e.code === 'Tab') return true;
+  if (!/^Arrow/.test(e.code) || e.target.tagName !== 'BUTTON') return false;
+  const all = [...e.target.parentElement.children].filter(b => b.tagName === 'BUTTON'), n = all.indexOf(e.target) + (/Left|Up/.test(e.code) ? -1 : 1);
+  all[Math.max(0, Math.min(all.length - 1, n))].focus();
+  e.preventDefault();
+  return true;
+}
 for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
+  if (menuKey(e)) return;
   const mine = own(e); // (before onKey: Esc closes what made it this page's)
   onKey(e);
   if (mine) return;

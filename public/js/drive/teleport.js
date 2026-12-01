@@ -10,7 +10,7 @@ import { tracks } from './fx/skids.js';
 import { sprung, setCamYaw } from './car/suspension.js';
 teleportEl.addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b || !('to' in b.dataset || 'leave' in b.dataset)) return; // (a region tab: the menu stays)
   if (b.dataset.to) teleport(TELEPORTS[b.dataset.to][2]);
   teleportEl.hidden = true;
   frame.contentWindow.focus(); // its keys work natively again

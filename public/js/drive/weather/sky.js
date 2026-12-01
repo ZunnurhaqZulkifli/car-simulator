@@ -149,7 +149,7 @@ export function wxMenu() {
 }
 export function drawWeatherMenu() {
   const { rows, note } = wxMenu(), b = ([set, v, on, name, small]) => `<button data-set="${set}" data-v="${v}"${on ? ' class="on"' : ''}>${name}<small>${small}</small></button>`;
-  weatherOpts.innerHTML = rows.slice(0, 3).map(r => `<div class="wx-row">${r.map(b).join('')}</div>`).join('') + rows[3].map(b).join('');
+  weatherOpts.innerHTML = rows.map((r, n) => `<h3>${['Time', 'Season', 'Sky', 'Live weather'][n]}</h3><div class="wx-row">${r.map(b).join('')}</div>`).join('');
   wxNote.textContent = note;
 }
 // one choice, from the menu or the pad (checked: the pad's comes over the network)

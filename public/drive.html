@@ -6,7 +6,7 @@
 <title>Drive Demo</title>
 <style>
   /* dark: only seen through the cluster's rounded corners */
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0b0c; font: 14px system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b0b0c; font: 14px system-ui, sans-serif; }
   #hud { position: fixed; z-index: 2; left: 12px; top: 12px; color: #fff; background: rgba(0, 0, 0, .5); padding: 8px 12px; border-radius: 6px; }
   #pump, #rollers { margin-top: 4px; color: #7dff9a; font-weight: 600; }
   #padlink { margin-top: 4px; color: #8cc8ff; font-weight: 600; }
@@ -48,60 +48,65 @@
   .tank[hidden] { display: none; }
   .tank b { justify-self: end; color: var(--c, #e9edf2); font-size: 15px; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tank i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--c, #e9edf2) var(--p, 0%), rgba(255, 255, 255, .12) 0); }
-  .menu .tank { max-width: none; margin: 8px 0 4px; }
+  .menu .tank { max-width: 360px; margin: 12px 0 4px; }
   #hud .tank { max-width: 330px; }
   .tank small { grid-column: 1 / -1; font-size: 10px; font-weight: 500; letter-spacing: .02em; text-transform: none; }
   .tank small:empty { display: none; }
   #depot-fuels svg { color: var(--fc); background: color-mix(in srgb, var(--fc) 16%, transparent); fill: currentColor; stroke: none; }
   #depot .svc button.on { box-shadow: 0 0 0 2px var(--fc, #8cc6ff); }
   #depot .svc button:disabled { opacity: .45; cursor: default; }
-  .menu { position: fixed; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 300px; padding: 18px 20px;
-          border-radius: 12px; background: rgba(15, 16, 18, .92); color: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
-  .menu h2 { margin: 0 0 6px; font-size: 18px; }
-  .menu p { margin: 0 0 4px; color: #aab0b8; font-size: 13px; }
-  .menu button { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 8px; border: 1px solid #3a3d42;
-                 background: #1f2226; color: #fff; font: inherit; text-align: left; cursor: pointer; }
-  .menu button:hover, .menu button:focus-visible { border-color: #4fa8ff; }
-  .menu button.on { border-color: #4fa8ff; background: #17324d; }
-  .menu button small { display: block; color: #aab0b8; }
-  .menu .menu-leave { text-align: center; background: transparent; }
-  /* the garage, mechanic, pit and home menus: a dark panel that fits the window without scrolling, the cars as photo
-     cards like the main menu's (thumbs: public/img/car-thumbs, see docs/SETUP.md); short windows shrink the photos */
-  .bay { width: min(1040px, calc(100vw - 48px)); box-sizing: border-box; padding: 20px 22px 22px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .1);
-         background: rgba(12, 14, 17, .94); /* (no backdrop blur: over the live canvas it's redrawn every frame) */
-         box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06); font: 13px/1.35 system-ui, sans-serif; }
-  .bay h2 { margin: 0 150px 4px 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
-  .bay > p { max-width: 80ch; color: #a7b0bb; }
-  .bay h3 { margin: 18px 0 8px; color: #cfd6de; font-size: 13px; font-weight: 600; }
-  .bay .tank { max-width: 360px; margin-top: 12px; }
-  .bay button { transition: background-color .15s, border-color .15s, box-shadow .15s; }
-  .bay .menu-leave { position: absolute; top: 18px; right: 18px; width: auto; margin: 0; padding: 7px 14px; border-radius: 999px; border-color: rgba(255, 255, 255, .14); color: #dfe5ec; }
-  .bay .menu-leave::after { content: 'Esc'; margin-left: 8px; padding: 1px 5px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 4px; color: #8d97a3; font-size: 11px; }
+  /* every menu (garage, mechanic, pit, home, depot, teleport, time & weather, settings): one dark panel that fits the
+     window - its title, Esc pill, tabs and search stay put and .menu-body scrolls under them. Inside: cards (.svc, an icon
+     tile, a title and a small grey line), chips (.wx-row, .set-row), pill tabs (.tabs); the cars as photo cards like the
+     main menu's (thumbs: public/img/car-thumbs, see docs/SETUP.md); short windows shrink the photos */
+  .menu { position: fixed; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column;
+          width: min(1040px, calc(100vw - 48px)); max-height: calc(100vh - 32px); box-sizing: border-box; padding: 20px 22px 18px; border-radius: 18px;
+          border: 1px solid rgba(255, 255, 255, .1); background: rgba(12, 14, 17, .94); color: #fff; /* (no backdrop blur: over the live canvas it's redrawn every frame) */
+          box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06); font: 13px/1.35 system-ui, sans-serif; }
+  .menu[hidden] { display: none; }
+  .menu h2 { margin: 0 150px 4px 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+  .menu p { max-width: 80ch; margin: 0 0 4px; color: #a7b0bb; }
+  .menu h3 { margin: 18px 0 8px; color: #cfd6de; font-size: 13px; font-weight: 600; }
+  .menu-body { min-height: 0; margin: 0 -6px; padding: 0 6px 4px; overflow-y: auto; overscroll-behavior: contain; } /* (the padding: room for the focus ring) */
+  .menu button { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .08);
+                 background-color: rgba(255, 255, 255, .045); color: #fff; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+                 transition: background-color .15s, border-color .15s, box-shadow .15s; }
+  .menu button small { display: block; color: #9aa4b0; font-size: 12px; font-weight: 400; }
+  .menu button:hover { border-color: rgba(79, 168, 255, .65); background-color: rgba(255, 255, 255, .08); }
+  .menu button:focus-visible, .menu input:focus-visible { outline: 2px solid #4fa8ff; outline-offset: 2px; }
+  .menu button.on { border-color: #4fa8ff; background-color: #17324d; }
+  .menu p button { display: inline-block; width: auto; margin-left: 6px; padding: 4px 10px; font-size: 13px; }
+  .menu .menu-leave { position: absolute; top: 18px; right: 18px; width: auto; padding: 7px 14px; border-radius: 999px; border-color: rgba(255, 255, 255, .14);
+                      background: transparent; color: #dfe5ec; font-size: 13px; font-weight: 400; text-align: center; }
+  .menu .menu-leave::after { content: 'Esc'; margin-left: 8px; padding: 1px 5px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 4px; color: #8d97a3; font-size: 11px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 2px; }
+  .menu .tabs button { width: auto; padding: 6px 14px; border-radius: 999px; font-size: 13px; text-align: center; }
+  .menu input[type=search] { box-sizing: border-box; width: min(100%, 380px); margin: 10px 0 2px; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14);
+                             background: rgba(255, 255, 255, .06); color: #fff; font: inherit; font-size: 14px; }
+  .menu input[type=search]::placeholder { color: #8d97a3; }
+  .menu input[type=range] { accent-color: #4fa8ff; }
+  .wx-row, .set-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
   .svc { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 14px; }
-  .bay .svc button { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; column-gap: 10px; margin: 0; padding: 10px 12px; border-radius: 12px;
-                     border-color: rgba(255, 255, 255, .08); background-color: rgba(255, 255, 255, .045); font-size: 14px; font-weight: 600; }
-  .svc svg { grid-row: span 2; width: 36px; height: 36px; padding: 8px; box-sizing: border-box; border-radius: 10px; background: rgba(79, 168, 255, .14); color: #8cc6ff;
+  .svc button { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; align-content: center; column-gap: 10px; }
+  .svc svg { grid-row: span 2; width: 36px; height: 36px; padding: 8px; box-sizing: border-box; border-radius: 10px; color: var(--kc, #8cc6ff); background: color-mix(in srgb, var(--kc, #4fa8ff) 15%, transparent);
              fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .bay .svc small { color: #9aa4b0; font-size: 12px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .svc small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
   #garage .cars { margin-top: 14px; }
-  .bay .car { position: relative; display: flex; flex-direction: column; margin: 0; padding: 0 0 9px; overflow: hidden; border-radius: 12px;
-              border-color: rgba(255, 255, 255, .08); background: linear-gradient(180deg, #171c23, #0e1116); }
+  .menu .car { position: relative; display: flex; flex-direction: column; margin: 0; padding: 0 0 9px; overflow: hidden; border-radius: 12px;
+               border-color: rgba(255, 255, 255, .08); background: linear-gradient(180deg, #171c23, #0e1116); font-size: 13px; }
   .car .ph { position: relative; display: block; height: clamp(40px, calc((100vh - 500px) / 3), 96px); margin-bottom: 7px; overflow: hidden; background: #f3f4f6; }
   .car .ph::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 55%, rgba(14, 17, 22, .35)); }
   .car .ph.none { background: radial-gradient(80% 100% at 50% 100%, #15263a, #0b0f14) center / cover; }
   .car .ph.none::before { content: ''; position: absolute; inset: 14% 18%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 90' fill='none' stroke='%234fa8ff' stroke-opacity='.5' stroke-width='3'%3E%3Cpath d='M16 62c0-8 4-13 13-15l35-6c13-10 30-18 54-19h32c16 0 30 7 44 17l28 6c8 2 12 7 12 14v3c0 2-2 4-4 4h-18a18 18 0 0 0-36 0H74a18 18 0 0 0-36 0H20c-2 0-4-2-4-4z'/%3E%3Ccircle cx='56' cy='66' r='14'/%3E%3Ccircle cx='194' cy='66' r='14'/%3E%3C/svg%3E") center / contain no-repeat; }
   .car img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .2s ease-out; }
   .car:hover img { scale: 1.05; }
-  .bay .car small { padding: 0 10px; color: #8d97a3; font-size: 11px; }
+  .menu .car small { padding: 0 10px; color: #8d97a3; font-size: 11px; }
   .car .nm { padding: 0 10px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .car .m { display: inline-block; width: 13px; height: 8px; margin-right: 5px; transform: skewX(-18deg); background: linear-gradient(90deg, #81c4ff 0 33%, #2a6fc0 0 66%, #e7222e 0); }
-  .bay .car.on { border-color: #4fa8ff; background: linear-gradient(180deg, #17324d, #0e1724); box-shadow: 0 0 0 1px #4fa8ff, 0 10px 28px -10px rgba(79, 168, 255, .6); }
+  .menu .car.on { border-color: #4fa8ff; background: linear-gradient(180deg, #17324d, #0e1724); box-shadow: 0 0 0 1px #4fa8ff, 0 10px 28px -10px rgba(79, 168, 255, .6); }
   .car em { position: absolute; z-index: 1; top: 6px; left: 6px; padding: 2px 8px; border-radius: 999px; background: #4fa8ff; color: #06121f; font: 600 10.5px/1.5 system-ui, sans-serif; }
-  .bay button:hover { border-color: rgba(79, 168, 255, .65); background-color: rgba(255, 255, 255, .08); }
-  .bay button:focus-visible { outline: 2px solid #4fa8ff; outline-offset: 2px; }
-  @media (prefers-reduced-motion: reduce) { .bay button, .car img { transition: none; } .car:hover img { scale: none; } }
-  @media (max-width: 760px), (max-height: 560px) { .bay { max-height: calc(100vh - 32px); overflow-y: auto; } } /* (phones: too small to fit, so it scrolls) */
+  @media (prefers-reduced-motion: reduce) { .menu button, .car img { transition: none; } .car:hover img { scale: none; } }
   /* over the car page while it's open as the car menu */
   #panel-close { position: fixed; z-index: 4; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px;
                  border: 1px solid #3a3d42; background: rgba(15, 16, 18, .9); color: #fff; font: 13px system-ui, sans-serif; cursor: pointer; }
@@ -121,23 +126,15 @@
   #lap-board i { font-size: 11px; }
   #lap-board .me em, #lap-board .me i { color: #4fa8ff; }
   #lap-board .none { opacity: .45; }
-  #teleport-places { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
-  #teleport { max-height: calc(100vh - 32px); overflow-y: auto; }
-  @media (min-width: 900px) { #teleport-places { grid-template-columns: 1fr 1fr 1fr; } }
-  #weather { width: min(520px, calc(100vw - 72px)); }
-  #weather .wx-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); column-gap: 8px; margin-bottom: 10px; }
+  #weather, #settings { width: min(640px, calc(100vw - 48px)); }
   #wx-now, #drift-on { cursor: pointer; }
   /* Settings (] or the gear at the bottom right): graphics, camera, the phone pad's link and its log */
-  #settings { width: min(560px, calc(100vw - 72px)); min-width: 0; max-height: calc(100vh - 32px); overflow-y: auto; }
-  #set-tabs { display: flex; gap: 6px; margin: 10px 0 2px; }
-  #set-tabs button { margin: 0; text-align: center; }
-  #settings h3 { margin: 12px 0 0; color: #aab0b8; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
-  #settings .set-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); column-gap: 8px; }
   #settings label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 1.4fr) 4.2em; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
   #settings label b { text-align: right; font-variant-numeric: tabular-nums; }
+  #set-body > button { margin-top: 14px; }
   #set-status { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin-top: 10px; font: 12px ui-monospace, monospace; }
   #set-status span { color: #aab0b8; }
-  #set-log { max-height: 42vh; overflow: auto; margin: 8px 0 0; padding: 6px 8px; border-radius: 6px; background: #0a0b0d; color: #c9ced6;
+  #set-log { max-height: 42vh; overflow: auto; overscroll-behavior: contain; margin: 8px 0 0; padding: 6px 8px; border-radius: 6px; background: #0a0b0d; color: #c9ced6;
              font: 11px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   #set-btn { position: fixed; z-index: 2; right: 12px; bottom: 44px; width: 34px; height: 34px; padding: 7px; border: 0; border-radius: 8px; background: rgba(0, 0, 0, .5); color: #fff; cursor: pointer; }
   #set-btn:hover, #set-btn:focus-visible { outline: 1px solid #4fa8ff; }
@@ -163,8 +160,10 @@
   #ov-legend i.dot { width: 8px; height: 8px; margin: 0 5px; border-radius: 50%; box-shadow: 0 0 0 1px #000; }
   #ov-legend i.you { width: 0; height: 0; margin: 0 4px; border-radius: 0; background: none; border: 5px solid transparent; border-bottom: 10px solid var(--c); border-top: 0; }
   #ov-tools { position: absolute; right: 16px; top: 16px; display: flex; gap: 6px; }
-  #ov-tools button { min-width: 38px; height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid #3a3d42; background: #1f2226; color: #fff; font: 600 15px system-ui, sans-serif; cursor: pointer; }
-  #ov-tools button:hover, #ov-tools button:focus-visible { border-color: #4fa8ff; }
+  #ov-tools button { min-width: 38px; height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(12, 14, 17, .94); color: #fff;
+                     font: 600 15px system-ui, sans-serif; cursor: pointer; transition: background-color .15s, border-color .15s; } /* (the menus' buttons) */
+  #ov-tools button:hover { border-color: rgba(79, 168, 255, .65); background-color: #1c2128; }
+  #ov-tools button:focus-visible { outline: 2px solid #4fa8ff; outline-offset: 2px; }
   #ov-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); color: rgba(255, 255, 255, .6); font: 12px system-ui, sans-serif; pointer-events: none; }
   #carpage { width: 1100px; height: 510px; border: 0; } /* the car page at a fixed width; the CSS3D layer places and scales it */
 </style>
@@ -207,72 +206,90 @@
   <div id="hud-load" class="tank" hidden><span>Tanker</span><b></b><i></i></div>
   <div id="rollers" hidden>On the dyno rollers - Dyno mode is on (<kbd>Tab</kbd> car menu, Dyno) - switch it off to drive</div>
   <div id="padlink" hidden></div>
-<div id="garage" class="menu bay" hidden>
+<div id="garage" class="menu" hidden>
   <h2>Garage</h2>
-  <div id="garage-cars" class="cars"></div>
+  <div class="menu-body">
+    <div id="garage-cars" class="cars"></div>
+  </div>
   <button class="menu-leave" data-leave>Keep driving</button>
 </div>
-<div id="shop" class="menu bay" hidden>
+<div id="shop" class="menu" hidden>
   <h2>Mechanic</h2>
   <p>Servicing and repairs happen here, on the car's own service, tuning and dyno pages.</p>
-  <div class="svc">
-    <button data-tab="service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Servicing<small>Oil, brakes, tyres, repairs</small></button>
-    <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tuning<small>Maps and engine parts</small></button>
-    <button data-tab="handling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7"/></svg>Handling<small>Suspension, alignment, aero</small></button>
-    <button data-tab="dyno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16c3-6 6-9 9-9s3 2 4 3"/></svg>Dyno<small>Power, torque, live data</small></button>
+  <div class="menu-body">
+    <div class="svc">
+      <button data-tab="service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Servicing<small>Oil, brakes, tyres, repairs</small></button>
+      <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tuning<small>Maps and engine parts</small></button>
+      <button data-tab="handling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7"/></svg>Handling<small>Suspension, alignment, aero</small></button>
+      <button data-tab="dyno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16c3-6 6-9 9-9s3 2 4 3"/></svg>Dyno<small>Power, torque, live data</small></button>
+    </div>
   </div>
   <button class="menu-leave" data-leave>Leave</button>
 </div>
-<div id="pit" class="menu bay" hidden>
+<div id="pit" class="menu" hidden>
   <h2>Pit garage</h2>
   <p>Switch the engine off (I) to refuel here.</p>
-  <div class="svc">
-    <button data-tab="service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Servicing<small>Oil, brakes, tyres, repairs</small></button>
-    <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tuning<small>Maps and engine parts</small></button>
-    <button data-tab="handling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7"/></svg>Handling<small>Suspension, alignment, aero</small></button>
-    <button data-tab="dyno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16c3-6 6-9 9-9s3 2 4 3"/></svg>Dyno<small>Power, torque, live data</small></button>
+  <div class="menu-body">
+    <div class="svc">
+      <button data-tab="service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Servicing<small>Oil, brakes, tyres, repairs</small></button>
+      <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tuning<small>Maps and engine parts</small></button>
+      <button data-tab="handling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7"/></svg>Handling<small>Suspension, alignment, aero</small></button>
+      <button data-tab="dyno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16c3-6 6-9 9-9s3 2 4 3"/></svg>Dyno<small>Power, torque, live data</small></button>
+    </div>
+    <h3>Change car</h3>
+    <div id="pit-cars" class="cars"></div>
   </div>
-  <h3>Change car</h3>
-  <div id="pit-cars" class="cars"></div>
   <button class="menu-leave" data-leave>Back to the track</button>
 </div>
-<div id="home" class="menu bay" hidden>
+<div id="home" class="menu" hidden>
   <h2>Home garage</h2>
   <p>Switch the engine off (I) to refuel here, from the house's own tank. Cars change in the basement: park in a bay and switch off.</p>
-  <div id="home-tank" class="tank"><span>House tank</span><b></b><i></i><small></small></div>
-  <div class="svc">
-    <button data-tab="service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Servicing<small>Oil, brakes, tyres, repairs</small></button>
-    <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tuning<small>Maps and engine parts</small></button>
-    <button data-tab="handling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7"/></svg>Handling<small>Suspension, alignment, aero</small></button>
-    <button data-tab="dyno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16c3-6 6-9 9-9s3 2 4 3"/></svg>Dyno<small>Power, torque, live data</small></button>
+  <div class="menu-body">
+    <div id="home-tank" class="tank"><span>House tank</span><b></b><i></i><small></small></div>
+    <div class="svc">
+      <button data-tab="service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Servicing<small>Oil, brakes, tyres, repairs</small></button>
+      <button data-tab="tune"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Tuning<small>Maps and engine parts</small></button>
+      <button data-tab="handling"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10.5 10 12M14 12l6.5-1.5M12 14v7"/></svg>Handling<small>Suspension, alignment, aero</small></button>
+      <button data-tab="dyno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M6 16c3-6 6-9 9-9s3 2 4 3"/></svg>Dyno<small>Power, torque, live data</small></button>
+    </div>
+    <div id="home-swap" hidden><h3>Change car</h3><div id="home-cars" class="cars"></div></div>
   </div>
-  <div id="home-swap" hidden><h3>Change car</h3><div id="home-cars" class="cars"></div></div>
   <button class="menu-leave" data-leave>Leave</button>
 </div>
-<div id="depot" class="menu bay" hidden>
+<div id="depot" class="menu" hidden>
   <h2>Fuel depot</h2>
   <p>Pick the fuel to load, then switch the engine off (I). The tanker carries one fuel at a time: unload all of it before you change, at a tanker bay or back here.</p>
-  <div id="depot-load" class="tank"><span>Tanker</span><b></b><i></i></div>
-  <div id="depot-fuels" class="svc"></div>
-  <div class="svc"><button id="depot-dump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Unload all<small></small></button></div>
+  <div class="menu-body">
+    <div id="depot-load" class="tank"><span>Tanker</span><b></b><i></i></div>
+    <div id="depot-fuels" class="svc"></div>
+    <div class="svc"><button id="depot-dump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Unload all<small></small></button></div>
+  </div>
   <button class="menu-leave" data-leave>Leave</button>
 </div>
 <div id="teleport" class="menu" hidden>
   <h2>Teleport</h2>
   <p>The car lands there stopped, facing along the road.</p>
-  <div id="teleport-places"></div>
+  <div id="tp-tabs" class="tabs" aria-label="Regions"></div>
+  <input id="tp-find" type="search" placeholder="Type to find a place" aria-label="Find a place" autocomplete="off" spellcheck="false">
+  <div class="menu-body">
+    <div id="teleport-places" class="svc"></div>
+  </div>
   <button class="menu-leave" data-leave>Keep driving</button>
 </div>
 <div id="weather" class="menu" hidden>
   <h2>Time &amp; weather</h2>
   <p id="wx-note"></p>
-  <div id="weather-opts"></div>
+  <div class="menu-body">
+    <div id="weather-opts"></div>
+  </div>
   <button class="menu-leave" data-leave>Keep driving</button>
 </div>
 <div id="settings" class="menu" hidden>
   <h2>Settings</h2>
-  <div id="set-tabs"><button data-tab="gfx">Graphics</button><button data-tab="cam">Camera</button><button data-tab="audio">Audio</button><button data-tab="pad">Pad</button></div>
-  <div id="set-body"></div>
+  <div id="set-tabs" class="tabs"><button data-tab="gfx">Graphics</button><button data-tab="cam">Camera</button><button data-tab="audio">Audio</button><button data-tab="pad">Pad</button></div>
+  <div class="menu-body">
+    <div id="set-body"></div>
+  </div>
   <button class="menu-leave" data-leave>Keep driving</button>
 </div>
 <button id="set-btn" title="Settings (])" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
