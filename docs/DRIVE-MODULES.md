@@ -279,9 +279,12 @@ section heads, `.tank` gauges. A new menu needs no CSS of its own; it joins `top
 - **Traffic out of sight** (`traffic/tick.js`): an NPC further from the camera than a box is drawn (`BOX_FAR`, 1700 m),
   the far plane or the fog's end, and 300 m on, is moved every 8th frame by the time since it last moved - all of a 2 km
   square's in the same frame, the squares staggered - and what it claims at a junction (a crossing, a light's phase, a
-  turn asked for) is stamped to hold till its next move. `__dbg.setFarEvery(1)`: every NPC every frame.
+  turn asked for) is stamped to hold till its next move. Moved 8 frames' time at once (0.4 s on a slow page, at dt's
+  0.05 cap), one can land past an open road's end: `onto` takes it from the end sample. `__dbg.setFarEvery(1)`: every
+  NPC every frame.
   `tools/traffic/npc-probe.mjs` counts the NPCs' faults: `SEED=<n>` the same run every time (two pages compare), `FAR=1`
-  with the stepping on, `ROAM=<steps>` the camera hopping round so the edge sweeps every kind of road.
+  with the stepping on, `ROAM=<steps>` the camera hopping round so the edge sweeps every kind of road, `DT=0.05` a slow
+  page's frames (with `FAR=1`, the far ones moved 0.4 s at once); a step that throws exits 1.
 - **Lamps near the car** (`world/streetlights.js`): `nearLightsTick` looks only at `GLOWS` in the 32 m squares within
   the longest reach of the car (`glowCells`, indexed as `GLOWS` grows; one changed in place isn't moved - push a new one).
   `node tools/lights/lamp-grid.mjs` holds it to one pass down `GLOWS` at ~57,000 spots (decks, the basement, tunnels,
