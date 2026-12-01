@@ -280,9 +280,11 @@ section heads, `.tank` gauges. A new menu needs no CSS of its own; it joins `top
   away from the first ramp's flight and the top level's bottom aisle or not looking at the ramp's mouth (`ugMouth`), a
   frame draws only `INDOORS` (the shell, the cars, the car's smoke and skid marks, the rain, the lamp pools, the
   cluster's hole) and the lights - `scene.children` swapped for that render call, no object's `visible` touched.
-  Something new that must show in the basement goes in `INDOORS`, or it's missing down there. `node
-  tools/ugpark/hide.mjs <out dir>` drives down and up the ramps in both views, screenshots them, and compares every
-  frame that left the outdoors out with a full draw, pixel for pixel. A probe that patches the render hooks
+  Something new that must show in the basement goes in `INDOORS`, or it's missing down there - the object the scene
+  holds itself (a pool's sprite, not its `{ s, age, ... }` record). `node tools/ugpark/hide.mjs <out dir>` drives down
+  and up the ramps in both views with the car smoking (exhaust, engine, tyres), screenshots them, compares every
+  frame that left the outdoors out with a full draw, pixel for pixel, and checks that everything in `INDOORS` is a
+  child of the scene. A probe that patches the render hooks
   `drawWorld();` (the old `renderer.render(scene, camera);` line).
 - **Probes**: the ones in `tools/` load the page through `tools/modular/stage.mjs` (`PAGE=` a staged `drive.html`: its
   folder's `js/drive/` comes with it), and patch the module a hook lives in (the frame loop's: `js/drive/loop.js`).
