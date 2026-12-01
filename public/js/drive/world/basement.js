@@ -15,7 +15,7 @@ import { deckBox, deckWall } from './carpark.js';
 // little over its roof where the land is cut open for it; white bay lines; tube lights under every slab and ramp. The
 // floors (decks' and ramps') in the garage's dark grey, to stand out from the light walls in the dim light. The
 // parked cars (all but the one being driven) are solid in their bays
-export const ugShell = []; // its meshes: the chase camera stays on its side of them
+export const ugShell = [], ugTubes = []; // its meshes: the chase camera stays on its side of them; the tubes' (drawn, not in the way)
 {
   const { x0, x1, x2, z0, z1, h, levels } = UG, cx = (x1 + x2) / 2, cz = (z0 + z1) / 2, low = -levels * h - 0.28, back = z1 - 6;
   const CONC = 0xa9a69e, WALL = 0xd6d4ce, LINE = 0xeeeeee, FLOOR = 0x55585c, box = deckBox, wall = deckWall;
@@ -57,5 +57,6 @@ export const ugShell = []; // its meshes: the chase camera stays on its side of 
     POOLS.push([new THREE.Matrix4().makeScale(7, 1, 6).setPosition(x, -k * h + 0.15, z0 + 4 + 6.5 * n), 0.9, true]);
   }
   for (const [k, r] of UG_RAMPS.entries()) for (let i = 1; i < r.N; i += 2) if (k || r.P[i].z < back) tube(r.P[i].x, r.P[i].y + h - (k ? 0.28 : 0.4), r.P[i].z), roadPool(r, i, 0, 5, 6, 0.9, true);
-  scene.add(new THREE.Mesh(mergeGeometries(lights), new THREE.MeshBasicMaterial({ color: 0xfffbe8 })));
+  ugTubes.push(new THREE.Mesh(mergeGeometries(lights), new THREE.MeshBasicMaterial({ color: 0xfffbe8 })));
+  scene.add(...ugTubes);
 }

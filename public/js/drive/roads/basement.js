@@ -15,9 +15,10 @@ import { HOME } from './homes.js';
 export const UG = { x0: HOME.x - 2.6, x1: HOME.x + 2.6, x2: HOME.x + 17.6, z0: HOME.z - 34.1, z1: HOME.z + 1.9, h: 3.2, levels: Math.ceil(PARKED.length / 6) + 1 };
 export const deep = (pts, half) => { const r = makeRoad(pts, false, half, 0); return Object.assign(r, { P: r.curve.getSpacedPoints(r.N), under: true }); }; // (sampled again: makeRoad keeps a road over the plain)
 export const UG_DECKS = Array.from({ length: UG.levels }, (_, k) => deep([[(UG.x1 + UG.x2) / 2, -(k + 1) * UG.h, UG.z1], [(UG.x1 + UG.x2) / 2, -(k + 1) * UG.h, UG.z0]], (UG.x2 - UG.x1) / 2));
+export const rampY = (k, z) => -UG.h * (k + THREE.MathUtils.smoothstep(UG.z1 - 6 - z, 0, UG.z1 - UG.z0 - 12)); // (ramp k's floor at z)
 export const UG_RAMPS = Array.from({ length: UG.levels }, (_, k) => deep(Array.from({ length: 13 }, (_, n) => {
   const z = UG.z1 - 3 * n;
-  return [HOME.x, -UG.h * (k + THREE.MathUtils.smoothstep(UG.z1 - 6 - z, 0, UG.z1 - UG.z0 - 12)), z];
+  return [HOME.x, rampY(k, z), z];
 }), 2.6));
 export const UG_ROADS = [...UG_DECKS, ...UG_RAMPS], inBasement = (x, z, y) => x > UG.x0 && x < UG.x2 && z > UG.z0 && z < UG.z1 && y < -0.3;
 // its bays, 3 by 5.8 m, six along each deck's east wall between the cross aisles at its ends - from the top level down,
