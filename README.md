@@ -75,7 +75,9 @@ Clusters are matched to reference photos of the real cars, down to the numeral f
 
 A thin page over ES modules in `public/js/drive/`: a file per car (`cars/`) and per road (`roads/`), the world, the
 physics, the traffic, the UI and the frame loop each in their own. The module map, adding a car or a road, and
-debugging it (`__dbg`, the boot-error overlay, `tools/modular`) are in [docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md).
+debugging it (`__dbg`, the boot-error overlay, `tools/modular`) are in [docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md). The world is
+declared in pieces - core, the Nordschleife, each run's towns and 11.5 km squares - each recording what it builds, the
+ground for loading it region by region as you drive ([docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md#pieces), `tools/stream/pieces-check.mjs`).
 
 | | |
 |---|---|
