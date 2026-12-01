@@ -162,7 +162,7 @@ export function tileRun({ run, grid, roads, clear, estate, palms }) {
     const g = built.get(key);
     scene.remove(g);
     claim(g, null);
-    g.traverse(o => o.geometry?.dispose());
+    g.traverse(o => o.isInstancedMesh ? o.dispose() : o.geometry?.dispose()); // (the trees: their instances - their cone or palm is every tile's)
     built.delete(key);
   }
   // each frame: the tiles within 2.7 km of the camera (x the Settings' view distance) built, nearest first (two a frame, or all at once after a jump),
