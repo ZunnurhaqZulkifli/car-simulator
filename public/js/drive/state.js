@@ -1,7 +1,8 @@
 // state.js - the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). Uses: world/country, roads/core, config, cars.
 import { PARKED } from './cars/index.js';
 import { query, CAR, country } from './config.js';
-import { PITS, CP_BAYS, UG_BAYS, inBasement, UG, ugSpot, HOMES, HOME, HOME_SPOTS, TANKER_DEPOT, DESK } from './world/country.js';
+import { TELEPORT_LINES } from './countries/teleports.js';
+import { PITS, CP_BAYS, UG_BAYS, inBasement, UG, ugSpot, HOMES, HOME, HOME_SPOTS, TANKER_DEPOT, DESK, TP_SPOTS } from './world/country.js';
 import { pitSpot } from './roads/core.js';
 export { pitSpot, HOME_SPOTS };
 // fuel: stopped on the forecourt with the engine off, the car page's own pump runs (its refuel button, held: it fills
@@ -30,10 +31,12 @@ export const homeGarage = () => inBasement(state.x, state.z, state.y) || (state.
 
 // every drive starts under home, in the car's own basement bay, nose out (?at=home1: on the drive just out of the
 // garage, facing down it to the valley road) - or, after a swap in a pit garage, on the pit lane outside it (16 m along
-// its site's z), pointing to the exit; in the car park, in the bay, facing out
+// its site's z), pointing to the exit; in the car park, in the bay, facing out; flown in to a teleport (?at=tp<n>:
+// teleport.js, goTo), there - its spot this country's n-th line's (countries/teleports.js; TP_SPOTS in the same order)
 export const [HOME_SPOT, HOME2_SPOT, HOME3_SPOT, HOME4_SPOT] = HOME_SPOTS; // (each home's: roads/homes.js, homeSpot)
-export const startPit = PITS.find(p => p.at === query.get('at'));
-export const state = { ...(startPit ? pitSpot(startPit) : HOME_SPOTS[/^home(\d)$/.exec(query.get('at'))?.[1] - 1] ?? HOME_SPOT), speed: 0, steer: 0 };
+export const tpAt = /^tp(\d+)$/.exec(query.get('at'))?.[1], startTp = TELEPORT_LINES[tpAt]?.[4] === country.code ? TP_SPOTS[TELEPORT_LINES.slice(0, tpAt).filter(t => t[4] === country.code).length]?.[2] : undefined;
+export const startPit = PITS.find(p => p.at === query.get('at')) ?? PITS.find(p => p.at === country.start); // (else the country's start's, if a pit's: Germany's)
+export const state = { ...(startTp ?? (startPit ? pitSpot(startPit) : HOME_SPOTS[/^home(\d)$/.exec(query.get('at'))?.[1] - 1] ?? HOME_SPOT)), speed: 0, steer: 0 };
 if (startBay) Object.assign(state, { x: startBay.x, y: startBay.y, z: startBay.z, heading: startBay.out });
 if (startUg) Object.assign(state, ugSpot(startUg, CAR.length));
-if (CAR.trailer) { const b = TANKER_DEPOT.bays[0]; Object.assign(state, { x: b.x - 40 * Math.sin(b.heading), y: b.y, z: b.z - 40 * Math.cos(b.heading), heading: b.heading }); } // a rig: at the fuel depot, in its left bay's lane 40 m short of the loading gantry, facing it (its trailer on the straight, the chase camera clear of the canopy)
+if (CAR.trailer && !startTp) { const b = TANKER_DEPOT.bays[0]; Object.assign(state, { x: b.x - 40 * Math.sin(b.heading), y: b.y, z: b.z - 40 * Math.cos(b.heading), heading: b.heading }); } // a rig: at the fuel depot, in its left bay's lane 40 m short of the loading gantry, facing it (its trailer on the straight, the chase camera clear of the canopy)

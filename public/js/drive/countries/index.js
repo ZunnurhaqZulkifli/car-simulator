@@ -19,7 +19,9 @@ export const COUNTRIES = {
 // the country a code names if it's built; otherwise (unknown, missing, coming soon) Malaysia
 export const countryOf = code => Object.hasOwn(COUNTRIES, code) && !COUNTRIES[code].soon ? COUNTRIES[code] : COUNTRIES.my;
 // a flight: this page's query (search) with ?country=code, the car, ?test_drive and the time and weather kept; ?at= dropped
-// (the only param naming a place: one in the country left), so the drive starts at the new country's own start
-export const countryUrl = (code, search = location.search) => { const q = new URLSearchParams(search); q.set('country', code); q.delete('at'); return '?' + q; };
+// (the only param naming a place: one in the country left), so the drive starts at the new country's own start - or set
+// to at, a place there (a teleport's: tp<n>, countries/teleports.js)
+export const countryUrl = (code, search = location.search, at) => { const q = new URLSearchParams(search); q.set('country', code); if (at) q.set('at', at); else q.delete('at'); return '?' + q; };
 console.assert(countryOf(null) === COUNTRIES.my && countryOf('xx') === COUNTRIES.my && countryOf('constructor') === COUNTRIES.my && countryOf('my') === COUNTRIES.my
-  && countryUrl('jp', '?car=x1&at=bay3&test_drive=1&country=my&hour=5&sky=rain') === '?car=x1&test_drive=1&country=jp&hour=5&sky=rain', 'countries: an unknown ?country= is Malaysia; a flight drops ?at=, keeps the other params');
+  && countryUrl('jp', '?car=x1&at=bay3&test_drive=1&country=my&hour=5&sky=rain') === '?car=x1&test_drive=1&country=jp&hour=5&sky=rain'
+  && countryUrl('de', '?car=x1&at=bay3&test_drive=1', 'tp2') === '?car=x1&at=tp2&test_drive=1&country=de', 'countries: an unknown ?country= is Malaysia; a flight drops ?at= (or sets it to a teleport there), keeps the other params');

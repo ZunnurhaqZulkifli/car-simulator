@@ -39,17 +39,17 @@ shopEl.addEventListener('click', e => {
   if (b.dataset.tab) setPanel(true, b.dataset.tab);
 });
 export const inShop = () => SHOPS.some(p => inSite(p, 4, 5));
-// a flight to another country, from the departures desk or home's countries: its line over everything for a moment
-// (#flight), then the page again with ?country= (countryUrl: the car, the test drive, the time and weather kept, ?at=
-// dropped) - a reload like a car swap's, the car page saving on its way out
+// a flight to another country, from the departures desk, home's countries or a teleport there: its line over everything
+// for a moment (#flight), then the page again with ?country= (countryUrl: the car, the test drive, the time and weather
+// kept, ?at= dropped - or the teleport's, at: tp<n>) - a reload like a car swap's, the car page saving on its way out
 export const flightEl = document.getElementById('flight');
-export const fly = code => {
+export const fly = (code, at) => {
   if (!flightEl.hidden) return;
   const to = COUNTRIES[code];
   flightEl.querySelector('b').textContent = `${to.flight} to ${to.city}`;
   flightEl.querySelector('small').textContent = `Leaving ${country.name}…`;
   flightEl.hidden = false;
-  setTimeout(() => location.search = countryUrl(code), 1600);
+  setTimeout(() => location.search = countryUrl(code, location.search, at), 1600);
 };
 // home's garage, and its basement's bays with the engine off: the mechanic's tabs and the house's fuel tank (atPump);
 // in a bay the car list and the countries too (closed in the bay a swap started in). Another country is a flight; the

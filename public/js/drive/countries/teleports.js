@@ -1,7 +1,7 @@
 // countries/teleports.js - every country's teleports (TELEPORT_LINES), in the order the pad sends them by ({ teleport: n }): name, where, region, kind, country. Uses: nothing.
 // Each country's own lines come with their spots from its pack (TP_SPOTS, in the same order: ui/map.js asserts they
-// match); another country's has none here. The pad and probes go by index, so a new place's line goes at the end and
-// none moves or goes away. region: a ui/map.js REGIONS key; kind: a TP_KINDS key
+// match); another country's is a flight there (teleport.js: goTo - ?at=tp<n>, and state.js starts at it). The pad and
+// probes go by index, so a new place's line goes at the end and none moves or goes away. region: a ui/map.js REGIONS key; kind: a TP_KINDS key
 export const TELEPORT_LINES = [
   ['Racetrack', 'the start / finish line', 'tracks', 'start', 'my'],
   ['Racetrack pits', 'outside the team garage', 'tracks', 'mech', 'my'],

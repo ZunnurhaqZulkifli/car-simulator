@@ -1,5 +1,6 @@
 // ui/map.js - the mini map (drawMap, markers), the teleport menu (TELEPORTS: every country's, the pad's order), the overview map ('): the country's roads, spots and places (world/country: MAP_ROADS, MARKS, MAP_PLACES, OV_ROADS, TP_SPOTS). Uses: world/country, countries, config, roads, state, ui/panel, carpage.
 import { country } from '../config.js';
+import { COUNTRIES } from '../countries/index.js';
 import { TELEPORT_LINES } from '../countries/teleports.js';
 import { pieceNear } from '../roads/pieces.js';
 import { MAP_ROADS, MARKS, MAP_PLACES, OV_ROADS, TP_SPOTS } from '../world/country.js';
@@ -55,7 +56,7 @@ export const mapView = { x: state.x, z: state.z, s: 0.3, a: 0.66, at: null, look
 // teleport: ` (or a click on the mini map) lists the racetracks and places; picking one puts the car there, stopped
 // the teleport menu's regions, in tab order (a new road's teleports name one of these, or add it here), and the place
 // kinds' icon tiles, coloured as the mini map's legend (MARKER_KINDS) where it has the kind
-export const REGIONS = { city: 'Home & city', tracks: 'Circuits & tracks', west: 'Autobahn & Westhaven', karak: 'Genting & KL-Karak', kuantan: 'Kuantan (LPT)', johor: 'Johor run (NSE)' };
+export const REGIONS = { city: 'Home & city', tracks: 'Circuits & tracks', west: 'Autobahn & Westhaven', karak: 'Genting & KL-Karak', kuantan: 'Kuantan (LPT)', johor: 'Johor run (NSE)', de: 'Germany', my: 'Malaysia' }; // (another country's teleports: its code - append only, the pad's)
 export const legendColor = name => MARKER_KINDS.find(k => k[0] === name)[1];
 export const TP_KINDS = {
   home: [legendColor('Home & car park'), '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/>'],
@@ -86,12 +87,13 @@ export const teleportEl = document.getElementById('teleport');
 // in every region by its name or line, each card then saying which region
 export const tpTabs = document.getElementById('tp-tabs'), tpFind = document.getElementById('tp-find'), tpPlaces = document.getElementById('teleport-places');
 export let tpRegion = 'city';
-tpTabs.innerHTML = Object.entries(REGIONS).map(([k, name]) => `<button data-region="${k}">${name}</button>`).join('');
+export const HERE_REGIONS = Object.keys(REGIONS).filter(k => TELEPORTS.some(t => t[3] === k)); // (the regions with a teleport: the tabs)
+tpTabs.innerHTML = HERE_REGIONS.map(k => `<button data-region="${k}">${REGIONS[k]}</button>`).join('');
 export function drawTeleports() {
   const q = tpFind.value.trim().toLowerCase();
   for (const b of tpTabs.children) b.classList.toggle('on', !q && b.dataset.region === tpRegion), b.setAttribute('aria-pressed', !q && b.dataset.region === tpRegion);
-  tpPlaces.innerHTML = TELEPORTS.map(([name, where, , region, kind], n) => (q ? `${name} ${where}`.toLowerCase().includes(q) : region === tpRegion)
-    ? `<button data-to="${n}" title="${name}: ${where}"><svg viewBox="0 0 24 24" aria-hidden="true" style="--kc:${TP_KINDS[kind][0]}">${TP_KINDS[kind][1]}</svg>${name}<small>${q ? REGIONS[region] + ' · ' : ''}${where}</small></button>` : '').join('')
+  tpPlaces.innerHTML = TELEPORTS.map(([name, where, spot, region, kind], n) => (q ? `${name} ${where}`.toLowerCase().includes(q) : region === tpRegion)
+    ? `<button data-to="${n}" title="${name}: ${where}"><svg viewBox="0 0 24 24" aria-hidden="true" style="--kc:${TP_KINDS[kind][0]}">${TP_KINDS[kind][1]}</svg>${name}<small>${q ? REGIONS[region] + ' · ' : ''}${spot ? '' : `Fly to ${COUNTRIES[region].city} · `}${where}</small></button>` : '').join('')
     || '<p>No place matches that</p>';
   tpPlaces.parentElement.scrollTop = 0;
 }
@@ -101,7 +103,7 @@ tpFind.addEventListener('input', drawTeleports);
 export const toggleTeleport = () => {
   teleportEl.hidden = !teleportEl.hidden || panelOpen;
   if (teleportEl.hidden) return;
-  const d = t => Math.hypot(t[2].x - state.x, t[2].z - state.z);
+  const d = t => t[2] ? Math.hypot(t[2].x - state.x, t[2].z - state.z) : Infinity; // (another country's: never the nearest)
   tpRegion = TELEPORTS.reduce((a, t) => d(t) < d(a) ? t : a)[3];
   tpFind.value = '';
   drawTeleports();
@@ -126,7 +128,7 @@ export function mapOverview() {
     g.fillStyle = color;
     g.beginPath(); g.arc(p.x, p.z, 9 / s, 0, Math.PI * 2); g.fill();
   }
-  return { img: c.toDataURL(), x, z, s, w, h, places: PLACES.map(p => [p.name, Math.round(p.x), Math.round(p.z)]), to: TELEPORTS.map(([name, where, , region, kind]) => [name, where, REGIONS[region], kind]), regions: Object.values(REGIONS),
+  return { img: c.toDataURL(), x, z, s, w, h, places: PLACES.map(p => [p.name, Math.round(p.x), Math.round(p.z)]), to: TELEPORTS.map(([name, where, , region, kind]) => [name, where, REGIONS[region], kind]), regions: HERE_REGIONS.map(k => REGIONS[k]),
     legend: MARKER_KINDS.map(([name, color]) => [name, color]) };
 }
 // the overview map: ' opens it over everything - every road, track and ramp north up (+x on the left, as the mini map
