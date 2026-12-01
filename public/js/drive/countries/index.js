@@ -4,7 +4,8 @@
 // starts at without one: state.js), tz (its clock's zone), wx (Live weather's spot: lat, lon), place (Live's name for it, else
 // city), tropical (Live: no winter - weather/sky.js) and world (what it loads). Malaysia is today's whole world. Germany and Japan are
 // listed, not built (soon: their cards are greyed, and ?country= falls back to Malaysia); Germany's pack plugs in here,
-// its entry with the roads and world modules it loads.
+// its entry with the roads and world modules it loads. A country's code is in FuelTankController's list too: its stations'
+// and pit lanes' fuel tanks (config.js: placeKey).
 export const COUNTRIES = {
   // world 'all': every road and world module main.js imports
   my: { code: 'my', name: 'Malaysia', label: 'MY', flight: 'DR 101', city: 'Kuala Lumpur', side: 'left', start: 'basement', tz: 'Asia/Kuala_Lumpur', wx: [3.139, 101.687], tropical: true, world: 'all' },
