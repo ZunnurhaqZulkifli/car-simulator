@@ -3,7 +3,7 @@ import '../world/terrain.js'; // (after its top-level await, as when drive.html 
 import { query } from '../config.js';
 // Time of day, the season and the weather. \ (or the clock in the help line) opens their menu; this browser remembers
 // them, and ?hour= ?season= ?sky= set them for a probe. A day passes in 24 minutes - or at the real pace with Live, which
-// also takes the season from the date and the sky from the Nürburgring's weather now (Open-Meteo, every 15 min). The
+// also takes the country's clock, the season from the date and the sky from its weather now (Open-Meteo, every 15 min). The
 // set of lights never changes (the headlights are only dark while they're off), so no shader is rebuilt mid-drive
 export const SEASONS = { // sunrise and sunset at the Ring (h, on German clocks), the noon sun's height there (°, 50° N), the grass, the trees
   spring: { name: 'Spring', de: 'Frühling', rise: 6.5, set: 19.5, noon: 40, grass: 0x6a9a4a, trees: [0x3f7a34, 0x4f8a3a, 0x2f5a2a] },

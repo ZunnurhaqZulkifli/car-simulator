@@ -1,4 +1,4 @@
-// weather/sky.js - the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). Uses: car, render, weather/state, world, settings, physics, ui, carpage, three.
+// weather/sky.js - the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). Uses: car, render, config, weather/state, world, settings, physics, ui, carpage, three.
 import * as THREE from 'three';
 import { setWet, setRoadMu } from '../physics/tyres.js';
 import { gfx } from '../settings.js';
@@ -9,6 +9,7 @@ import { kMats } from '../world/karak-tiles.js';
 import { blob, car, envLit } from '../car/body.js';
 import { frame } from '../carpage/frame.js';
 import { panelOpen } from '../ui/panel.js';
+import { country } from '../config.js';
 import { weather, SEASONS, SKIES, sunAt, hhmm, saveWeather } from './state.js';
 import { lampHeads, lampPools, runwayLights, lampGlows, nearLightsTick } from '../world/streetlights.js';
 // rain (streaks) and snow (flakes): DROPS of them in a BOX x TALL m box that wraps round the camera, each fixed in the
@@ -80,23 +81,24 @@ export function groundCover() {
 }
 groundCover();
 
-// Live: the Ring's clock and season (checked each minute) and its weather (every 15 minutes)
+// Live: the country's clock and season (checked each minute) and the weather at its spot (every 15 minutes). A tropical
+// country has no winter: Live keeps spring (its sun's 06:30-19:30 is near KL's all year) and its snow codes fall as rain
 export const SEASON_OF = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 export const wmoSky = c => c <= 1 ? 'clear' : c <= 3 ? 'cloudy' : c === 45 || c === 48 ? 'fog' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow' : 'rain';
 console.assert(wmoSky(0) === 'clear' && wmoSky(3) === 'cloudy' && wmoSky(48) === 'fog' && wmoSky(61) === 'rain' && wmoSky(73) === 'snow' &&
   wmoSky(86) === 'snow' && wmoSky(95) === 'rain' && wmoSky(81) === 'rain', 'WMO weather codes map to the skies');
 export let liveTick = 0, liveAt = -Infinity, liveNote = '';
 export function liveSync() {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', month: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: country.tz, month: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
     .formatToParts(new Date()).map(x => [x.type, +x.value]));
   weather.hour = p.hour + p.minute / 60;
-  weather.season = SEASON_OF[p.month - 1];
+  weather.season = country.tropical ? 'spring' : SEASON_OF[p.month - 1];
   if (performance.now() - liveAt < 15 * 60e3) return;
   liveAt = performance.now();
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=50.335&longitude=6.947&current=weather_code').then(r => r.json()).then(j => {
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${country.wx[0]}&longitude=${country.wx[1]}&current=weather_code`).then(r => r.json()).then(j => {
     const c = j.current?.weather_code;
     if (!Number.isFinite(c)) throw new Error('no weather_code');
-    if (weather.live) weather.sky = wmoSky(c);
+    if (weather.live) weather.sky = country.tropical && wmoSky(c) === 'snow' ? 'rain' : wmoSky(c);
     liveNote = '';
   }).catch(() => { liveNote = 'Live weather unavailable - the sky stays as it is'; }).finally(() => weatherEl.hidden || drawWeatherMenu());
 }
@@ -141,11 +143,11 @@ export const TIMES = [['Dawn', s => s.rise + 0.25], ['Day', () => 13], ['Dusk', 
 // the menu's choices, row by row - [set, v, on, name, small] - for it and the phone pad's Weather tab
 export function wxMenu() {
   const s = SEASONS[weather.season];
-  return { now: wxNow.textContent, note: liveNote || (weather.live ? 'Following the Nürburgring' : 'A day passes in 24 minutes'), rows: [
+  return { now: wxNow.textContent, note: liveNote || (weather.live ? `Following ${country.place ?? country.city}` : 'A day passes in 24 minutes'), rows: [
     [...TIMES.map(([name, at], n) => ['hour', n, false, name, hhmm(at(s))]), ['run', '', weather.run && !weather.live, 'Clock', weather.live ? 'real time' : weather.run ? 'running' : 'paused']],
     Object.entries(SEASONS).map(([k, v]) => ['season', k, k === weather.season, v.name, v.de]),
     Object.entries(SKIES).map(([k, v]) => ['sky', k, k === weather.sky, v.name, v.de]),
-    [['live', '', weather.live, 'Live', "the Nürburgring now: Germany's clock, the season, the weather"]]] };
+    [['live', '', weather.live, 'Live', `${country.place ?? country.city} now: ${country.name}'s clock, the season, the weather`]]] };
 }
 export function drawWeatherMenu() {
   const { rows, note } = wxMenu(), b = ([set, v, on, name, small]) => `<button data-set="${set}" data-v="${v}"${on ? ' class="on"' : ''}>${name}<small>${small}</small></button>`;
