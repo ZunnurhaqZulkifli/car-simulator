@@ -6,7 +6,9 @@
 //   side      Germany's traffic keeps right: every NPC on the Nordschleife its own way round, after 30 s of driving every
 //             one in its slow lane right of the centre line and every one passing left of it
 //   lap       a lap of the Nordschleife timed: the car slid along the track, from behind the start line round to it
-//             again - the lap timer shows, a lap is done (its time on the board, the car's best kept)
+//             again - the lap timer shows, a lap is done (its time on the board, the car's best kept); then a lap driven on
+//             the page's own physics (move: the tyres, the collisions), a pure-pursuit driver at each bend's traffic
+//             speed - round, hitting nothing, on the track all the way
 //   tp        a flight's landing (?at=tp<n>, state.js): ?country=de&at=tp3 at the Nordschleife's pits, ?at=tp7 there (a
 //             Malaysian teleport) at Germany's start; ?country=my&at=tp7 at home's drive, ?at=tp2 (Germany's) at
 //             Malaysia's start (the basement)
@@ -127,6 +129,29 @@ const german = u => /^\/js\/drive\/countries\/de\//.test(u) || /^\/js\/nordschle
     requestAnimationFrame(f); })`);
   result.de.lap = lap;
   check(lap.shown && lap.best > 0 && /\d:\d\d\.\d{3}/.test(lap.last), `a lap of the Nordschleife timed: the timer shows, the lap ${lap.last} on the board, the car's best kept (${lap.best?.toFixed(3)} s)`);
+  // drive: a lap of the Nordschleife on the game's own physics (physics/collide.js: move - the tyres and the collisions
+  // the page drives the car with), from the grid in the right lane, steered by a pure-pursuit driver at the traffic's top
+  // speed for each bend (vmaxOf): round to the line again, hitting nothing (the NPCs set aside), on the track all the way
+  const drive = await ev(`(() => { const g = __dbg, R = g.NR, N = R.N, v = g.vmaxOf(R, 1), o = -2.4, dt = 1 / 60, near = g.npcNear.splice(0);
+    const lane = j => ({ x: R.P[j].x + R.L[j].x * o, z: R.P[j].z + R.L[j].z * o });
+    let i = (g.RIG - 3 + N) % N, went = 0, hits = 0, off = 0, k = 0, d = 0;
+    const s = lane(i), t0 = R.curve.getTangentAt(i / N), c = { x: s.x, z: s.z, heading: Math.atan2(t0.x, t0.z), speed: 10, steer: 0, hit: 0 };
+    for (; k < 600000 && went < N; k++) {
+      let best = Infinity, bi = i; for (let m = 0; m < 12; m++) { const j = (i + m) % N, p = lane(j), e = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (e < best) best = e, bi = j; }
+      went += (bi - i + N) % N; i = bi;
+      const p = lane((i + Math.max(4, Math.round(c.speed * 0.6 / 3))) % N); let err = Math.atan2(p.x - c.x, p.z - c.z) - c.heading;
+      err = Math.atan2(Math.sin(err), Math.cos(err));
+      c.speed = Math.min(v[i] * 0.9, 45); c.hit = 0;
+      const x0 = c.x, z0 = c.z;
+      g.move(c, Math.max(-1, Math.min(1, err * 2.5)), dt);
+      d += Math.hypot(c.x - x0, c.z - z0);
+      if (c.hit) hits++;
+      if (k % 10 === 0 && !g.onRoad(c.x, c.z).on) off++;
+    }
+    g.npcNear.push(...near);
+    return { lapped: went >= N, km: +(d / 1000).toFixed(2), minutes: +(k * dt / 60).toFixed(1), kmh: Math.round(d / (k * dt) * 3.6), hits, off }; })()`);
+  result.de.drive = drive;
+  check(drive.lapped && !drive.hits && !drive.off, `a lap of the Nordschleife driven on the page's own physics: ${drive.km} km in ${drive.minutes} min (${drive.kmh} km/h), ${drive.hits} hits, ${drive.off} steps off the track`);
   p.quit(); await sleep(1500);
 }
 { // a flight's landing in each, and Malaysia's own pack

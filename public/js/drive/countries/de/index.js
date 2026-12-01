@@ -1,4 +1,4 @@
-// countries/de/index.js - Germany's pack (world/country.js imports it for ?country=de): the Nordschleife - its roads, its world built (the engine's world modules in their places: world/lamps, sites, land, merge, solids), its land and forest - and its tables (traffic keeping right, maps, lamps, teleports); the modules, for __dbg (MODULES). Uses: countries/de, roads/core, world.
+// countries/de/index.js - Germany's pack (world/country.js imports it for ?country=de): the Nordschleife - its roads, its world built (the engine's world modules in their places: world/lamps, sites, land, merge, solids), its land and forest, its self-checks - and its tables (traffic keeping right, maps, lamps, teleports); the modules, for __dbg (MODULES). Uses: countries/de, roads/core, world.
 import * as roads from './roads/nordschleife.js';
 import * as world_lamps from '../../world/lamps.js';
 import * as world_sites from '../../world/sites.js';
@@ -7,6 +7,7 @@ import * as world_terrain from './world/terrain.js';
 import * as world_land from '../../world/land.js';
 import * as world_merge from '../../world/merge.js';
 import * as world_solids from '../../world/solids.js'; // (every box the world above built made solid)
+import * as de_checks from './checks.js'; // (its lanes clear of all that)
 import { NR, NPL, RIG, PITS } from './roads/nordschleife.js';
 import { spotOn, pitSpot } from '../../roads/core.js';
 export * from './roads/nordschleife.js';
@@ -31,4 +32,4 @@ export const TP_SPOTS = [
   ['Nordschleife pits', 'outside the team garage', pitSpot(PITS[0]), 'tracks', 'mech'],
 ];
 export const MODULES = { roads, 'world/lamps': world_lamps, 'world/sites': world_sites, 'countries/de/world/ring': world_ring, 'countries/de/world/terrain': world_terrain,
-  'world/land': world_land, 'world/merge': world_merge, 'world/solids': world_solids };
+  'world/land': world_land, 'world/merge': world_merge, 'world/solids': world_solids, 'countries/de/checks': de_checks };
