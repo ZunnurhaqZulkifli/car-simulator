@@ -207,8 +207,10 @@
   #legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   #legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px #000; }
   #legend i.you { border-radius: 0; background: none; box-shadow: none; width: 0; height: 0; border: 4.5px solid transparent; border-bottom: 9px solid var(--c); border-top: 0; }
-  #places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 44px; gap: 6px; align-content: start; overflow-y: auto; touch-action: pan-y; min-height: 0; }
-  #places .key { font-size: 13px; line-height: 1.1; padding: 0 6px; overflow: hidden; }
+  #places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; }
+  #places .key { height: 44px; font-size: 13px; line-height: 1.1; padding: 0 6px; overflow: hidden; }
+  #places h4 { grid-column: 1 / -1; margin: 8px 2px 0; color: var(--dim); font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+  #places h4:first-child { margin-top: 0; }
   /* the extras page, over the whole pad (the pedals and paddles too): its own header, tabs and room */
   #extras { position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; padding: inherit; background: var(--base); }
   #extras header { height: 36px; }
@@ -649,14 +651,18 @@ function gotWorld(m) {
   world = m;
   worldImg = Object.assign(new Image(), { onload: drawWorld, src: m.img });
   // on letting go, not on the press: a finger that starts scrolling the list is cancelled instead (pan-y)
-  $('places').replaceChildren(...m.to.map(([name, where], n) => {
+  // grouped under their regions, in the drive page's order (an older drive page sends none: one list); the index sent back is the drive's own
+  const key = ([name, where], n) => {
     const b = Object.assign(document.createElement('button'), { className: 'key', textContent: name, title: where });
     b.setAttribute('aria-label', `Teleport: ${name}, ${where}`);
     b.onpointerdown = () => b.classList.add('down');
     b.onpointercancel = b.onpointerleave = () => b.classList.remove('down');
     b.onpointerup = () => { if (!b.classList.contains('down')) return; b.classList.remove('down'); send({ teleport: n }); toast('Teleport', name); };
     return b;
-  }));
+  };
+  const regions = m.regions ?? [...new Set(m.to.map(t => t[2]))];
+  $('places').replaceChildren(...regions.flatMap(r => [...(r ? [Object.assign(document.createElement('h4'), { textContent: r })] : []),
+    ...m.to.flatMap((t, n) => t[2] === r ? [key(t, n)] : [])]));
   const dot = (name, color, cls = '') => { // (built, not innerHTML: the colour comes over the socket)
     const el = document.createElement('span'), i = Object.assign(document.createElement('i'), { className: cls });
     i.style.setProperty('--c', color);
