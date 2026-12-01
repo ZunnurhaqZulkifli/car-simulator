@@ -181,8 +181,9 @@ the browser runs it, once per country, and refuses what breaks any of that.
 | `countries/de/roads/nordschleife.js` | 25 | the Nordschleife (NR), its pit lane (NPL) and garages (NPG), the team's (NR_PIT: PITS) across from the start / finish line (RIG, tNR); Germany's roads (ROADS) in their cells and its one piece, ring. |
 | `countries/de/world/ring.js` | 34 | the Nordschleife built: asphalt, lines, kerbs, verges, Armco; the pit lane, its wall and apron; the start / finish line and the pit garages. |
 | `countries/de/world/terrain.js` | 87 | Germany's land: the Eifel hills the Nordschleife runs through (LAND: its box and 700 m round, flat at its edges where it meets the plain), their heights (terrainAt, surfaceAt: world/land's), the mesh, the plain round it and the forest along the track (on a seed of its own); the car rests on the roads (self-checks). |
-| `countries/de/index.js` | 35 | Germany's pack (world/country.js imports it for ?country=de): the Nordschleife - its roads, its world built (the engine's world modules in their places: world/lamps, sites, land, merge, solids), its land and forest - and its tables (traffic keeping right, maps, lamps, teleports); the modules, for __dbg (MODULES). |
-| | 9604 | (145 files) |
+| `countries/de/checks.js` | 12 | Germany's collision self-checks: a car anywhere in the Nordschleife's lanes or on its pit lane touches nothing (its Armco, the pit wall, the garages, the forest). |
+| `countries/de/index.js` | 36 | Germany's pack (world/country.js imports it for ?country=de): the Nordschleife - its roads, its world built (the engine's world modules in their places: world/lamps, sites, land, merge, solids), its land and forest, its self-checks - and its tables (traffic keeping right, maps, lamps, teleports); the modules, for __dbg (MODULES). |
+| | 9617 | (146 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -331,7 +332,7 @@ collision self-checks (`physics/checks.js`), its tables (`countries/my/traffic.j
 NR, its pit lane NPL, the garages' floors NPG, the team's NR_PIT, its one piece `ring`), its world (`world/ring.js`:
 the track, kerbs, Armco, the pit wall, the start line, the garages), its land (`world/terrain.js`: the Eifel hills, LAND
 the track's box and 700 m round, the plain past it, 6000 trees along the track on a seed of their own, `kRnd`) and its
-tables (`index.js`: the Nordschleife's traffic, lamps, maps and its two teleports). Nothing in one country's pack
+tables (`index.js`: the Nordschleife's traffic, lamps, maps and its two teleports), its lanes clear (`checks.js`). Nothing in one country's pack
 imports another's: only the engine's modules are shared (`node tools/countries/probe.mjs` holds each to it by the
 network log). Malaysia keeps the Ring road up from the mountain (`roads/ring-road.js`: NA, its last points frozen where
 the pit lane met it, and its U-turn NU) - it ends at a barrier past the U-turn - and its hills keep the shape the
