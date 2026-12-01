@@ -139,13 +139,13 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `carpage/switches.js` | 46 | the car page's switches the pad and the loop reach: traction control, the drive's rear share, the sound mixer's rows, tune maps, the beam level. |
 | `car/load.js` | 264 | the car's model loaded (CAR.model): its parts found by name, painted, glass cleared, wheels hung, the steering wheel and cluster placed, lamps keyed; the trailer built. |
 | `world/reflectors.js` | 106 | reflector posts, plates and their glints in the headlights. |
-| `world/streetlights.js` | 89 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car). |
+| `world/streetlights.js` | 105 | street lamps and floodlights drawn (instanced heads and pools), the runway lights, nearLights (the PointLights that follow the car, picked from GLOWS by 32 m square). |
 | `traffic/lanes.js` | 170 | TRAFFIC: which roads carry traffic, their lanes, speeds and density; top speeds through bends (vmaxOf), where roads meet (ends, branch, exits, turns, head-on checks). |
 | `traffic/npcs.js` | 66 | the traffic spawned on every road in TRAFFIC (npcs), and what each car knows of the others (carsNear, roomAt, youAt). |
 | `traffic/signals.js` | 168 | traffic lights (SIGNALS): where they stand, their phases (sigStep, signalsTick), poles and lamps. |
 | `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
 | `traffic/models.js` | 33 | the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. |
-| `traffic/tick.js` | 226 | trafficTick: every NPC moved each frame (IDM car-following, lanes, junctions, U-turns), drawn as models near you and boxes further out; npcNear for collisions. |
+| `traffic/tick.js` | 234 | trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. |
 | `weather/sky.js` | 179 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
 | `ui/settings.js` | 97 | the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. |
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
@@ -153,7 +153,7 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 259 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render. |
 | `main.js` | 83 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8486 | (130 files) |
+| | 8510 | (130 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -276,6 +276,16 @@ section heads, `.tank` gauges. A new menu needs no CSS of its own; it joins `top
   as built (counts and a hash of its shape), the roads, the traffic, the menus, deterministic samples of `onRoad`,
   `surfaceAt` and `step()`, a short drive and the frame time; `compare <a> <b>` says what changed.
   `ROOT=<public dir>` loads a staged copy.
+- **Traffic out of sight** (`traffic/tick.js`): an NPC further from the camera than a box is drawn (`BOX_FAR`, 1700 m),
+  the far plane or the fog's end, and 300 m on, is moved every 8th frame by the time since it last moved - all of a 2 km
+  square's in the same frame, the squares staggered - and what it claims at a junction (a crossing, a light's phase, a
+  turn asked for) is stamped to hold till its next move. `__dbg.setFarEvery(1)`: every NPC every frame.
+  `tools/traffic/npc-probe.mjs` counts the NPCs' faults: `SEED=<n>` the same run every time (two pages compare), `FAR=1`
+  with the stepping on, `ROAM=<steps>` the camera hopping round so the edge sweeps every kind of road.
+- **Lamps near the car** (`world/streetlights.js`): `nearLightsTick` looks only at `GLOWS` in the 32 m squares within
+  the longest reach of the car (`glowCells`, indexed as `GLOWS` grows; one changed in place isn't moved - push a new one).
+  `node tools/lights/lamp-grid.mjs` holds it to one pass down `GLOWS` at ~57,000 spots (decks, the basement, tunnels,
+  the runs, the towns, the world's far ends): the same lamps in the same order, or it exits 1.
 - **Probes**: the ones in `tools/` load the page through `tools/modular/stage.mjs` (`PAGE=` a staged `drive.html`: its
   folder's `js/drive/` comes with it), and patch the module a hook lives in (the frame loop's: `js/drive/loop.js`).
 
