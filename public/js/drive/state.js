@@ -1,7 +1,7 @@
 // state.js - the car's live state (state: where it is, its speed and steering), where a drive starts, and where the car is (atHome, inPit, inUgBay ...). Uses: roads, config, cars.
 import { PARKED } from './cars/index.js';
 import { query, CAR, country } from './config.js';
-import { PITS, CP_BAYS, UG_BAYS, inBasement, UG, ugSpot, HOMES, HOME, homeAt, TANKER_DEPOT } from './roads/index.js';
+import { PITS, CP_BAYS, UG_BAYS, inBasement, UG, ugSpot, HOMES, HOME, homeAt, TANKER_DEPOT, DESK } from './roads/index.js';
 // fuel: stopped on the forecourt with the engine off, the car page's own pump runs (its refuel button, held: it fills
 // at its own rate and stops when full); starting the engine or driving off stops it
 export const inSite = (o, w, d) => { // the car within ±w along site o's local x and ±d along its z
@@ -9,6 +9,7 @@ export const inSite = (o, w, d) => { // the car within ±w along site o's local 
   return Math.abs(dx * c - dz * s) < w && Math.abs(dx * s + dz * c) < d;
 };
 export const inPit = () => PITS.find(p => inSite(p, 5, 7)); // in the team's garage at a track
+export const atDesk = () => inSite(DESK, 3.5, 1.6); // in the departures box at the airfield's terminal (roughly)
 export const startBay = CP_BAYS[/^bay(\d+)$/.exec(query.get('at'))?.[1]];
 export const startUg = (query.get('at') || country.start) === 'basement' ? UG_BAYS[PARKED.indexOf(CAR)] : undefined; // (no ?at=: the country's start - Malaysia's is here)
 export const inBay = () => { // its ?at=, parked (roughly) in a car park bay
