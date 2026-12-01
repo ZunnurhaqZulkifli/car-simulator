@@ -13,8 +13,12 @@ export const inSite = (o, w, d) => { // the car within ±w along site o's local 
 };
 export const inPit = () => PITS.find(p => inSite(p, 5, 7)); // in the team's garage at a track
 export const atDesk = () => !!DESK && inSite(DESK, 3.5, 1.6); // in the departures box at the airfield's terminal (roughly)
-export const startBay = CP_BAYS[/^bay(\d+)$/.exec(query.get('at'))?.[1]];
-export const startUg = (query.get('at') || country.start) === 'basement' ? UG_BAYS[PARKED.indexOf(CAR)] : undefined; // (no ?at=: the country's start - Malaysia's is here)
+// ?at=tp<n>, a flight's landing (teleport.js: goTo): this country's n-th line's spot (countries/teleports.js; TP_SPOTS in
+// the same order) - another country's, or none at all, is as no ?at= (startAt): the country's start
+export const tpAt = /^tp(\d+)$/.exec(query.get('at'))?.[1], startTp = TELEPORT_LINES[tpAt]?.[4] === country.code ? TP_SPOTS[TELEPORT_LINES.slice(0, tpAt).filter(t => t[4] === country.code).length]?.[2] : undefined;
+export const startAt = tpAt !== undefined && !startTp ? null : query.get('at');
+export const startBay = CP_BAYS[/^bay(\d+)$/.exec(startAt)?.[1]];
+export const startUg = (startAt || country.start) === 'basement' ? UG_BAYS[PARKED.indexOf(CAR)] : undefined; // (no ?at=: the country's start - Malaysia's is here)
 export const inBay = () => { // its ?at=, parked (roughly) in a car park bay
   const n = CP_BAYS.findIndex(b => Math.abs(state.x - b.x) < 2 && Math.abs(state.z - b.z) < 1 && Math.abs(state.y - b.y) < 1);
   return n < 0 ? undefined : 'bay' + n;
@@ -31,12 +35,10 @@ export const homeGarage = () => inBasement(state.x, state.z, state.y) || (!!UG &
 
 // every drive starts under home, in the car's own basement bay, nose out (?at=home1: on the drive just out of the
 // garage, facing down it to the valley road) - or, after a swap in a pit garage, on the pit lane outside it (16 m along
-// its site's z), pointing to the exit; in the car park, in the bay, facing out; flown in to a teleport (?at=tp<n>:
-// teleport.js, goTo), there - its spot this country's n-th line's (countries/teleports.js; TP_SPOTS in the same order)
+// its site's z), pointing to the exit; in the car park, in the bay, facing out; flown in to a teleport (?at=tp<n>), there
 export const [HOME_SPOT, HOME2_SPOT, HOME3_SPOT, HOME4_SPOT] = HOME_SPOTS; // (each home's: roads/homes.js, homeSpot)
-export const tpAt = /^tp(\d+)$/.exec(query.get('at'))?.[1], startTp = TELEPORT_LINES[tpAt]?.[4] === country.code ? TP_SPOTS[TELEPORT_LINES.slice(0, tpAt).filter(t => t[4] === country.code).length]?.[2] : undefined;
-export const startPit = PITS.find(p => p.at === query.get('at')) ?? PITS.find(p => p.at === country.start); // (else the country's start's, if a pit's: Germany's)
-export const state = { ...(startTp ?? (startPit ? pitSpot(startPit) : HOME_SPOTS[/^home(\d)$/.exec(query.get('at'))?.[1] - 1] ?? HOME_SPOT)), speed: 0, steer: 0 };
+export const startPit = PITS.find(p => p.at === startAt) ?? PITS.find(p => p.at === country.start); // (else the country's start's, if a pit's: Germany's)
+export const state = { ...(startTp ?? (startPit ? pitSpot(startPit) : HOME_SPOTS[/^home(\d)$/.exec(startAt)?.[1] - 1] ?? HOME_SPOT)), speed: 0, steer: 0 };
 if (startBay) Object.assign(state, { x: startBay.x, y: startBay.y, z: startBay.z, heading: startBay.out });
 if (startUg) Object.assign(state, ugSpot(startUg, CAR.length));
 if (CAR.trailer && !startTp && TANKER_DEPOT) { const b = TANKER_DEPOT.bays[0]; Object.assign(state, { x: b.x - 40 * Math.sin(b.heading), y: b.y, z: b.z - 40 * Math.cos(b.heading), heading: b.heading }); } // a rig: at the fuel depot, in its left bay's lane 40 m short of the loading gantry, facing it (its trailer on the straight, the chase camera clear of the canopy)
