@@ -56,10 +56,11 @@ const ROOT = path.resolve(process.env.ROOT || path.join(REPO, 'public')), OUT = 
 if (!OUT) { console.error('usage: node tools/stream/views.mjs <out dir> | compare <a dir> <b dir>'); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true });
 // [name, teleport name - or [road, fraction along it]]: core (home, the city, Westhaven), the ring, the Karak run (two
-// squares), Genting (the top, Sempah), Kuantan (its middle, the sea), the run to Johor (the city link, the E2), its towns
+// squares), Genting (the top, Sempah), Kuantan (its middle, the sea), the run to Johor (the city link, the E2), its towns,
+// the Ring road's end looking north (where the Nordschleife's pit lane was: Germany's now)
 const VIEWS = [['bay', null], ['home', 'Home'], ['city', 'City'], ['westhaven', 'Westhaven'], ['ring', 'Nordschleife'], ['karak', 'Karak toll'], ['temerloh', 'Temerloh'],
   ['genting', 'Genting Highlands'], ['sempah', 'Genting Sempah'], ['kuantan', 'Kuantan'], ['teluk', 'Teluk Cempedak'], ['sungai-besi', 'Sungai Besi toll'],
-  ['e2', ['E2', 0.45]], ['melaka', 'Melaka'], ['batu-pahat', 'Batu Pahat'], ['johor-bahru', 'Johor Bahru']].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n));
+  ['e2', ['E2', 0.45]], ['melaka', 'Melaka'], ['batu-pahat', 'Batu Pahat'], ['johor-bahru', 'Johor Bahru'], ['ring-road', ['NA', 0.97]]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const port = 9300 + Math.floor(Math.random() * 600), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'views-'));
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
