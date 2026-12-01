@@ -97,7 +97,7 @@ await ev(`(__dbg.pickWeather('season', 'winter'), __dbg.pickWeather('sky', 'snow
 s = await state();
 ok(!s.live && s.season === 'winter' && s.sky === 'snow' && s.note === 'A day passes in 24 minutes', `my: picked by hand, winter and snow stay (live ${s.live}, ${s.season}, ${s.sky})`);
 
-// Germany: the page's country given de's fields (de isn't built: ?country=de falls back to Malaysia)
+// Germany: the page's country given de's fields, on Malaysia's page (Live's clock, spot and text alone; ?country=de loads the Nordschleife - tools/countries/probe.mjs)
 await ev(`(Object.assign(__dbg.country, { name: 'Germany', tz: __dbg.COUNTRIES.de.tz, wx: __dbg.COUNTRIES.de.wx, place: __dbg.COUNTRIES.de.place, tropical: false }), 0)`);
 asked = await live(); s = await state();
 const de = zone('Europe/Berlin'), SEASON_OF = await ev('__dbg.SEASON_OF');
