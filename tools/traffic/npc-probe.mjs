@@ -1,13 +1,17 @@
 // node npc-probe.mjs <served drive.html|live> [steps] - steps trafficTick headless (animation loop stopped) and counts
 // NPC faults per road: jump (moved > 2.5 m more than its speed), spin (heading > 0.35 rad in a step), wrong side
-// (two-way road, lane offset on the wrong side of its way), wrong way (a one-way road driven d -1), stack (two NPCs
-// < 2.5 m apart), head-on (every 15th step: on another road's lane that runs the other way). Saves, sendBeacon and the pad relay stubbed; ?test_drive=1. EVAL=<js> runs after (has __dbg)
+// (two-way road, lane offset on the wrong side of its way for the side the road keeps to), wrong way (a one-way road
+// driven against its way: d -1, or +1 on one flipped to the other side than its country's), stack (two NPCs < 2.5 m
+// apart), head-on (every 15th step: on another road's lane that runs the other way). Saves, sendBeacon and the pad relay stubbed; ?test_drive=1. EVAL=<js> runs after (has __dbg)
 // DATA=<dir> serves karak.js and karak-terrain.bin from there (tools/karak/gen.mjs's OUT)
 // SEED=<n>: Math.random seeded and the page's frame loop never started, so the same page steps the same every run (and two
 // pages compare: master's, a branch's). FAR=1: the NPCs out of sight moved every 8th step as on the page (not every NPC
 // every step), jump and spin judged per step's worth of the time each was moved by; ROAM=<steps>: the camera (what's out of sight is
 // judged from) hops to another NPC every <steps> steps, so the edge sweeps over every kind of road
 // DT=<s>: each step's dt (1/60) - 0.05 is the page's cap, a slow frame's: with FAR=1 those out of sight move 0.4 s at once.
+// SIDE=right (or left): every road with traffic set to keep to that side (road.side, patched in before traffic/lanes.js
+// builds its tables) - in Malaysia, right flips the world: two-way roads' halves swapped, one-way roads (slips,
+// roundabouts, U-turns) run backwards; wrong side and wrong way are judged by each road's side
 // A step that throws (the result is its error): exit 1
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -28,7 +32,8 @@ const ws = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerU
 await new Promise(r => ws.on('open', r));
 let id = 0; const pending = new Map(), problems = [];
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-const stage = staging({ page: served === 'live' ? null : served }); // (window.__dbg is built in: js/drive/debug.js)
+const SIDE = process.env.SIDE, TRAFFIC_OF = 'export const trafficOf = new Map(TRAFFIC.flatMap(row => row[0].map(r => [r, row])));';
+const stage = staging({ page: served === 'live' ? null : served, patches: SIDE ? [[TRAFFIC_OF, `${TRAFFIC_OF} for (const r of trafficOf.keys()) r.side = '${SIDE}';`]] : [] }); // (window.__dbg is built in: js/drive/debug.js)
 ws.on('message', async raw => {
   const m = JSON.parse(raw);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result ?? m.error); pending.delete(m.id); return; }
@@ -67,6 +72,7 @@ const result = NOSIM ? {} : await js(`(() => {
   g.state.x = 1e6; g.state.z = 1e6; // (the car out of everyone's way)
   if (!${!!process.env.FAR}) g.setFarEvery?.(1); // (and every NPC moved every step: those out of sight are otherwise moved every 8th)
   const ROAM = ${+(process.env.ROAM || 0)}; let rs = 7; const rnd = () => ((rs = (rs * 1664525 + 1013904223) >>> 0) / 4294967296); // (its own: the page's sequence untouched)
+  const keep = r => (r.side ?? g.country.side) === 'right' ? -1 : 1, oneWay = r => (r.side ?? g.country.side) === g.country.side ? 1 : -1; // (the side each road keeps to; a one-way road's way)
   const faults = {}, eg = {}, add = (kind, n, info) => { const k = kind + ' ' + nm(n.r); faults[k] = (faults[k] || 0) + 1; if (!eg[k]) eg[k] = info; };
   const dt = ${+(process.env.DT || 0)} || 1 / 60, prev = g.npcs.map(n => [n.at.x, n.at.z, n.heading, n.r]);
   let tickMs = 0, top = 0, moves = 0, farMoves = 0; const pairs = new Set(); // (stack counts every step two stand stacked; pairs, each two once)
@@ -83,15 +89,16 @@ const result = NOSIM ? {} : await js(`(() => {
       if (s > 0 && moved > (n.v * dt + 2.5) * step / dt) add('jump', n, { from: nm(r), to: nm(n.r), moved: +moved.toFixed(1), at: [Math.round(n.at.x), Math.round(n.at.z)] });
       if (s > 0 && dh > Math.min(3, 0.35 * step / dt)) add('spin', n, { from: nm(r), to: nm(n.r), dh: +dh.toFixed(2), v: +n.v.toFixed(1), at: [Math.round(n.at.x), Math.round(n.at.z)] });
       const lanes = g.laneSet(n.row, n.r, Math.floor(n.s));
-      if (n.row[2] && lanes.every(l => l > 0) && Math.sign(n.o) !== n.d && Math.abs(n.o) > 0.3) add('wrongside', n, { o: +n.o.toFixed(1), d: n.d, at: [Math.round(n.at.x), Math.round(n.at.z)] });
-      if (!n.row[2] && n.d < 0) add('wrongway', n, { at: [Math.round(n.at.x), Math.round(n.at.z)] });
+      if (n.row[2] && lanes.every(l => l > 0) && Math.sign(n.o) !== n.d * keep(n.r) && Math.abs(n.o) > 0.3) add('wrongside', n, { o: +n.o.toFixed(1), d: n.d, at: [Math.round(n.at.x), Math.round(n.at.z)] });
+      if (!n.row[2] && n.d !== oneWay(n.r)) add('wrongway', n, { at: [Math.round(n.at.x), Math.round(n.at.z)] });
       // head-on: within 1.3 m of another road's lane (same level) that runs the other way
       if (s % 15 === 0) g.eachNear(n.at.x, n.at.z, 1, (q, j) => {
         const row = q !== n.r && g.trafficOf.get(q);
         if (!row || Math.abs(q.P[j].y - n.at.y) > 1.5) return;
-        for (const w of row[2] ? [1, -1] : [1]) for (const l of g.laneSet(row, q, j)) {
-          if (w < 0 && (g.CLOSED || []).some(([c, b]) => c === q && j < b + 2)) continue; // (a closed lane)
-          const lx = q.P[j].x + q.L[j].x * w * l, lz = q.P[j].z + q.L[j].z * w * l, dir = g.dirOf(q, j, w);
+        for (const w of row[2] ? [1, -1] : [oneWay(q)]) for (const l of g.laneSet(row, q, j)) {
+          const o = keep(q) * w * l; // (m left of its centre line)
+          if (o < 0 && (g.CLOSED || []).some(([c, b]) => c === q && j < b + 2)) continue; // (a closed lane: its right half, by the barrier)
+          const lx = q.P[j].x + q.L[j].x * o, lz = q.P[j].z + q.L[j].z * o, dir = g.dirOf(q, j, w);
           if (Math.hypot(lx - n.at.x, lz - n.at.z) < 1.3 && dir[0] * Math.sin(n.heading) + dir[1] * Math.cos(n.heading) < -0.5) add('headon', n, { on: nm(q), d: n.d, s: Math.round(n.s), at: [Math.round(n.at.x), Math.round(n.at.z)] });
         }
       });
@@ -117,6 +124,7 @@ if (process.env.SHOTS) for (const spec of process.env.SHOTS.split(',')) {
     const fog = g.scene.fog; g.scene.fog = null; g.renderer.render(g.scene, cam); g.scene.fog = fog; return 0; })()`);
   fs.writeFileSync(`${process.env.OUT || '.'}/${name}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 }
+if (stage.missing().length) problems.push('PATCH not applied: ' + stage.missing().join(', '));
 console.log(JSON.stringify({ result, problems: [...new Set(problems)].slice(0, 20) }, null, 1));
 // VIEWS="name:x:y:z:tx:ty:tz,..." - perspective shots (60° fov), saved to OUT
 if (process.env.VIEWS) for (const spec of process.env.VIEWS.split(',')) {
