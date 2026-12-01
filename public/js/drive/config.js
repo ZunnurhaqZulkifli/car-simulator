@@ -1,4 +1,4 @@
-// config.js - what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=), the car it drives (CAR) and the country (country); starts the Genting and Johor lands' downloads. Uses: cars, countries.
+// config.js - what the page was opened with (?car=, ?test_drive=1, ?at=, ?country=), the car it drives (CAR), the country (country) and its fuel tanks' places (placeKey); starts the Genting and Johor lands' downloads. Uses: cars, countries.
 import { CARS } from './cars/index.js';
 import { countryOf } from './countries/index.js';
 // ?car= takes a key above or the car page's slug (the main menu's Drive links); ?test_drive=1 runs the car page
@@ -10,3 +10,6 @@ export const karakLandIn = fetch('/js/karak-terrain.bin?v=6').then(r => new Resp
 export const johorLandIn = fetch('/js/johor-terrain.bin?v=1').then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 export const CAR = CARS[query.get('car')] || Object.values(CARS).find(c => c.page === query.get('car')) || CARS.x1;
 export const country = countryOf(query.get('country')); // (read once: another country is another page load)
+// a station's or pit lane's place in the fuel tanks (/tanks/<place>): Malaysia's as it always was, another country's
+// with its code first (de:station:<x>,<z>, de:pit:<at>). home and tanker aren't put through it: shared by every country
+export const placeKey = key => country.code === 'my' ? key : `${country.code}:${key}`;

@@ -8,8 +8,8 @@ use Illuminate\Validation\Rule;
 
 // the fuel in public/drive.html's world: each place's stock of each fuel, a fuel_tanks row apiece, shared by every car in
 // every tab. Places: home (the house's tank), station:<x>,<z> (a fuel station, by where it stands), pit:<at> (a pit
-// lane's fuel rig) and tanker (the fuel tanker's load: one fuel at a time). The refinery the tanker loads at has every
-// fuel without end, so it has no rows
+// lane's fuel rig) - another country's with its code first, de:station:<x>,<z> - and tanker (the fuel tanker's load:
+// one fuel at a time). The refinery the tanker loads at has every fuel without end, so it has no rows
 class FuelTankController extends Controller
 {
     public const FUELS = ['95', '98', '102', 'e85', 'diesel']; // car-tune.js's petrol grades (its fuel slot), and diesel
@@ -20,13 +20,15 @@ class FuelTankController extends Controller
 
     public const TANKER = 44000; // litres the fuel tanker carries
 
-    // a place's capacity per fuel, or null: no such place
+    // a place's capacity per fuel, or null: no such place. Another country's stations and pit lanes have its code before
+    // them (de:station:<x>,<z>, de:pit:<at>: public/js/drive/countries/index.js); Malaysia's have none, and home and the
+    // tanker are shared by every country. (D: no newline after the end)
     public static function capacity(string $place): ?int
     {
         return match (true) {
             $place === 'home' => self::HOME,
             $place === 'tanker' => self::TANKER,
-            (bool) preg_match('/^(station:-?\d{1,6},-?\d{1,6}|pit:[a-z]{1,12})$/', $place) => self::STATION,
+            (bool) preg_match('/^((de|jp):)?(station:-?\d{1,6},-?\d{1,6}|pit:[a-z]{1,12})$/D', $place) => self::STATION,
             default => null,
         };
     }

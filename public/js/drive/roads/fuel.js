@@ -1,5 +1,6 @@
-// roads/fuel.js - fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). Uses: 9 files of roads/, three.
+// roads/fuel.js - fuel: every station's lay-by and tanker bay (FUEL_SITES), the house's tanker loop (HT). Uses: 9 files of roads/, config, three.
 import * as THREE from 'three';
+import { placeKey } from '../config.js';
 import { bayAt, nearestSample, makeRoad } from './core.js';
 import { A_STATIONS, A } from './autobahn.js';
 import { k1Loop } from './links.js';
@@ -11,8 +12,8 @@ import { SIDE, JSIDE } from './roadside.js';
 import { JRNR } from './johor.js';
 // the rest-and-service areas: fuel either side, a workshop 120 m on each side (as the west road's)
 export const RNR = ['sempahRR', 'bentongRR', 'temerlohRR', 'gambangRR', 'kuantanRR'].filter(n => KP[n]).map(n => ({ n, ...KP[n] }));
-// a fuel station's place in the fuel tanks (/tanks/station:<x>,<z>): where its canopy stands, o m out from road r's sample i on side s
-export const stationKey = (r, i, s, o) => `station:${Math.round(r.P[i].x + r.L[i].x * s * o)},${Math.round(r.P[i].z + r.L[i].z * s * o)}`;
+// a fuel station's place in the fuel tanks (/tanks/station:<x>,<z>, placeKey's): where its canopy stands, o m out from road r's sample i on side s
+export const stationKey = (r, i, s, o) => placeKey(`station:${Math.round(r.P[i].x + r.L[i].x * s * o)},${Math.round(r.P[i].z + r.L[i].z * s * o)}`);
 // where the fuel tanker unloads. At home: a loop off the valley road east of the drive, as the depot's (in off the
 // eastbound lane, both turns to the left, 14 m wide on 22 m bends), down the house's east side, where the rig stands in
 // its bay (HOME_BAY, its middle there) to unload into the house's tank. At every fuel station: a lay-by on its side of the
