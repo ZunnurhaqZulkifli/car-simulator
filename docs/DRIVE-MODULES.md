@@ -148,14 +148,14 @@ imports it, directly or not, so it all still runs after that await resumes, as b
 | `traffic/drive.js` | 78 | how an NPC picks its way: moveTo, plan, who waited longer, clear to go, the road's end. |
 | `traffic/models.js` | 33 | the NPCs' models (instanced, nearest 10 of each), their boxes and lamps. |
 | `traffic/tick.js` | 234 | trafficTick: the NPCs moved (IDM car-following, lanes, junctions, U-turns) - each frame in sight, every 8th out of it - drawn as models near you and boxes further out; npcNear for collisions. |
-| `weather/sky.js` | 179 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
+| `weather/sky.js` | 181 | the weather drawn: rain and snow, the seasons' ground cover, live weather (Open-Meteo), skyTick (sun, sky, fog, lamps, the road's grip); the time & weather menu (\). |
 | `ui/settings.js` | 97 | the Settings menu (]): graphics (setGfx), camera, audio and pad tabs, the pad's log and link status, the FPS meter. |
 | `input/pad.js` | 119 | the phone pad: its input, link, log, what it is sent. |
 | `input/keyboard.js` | 77 | the keyboard: onKey (every key the drive answers), topOpen (what Esc closes), the window's key listeners - and which keys go to the car page. |
 | `carpage/bridge.js` | 113 | the car page wired in: once it loads, its keys, hooks (backfire, engine blow), lamps and pad hints; its src set (test drives too), the credit line, resize. |
 | `loop.js` | 288 | the warm-up (the run's tiles built and every object drawn once at load) and the frame loop: the car page's pull, steering, collisions, the camera, every tick, the render (the basement's without the outdoors when they can't be seen). |
 | `main.js` | 84 | drive.html's entry: every module, in the order they run (each after what it imports), then window.__dbg |
-| | 8624 | (131 files) |
+| | 8626 | (131 files) |
 <!-- modules:end -->
 
 ## Shared state: setters
@@ -260,10 +260,16 @@ The world is split by country, one per page load: `?country=<code>`, read once b
 `COUNTRIES` entry; `__dbg.country`), a missing or unknown code - or one not built yet - giving Malaysia. A country is
 an entry in `countries/index.js`: `code`, `name`, `label` (its card's tile), `flight`, `city` and `side` (its line on
 the departures board: the flight, where it lands, the side of the road it drives on), `start` (the `?at=` a drive starts
-at without one: `state.js`), `tz` (its clock's zone) and `world` (what it loads). Malaysia (`my`) is today's whole world
-(`world: 'all'`: every road and world module `main.js` imports; `start: 'basement'`, the car's own bay; `tz` isn't read
-yet - Live weather keeps the Nordschleife's clock and sky, `weather/sky.js`, till the Ring moves). Germany (`de`) and
-Japan (`jp`) are listed with `soon: true`: greyed in the picker, never loaded.
+at without one: `state.js`), `tz` (its clock's zone), `wx` (Live weather's spot: lat, lon), `place` (Live's name for
+it, else `city`), `tropical` and `world` (what it loads). Malaysia (`my`) is today's whole world (`world: 'all'`: every
+road and world module `main.js` imports; `start: 'basement'`, the car's own bay). Germany (`de`) and Japan (`jp`) are
+listed with `soon: true`: greyed in the picker, never loaded.
+
+Live weather (`\`, `weather/sky.js` `liveSync`) follows the country: its clock is `tz`'s, the sky is Open-Meteo's at
+`wx`, the menu says "Following Kuala Lumpur" / "Kuala Lumpur now: Malaysia's clock, the season, the weather" (Germany's
+`place` keeps "the Nürburgring"). A `tropical` country has no winter: Live keeps spring all year (its sun, up 06:30 to
+19:30, is near KL's) and Open-Meteo's snow codes fall as rain; seasons and skies picked by hand are unchanged.
+`node tools/weather/live-probe.mjs <out dir>` checks Malaysia and Germany with Open-Meteo answered locally.
 
 Malaysia's way out is the airfield's departures desk: `DESK` (`roads/runway.js`), a yellow box on the forecourt between
 the airfield road (AR) and the terminal's north end (`world/towns.js`: asphalt on the bare ground, off every road; the
