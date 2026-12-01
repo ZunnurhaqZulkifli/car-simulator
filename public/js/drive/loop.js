@@ -81,7 +81,7 @@ export let kDim = 0;
 // every material. Anything new that shows down there goes in INDOORS. No object's own visible flag is touched:
 // scene.children is swapped for that one render call (tools/ugpark/hide.mjs: pixel for pixel as a full draw)
 export const ugMouth = new THREE.Box3(new THREE.Vector3(UG.x0 - 1, -1, UG.z1 - 7), new THREE.Vector3(UG.x1 + 1, UG.h + 1, UG.z1 - 4.5));
-export const INDOORS = new Set([...ugShell, ...ugTubes, car, hole, trailer, lampPools, rain, snow, marks, ...tyreSmoke, ...puffs, ...flameSprites, ...fumes]);
+export const INDOORS = new Set([...ugShell, ...ugTubes, car, hole, trailer, lampPools, rain, snow, marks, ...[...tyreSmoke, ...puffs, ...fumes].map(p => p.s), ...flameSprites]); // (the smoke pools hold { s: the sprite, ... })
 export const sight = new THREE.Frustum(), sightM = new THREE.Matrix4(), indoorList = [];
 export function seesOut() {
   const c = camera.position;
