@@ -4,8 +4,8 @@
 // starts at without one: state.js), tz (its clock's zone), wx (Live weather's spot: lat, lon), place (Live's name for it, else
 // city), tropical (Live: no winter - weather/sky.js), world (what it loads) and lands (its runs' land tiles, gzipped: their
 // downloads start as the page loads - config.js - and its world is built once they're in: world/land.js). Its world is
-// its pack, countries/<code>/index.js (world/country.js imports the one driven in). Germany and Japan are listed, not
-// built (soon: their cards are greyed, and ?country= falls back to Malaysia). A country's code is in FuelTankController's
+// its pack, countries/<code>/index.js (world/country.js imports the one driven in). Japan is listed, not built (soon:
+// its card is greyed, and ?country=jp falls back to Malaysia). A country's code is in FuelTankController's
 // list too: its stations' and pit lanes' fuel tanks (config.js: placeKey).
 export const COUNTRIES = {
   // world 'all': every road and world module Malaysia's pack imports; its lands: the Genting / Kuantan run's
@@ -13,7 +13,8 @@ export const COUNTRIES = {
   // as the runs' data's (js/karak.js, js/johor.js)
   my: { code: 'my', name: 'Malaysia', label: 'MY', flight: 'DR 101', city: 'Kuala Lumpur', side: 'left', start: 'basement', tz: 'Asia/Kuala_Lumpur', wx: [3.139, 101.687], tropical: true, world: 'all',
     lands: { karak: '/js/karak-terrain.bin?v=6', johor: '/js/johor-terrain.bin?v=1' } },
-  de: { code: 'de', name: 'Germany', label: 'DE', flight: 'DR 202', city: 'Nürburg', side: 'right', soon: true, tz: 'Europe/Berlin', wx: [50.335, 6.947], place: 'the Nürburgring' },
+  // world 'ring': the Nordschleife (countries/de), a drive starting outside its team garage
+  de: { code: 'de', name: 'Germany', label: 'DE', flight: 'DR 202', city: 'Nürburg', side: 'right', start: 'ring', tz: 'Europe/Berlin', wx: [50.335, 6.947], place: 'the Nürburgring', world: 'ring' },
   jp: { code: 'jp', name: 'Japan', label: 'JP', flight: 'DR 303', city: 'Tokyo', side: 'left', soon: true, tz: 'Asia/Tokyo', wx: [35.68, 139.76] },
 };
 // the country a code names if it's built; otherwise (unknown, missing, coming soon) Malaysia

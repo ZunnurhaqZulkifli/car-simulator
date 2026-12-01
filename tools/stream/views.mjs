@@ -9,6 +9,7 @@
 //           run's tiles exactly those in reach): <view>.png, and its pixels as <view>.rgba.gz. The first, bay: the start
 //           bay in the basement, before any teleport, drawn as the page draws it there (drawWorld: what's down there,
 //           INDOORS) from its own camera
+// A view of a place in another country (?country=, QUERY) is left out: 'not in this country'.
 // NIGHT=1 the views again at 21:00 (lamps, pools, halos, glints, the lights' glows lit). ROOT=<public dir> serves
 // drive.html and js/drive/** from there (default: this checkout's public/), the rest from http://sim-app.test. MS (4000),
 // SETTLE (5000) ms per view. ONLY=home,ring: those views. QUERY='&stream=0': more of the page's query.
@@ -131,7 +132,8 @@ const result = { built: await ev('window.__built'), views: {} };
 await ev('(() => { const w = __dbg.weather; w.run = false; w.live = false; w.hour = 12; return 0; })()'); // (the clock held)
 const spotOf = async v => ev(`(() => { const g = __dbg, v = ${JSON.stringify(v)};
   if (!v) return null;
-  if (typeof v === 'string') return g.TELEPORTS.find(t => t[0] === v)[2];
+  if (typeof v === 'string') return g.TELEPORTS.find(t => t[0] === v)[2] ?? 'away'; // (another country's: no spot here)
+  if (!g[v[0]]) return 'away';
   const r = g[v[0]], i = Math.floor(r.N * v[1]), p = r.P[i], q = r.P[i + 1];
   return { x: p.x, y: p.y, z: p.z, heading: Math.atan2(q.x - p.x, q.z - p.z) }; })()`);
 const frames = () => ev(`new Promise(res => { const g = __dbg, d = [], calls = [], tris = []; let last = performance.now(); const t0 = last;
@@ -146,7 +148,7 @@ const shot = (s, hour) => ev(`(async () => { const g = __dbg, T = g.THREE, cam =
   if (s) { const fx = Math.sin(s.heading), fz = Math.cos(s.heading); cam.position.set(s.x - fx * 14, s.y + 6, s.z - fz * 14); cam.fov = 65; cam.updateProjectionMatrix(); cam.lookAt(s.x + fx * 60, s.y + 1.5, s.z + fz * 60); }
   else { const r = (v, n) => +v.toFixed(n); cam.position.set(r(cam.position.x, 2), r(cam.position.y, 2), r(cam.position.z, 2)); cam.quaternion.set(r(cam.quaternion.x, 5), r(cam.quaternion.y, 5), r(cam.quaternion.z, 5), r(cam.quaternion.w, 5)).normalize(); } // (the bay: the page's camera as it settled, rounded)
   cam.updateMatrixWorld();
-  for (const [run, R] of [[g.KARAK_TILES, g.RUNS.karak], [g.JOHOR_TILES, g.RUNS.johor]]) { // (the run's tiles: exactly those within reach of this camera)
+  for (const [run, R] of [[g.KARAK_TILES, g.RUNS.karak], [g.JOHOR_TILES, g.RUNS.johor]].filter(([run]) => run)) { // (the run's tiles: exactly those within reach of this camera)
     for (const key of [...run.built.keys()]) { const ti = Math.floor(key / 4096), tj = key - ti * 4096; if (Math.hypot(R.x0 + (ti + 0.5) * R.W - cam.position.x, R.z0 + (tj + 0.5) * R.W - cam.position.z) >= 2700 * view) run.drop(key); }
     for (let n = 0; n < 500; n++) { const k = run.built.size; run.tick(); if (run.built.size === k) break; }
   }
@@ -168,9 +170,10 @@ const shot = (s, hour) => ev(`(async () => { const g = __dbg, T = g.THREE, cam =
   cam.position.copy(was.pos); cam.quaternion.copy(was.q); cam.fov = was.fov; cam.updateProjectionMatrix();
   const gz = await new Response(new Blob([px]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(), b = new Uint8Array(gz); let bin = '';
   for (let k = 0; k < b.length; k += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(k, k + 0x8000));
-  return { indoors, png, rgba: btoa(bin), w, h, tiles: [g.KARAK_TILES.built.size, g.JOHOR_TILES.built.size] }; })()`);
+  return { indoors, png, rgba: btoa(bin), w, h, tiles: [g.KARAK_TILES?.built.size ?? 0, g.JOHOR_TILES?.built.size ?? 0] }; })()`);
 for (const night of process.env.NIGHT ? [false, true] : [false]) for (const [name, v] of VIEWS) {
   const s = await spotOf(v), key = name + (night ? '-night' : '');
+  if (s === 'away') { console.log(key.padEnd(18), 'not in this country'); continue; } // (another country's place)
   if (!s && night) continue; // (the bay: by day only - it's the same down there)
   await ev(`(__dbg.weather.hour = ${night ? 21 : 12}, ${s ? `__dbg.teleport(${JSON.stringify(s)})` : 0}, 0)`);
   await sleep(SETTLE);

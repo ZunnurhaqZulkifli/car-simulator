@@ -5,8 +5,8 @@
 export const TELEPORT_LINES = [
   ['Racetrack', 'the start / finish line', 'tracks', 'start', 'my'],
   ['Racetrack pits', 'outside the team garage', 'tracks', 'mech', 'my'],
-  ['Nordschleife', 'on the grid, behind the start line', 'tracks', 'start', 'my'],
-  ['Nordschleife pits', 'outside the team garage', 'tracks', 'mech', 'my'],
+  ['Nordschleife', 'on the grid, behind the start line', 'tracks', 'start', 'de'],
+  ['Nordschleife pits', 'outside the team garage', 'tracks', 'mech', 'de'],
   ['Mountain', 'the viewpoint at the summit', 'tracks', 'sight', 'my'],
   ['Autobahn', 'northbound, the long straight', 'west', 'road', 'my'],
   ['Airfield', "the runway's south end", 'tracks', 'road', 'my'],

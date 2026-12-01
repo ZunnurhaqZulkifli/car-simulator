@@ -162,7 +162,7 @@ export function streamTick() {
   }
   lastX = state.x; lastZ = state.z;
   setDue(t0 + (lifted ? LIFT / 2 : BUDGET * 0.3)); // (a slice stops once past this: the bit of work it's in runs over, ~1 ms at most)
-  const wants = [KARAK_TILES, JOHOR_TILES].map(run => [run, run.scan(c.x, c.z, run.busy)]); // (the far tiles let go too)
+  const wants = [KARAK_TILES, JOHOR_TILES].filter(Boolean).map(run => [run, run.scan(c.x, c.z, run.busy)]); // (the far tiles let go too; a country without the runs: none)
   do {
     if (!loadJob) loadJob = pick(c, wants);
     if (!loadJob) break;
@@ -182,6 +182,7 @@ export const inSight = c => Object.values(SP).every(S => S.on || boxD(S.box, c.x
 // built, so a road past what's built (a jump, a slow page) isn't missing. Made aside (extra): the page's own draws kept
 export const OUTLINE = new Map();
 function outline() {
+  if (!STREAMED.size) return; // (nothing streamed in this country)
   const tris = new Map(), mat = kMat(ASPH);
   for (const r of ROADS) if (r.run === 'johor' || STREAMED.has(r.piece)) for (let i = 0; i + 4 <= r.N; i += 4) {
     const a = r.P[i], b = r.P[i + 4], id = pieceAt('johor', (a.x + b.x) / 2, (a.z + b.z) / 2), h = Math.min(r.half, 11) * 0.8, La = r.L[i], Lb = r.L[i + 4];

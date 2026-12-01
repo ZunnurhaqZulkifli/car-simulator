@@ -12,7 +12,7 @@ import { mapView } from './map.js';
 // way in that order. A lap through the pit lane counts; 30 m off the track (the pit garage), or a teleport, calls it
 // off. Timed on the drive's own clock, the moment over the line found between frames
 export const lapEl = document.getElementById('laptime'), lapNow = document.getElementById('lap-now'), lapLast = document.getElementById('lap-last'), lapBest = document.getElementById('lap-best');
-export const LINE = NR.P[RIG], LINE_T = new THREE.Vector2(tNR.x, tNR.z).normalize();
+export const LINE = NR?.P[RIG], LINE_T = NR && new THREE.Vector2(tNR.x, tNR.z).normalize(); // (the country's Nordschleife: Germany's - none, and the timer never shows)
 export const lap = { on: true, best: {}, clock: 0, i: -1, s: 0, start: null, thirds: 0, look: 0, shown: '' };
 try { lap.on = localStorage.getItem('drive-laptimer') !== 'off'; lap.best = JSON.parse(localStorage.getItem('drive-ring-best')) || {}; } catch {}
 export const lapFmt = (t, dp = 3) => { const k = 10 ** dp, u = Math.floor(t * k), m = Math.floor(u / (60 * k)); return `${m}:${(u / k - m * 60).toFixed(dp).padStart(dp + 3, '0')}`; };
@@ -50,6 +50,7 @@ export let dragBest = {};
 try { dragBest = JSON.parse(localStorage.getItem('drive-drag-best')) || {}; } catch {}
 document.getElementById('drag-best').textContent = dragBest[CAR.page]?.toFixed(3) ?? '-';
 export function dragTimer(dt) {
+  if (!DRAG) return; // (a country with no drag strip)
   const lane = Math.abs(state.x - DRAG.x) < 7, z = state.z, past = line => (z - line) / (z - drag.z); // the share of this frame past the line
   if (drag.t >= 0) drag.t += dt;
   if (lane && drag.z < DRAG.z0 && z >= DRAG.z0) drag.t = dt * past(DRAG.z0);

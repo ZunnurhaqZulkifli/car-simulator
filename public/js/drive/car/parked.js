@@ -16,7 +16,7 @@ import { modelParts, is } from './model.js';
 // on Metal) a model's pipelines are built and its textures and buffers sent at its first draw, and a level's cars first
 // coming into view together stalled that frame 200-500 ms. Instead its shaders compile in parallel, its textures go up
 // a few a frame, then it's drawn once - one car at a time as they come in
-export const ugCars = PARKED.map((C, n) => ({ C, b: UG_BAYS[n], g: null })).filter(p => p.C !== CAR);
+export const ugCars = PARKED.map((C, n) => ({ C, b: UG_BAYS[n], g: null })).filter(p => p.C !== CAR && p.b); // (a country with no basement: none)
 export const parkedGlass = windowGlass.clone(); // (from the seat too)
 export let ugQueue = Promise.resolve(), ugWarm = [], ugWarmed; // (loaded, not drawn yet - with its textures still to send; drawn this frame)
 export function ugRelease(g) { // its geometry, materials and textures (not the scene's own reflections)
@@ -33,6 +33,7 @@ export function ugTick() {
   if (w && !w.g.parent) ugWarm.shift(); // (let go meanwhile)
   else if (w?.tex.length) for (const t0 = performance.now(); w.tex.length && performance.now() - t0 < 4;) renderer.initTexture(w.tex.shift()); // its textures, ~4 ms a frame
   else if (w) ugWarmed = ugWarm.shift().g;
+  if (!ugCars.length) return;
   const inside = inBasement(state.x, state.z, state.y), near = Math.hypot(state.x - HOME.x, state.z - HOME.z) < 300;
   for (const p of ugCars) {
     const dy = Math.abs(p.b.y - state.y);

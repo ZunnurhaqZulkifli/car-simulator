@@ -40,10 +40,10 @@ import { padSilent } from './input/pad.js';
 // one frame drawn while loading with nothing culled or hidden, so every shader and every object's GPU pipeline is built
 // (two of the run's tiles built for it - rainforest and the tunnel's lights, the estate's palms - and let go after).
 // Streamed, the run to Johor's places near the car are built first, the rest let go (world/stream.js): drawn too
-export const kWarm = [KK.P[KP.sempahRR.i], LP.P[KP.temerlohRR.i]].map(p => kTileKey(p.x, p.z)), jWarm = JOHOR_TILES.key(E2.P[JP.pagohRR.i].x, E2.P[JP.pagohRR.i].z); // (and one of the Johor run's)
+export const kWarm = KK ? [KK.P[KP.sempahRR.i], LP.P[KP.temerlohRR.i]].map(p => kTileKey(p.x, p.z)) : [], jWarm = JOHOR_TILES?.key(E2.P[JP.pagohRR.i].x, E2.P[JP.pagohRR.i].z); // (and one of the Johor run's; a country without the runs: none)
 streamInit();
 kWarm.forEach(kBuild);
-JOHOR_TILES.build(jWarm, STREAM); // (streamed: its trees not made solid now - its square's, when that's built)
+JOHOR_TILES?.build(jWarm, STREAM); // (streamed: its trees not made solid now - its square's, when that's built)
 // now: on the Mac (ANGLE on Metal) that happens at an object's first draw, and a town first coming into view stalled
 // that frame 100-130 ms (compileAsync alone doesn't help: it only links). The lights never change, so they hold
 {
@@ -52,7 +52,7 @@ JOHOR_TILES.build(jWarm, STREAM); // (streamed: its trees not made solid now - i
   renderer.render(scene, camera);
   for (const [o, culled, visible] of off) Object.assign(o, { frustumCulled: culled, visible });
   kWarm.forEach(kDrop);
-  JOHOR_TILES.drop(jWarm);
+  JOHOR_TILES?.drop(jWarm);
 }
 // the run to Johor Bahru's static objects (all of each south of z -5200), in 12 km squares, each drawn only within 4 km
 // of the camera (not even looked at otherwise), their matrices made once: every object costs each frame, out of sight too.
@@ -81,7 +81,7 @@ export let kDim = 0;
 // the camera, the lamp pools (every piece's: its tubes' among core's), the cluster's hole - and every light: one fewer would recompile
 // every material. Anything new that shows down there goes in INDOORS. No object's own visible flag is touched:
 // scene.children is swapped for that one render call (tools/ugpark/hide.mjs: pixel for pixel as a full draw)
-export const ugMouth = new THREE.Box3(new THREE.Vector3(UG.x0 - 1, -1, UG.z1 - 7), new THREE.Vector3(UG.x1 + 1, UG.h + 1, UG.z1 - 4.5));
+export const ugMouth = UG && new THREE.Box3(new THREE.Vector3(UG.x0 - 1, -1, UG.z1 - 7), new THREE.Vector3(UG.x1 + 1, UG.h + 1, UG.z1 - 4.5));
 export const INDOORS = new Set([...ugShell, ...ugTubes, car, hole, trailer, ...poolMeshes, rain, snow, marks, ...[...tyreSmoke, ...puffs, ...fumes].map(p => p.s), ...flameSprites]); // (the smoke pools hold { s: the sprite, ... })
 export const sight = new THREE.Frustum(), sightM = new THREE.Matrix4(), indoorList = [];
 export function seesOut() {

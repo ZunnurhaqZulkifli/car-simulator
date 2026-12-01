@@ -1,12 +1,12 @@
-// world/tracks.js - the racetrack, the Nordschleife, the drift park, the drag strip and the mall built. Uses: roads, world/build, world/sites, render, world/lamps, three.
+// world/tracks.js - the racetrack, the drift park, the drag strip and the mall built. Uses: roads, world/build, world/sites, render, world/lamps, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
-import { T, TR, ISF, PL, PIT, NR, RIG, NPL, NA, NR_PIT, nearestSample, DP, DS, DRAG, MP } from '../roads/index.js';
+import { T, TR, ISF, PL, PIT, DP, DS, DRAG, MP } from '../roads/index.js';
 import { opens, spot, strip, paint, solid, setPiece } from './build.js';
 import { floodlit } from './lamps.js';
 import { startLine, site, pitGarages } from './sites.js';
-setPiece('core'); // (world/build: the piece each is built in - the Nordschleife, ring)
+setPiece('core'); // (world/build: the piece they're built in)
 // the racetrack: asphalt with white edge lines, red and white kerbs through the bends, gravel on their outsides, a
 // concrete wall all round 45 m out (open where the track road comes in, and along the pits), the start / finish line
 // under its gantry, a grandstand over the main straight and the pit lane and garages across from it. Walls and
@@ -46,35 +46,9 @@ setPiece('core'); // (world/build: the piece each is built in - the Nordschleife
   strip(PL, -14, 0, -14, 1.1, 0xd6d6d0, i => PL.P[i].x > 2935 && PL.P[i].x < 3665);
   pitGarages(site(PIT.x, 0, PIT.z, 0)); // the team's at the start line
 }
-// the Nordschleife: asphalt, white edge lines, red and white kerbs through the corners, grass verges, skirts down into
-// the ditch, Armco either side - on the left, along the pits, concrete out to the pit lane instead, and a wall between
-// them. The pit lane: asphalt, white edges (open where the Ring road comes in), concrete in front of the garages; the
-// start / finish line across the track from the team's garage
-setPiece('ring');
-{
-  const TURN = Array.from({ length: NR.N }, (_, i) => { // 1 bending left here, -1 right, 0 straight (or wider than 300 m)
-    const a = NR.P[i + 1], b = NR.P[(i + 2) % NR.N], k = ((b.x - a.x) * NR.L[i].x + (b.z - a.z) * NR.L[i].z) / Math.hypot(b.x - a.x, b.z - a.z);
-    return Math.abs(k) > 4.5 / 300 ? Math.sign(k) : 0;
-  });
-  const pits = (i, m) => Math.abs(i - RIG) <= m; // within m samples of the line: the pit lane leaves and joins 130 out
-  strip(NR, -4.75, 0.01, 4.75, 0.01, 0x333336);
-  for (const s of [1, -1]) {
-    paint(NR, s * 4.5, 0.25);
-    strip(NR, s * 4.75, 0.015, s * 6, 0.015, 0xd11f1f, i => TURN[i] && i % 2 === 0); // kerbs
-    strip(NR, s * 4.75, 0.015, s * 6, 0.015, 0xf2f2f2, i => TURN[i] && i % 2 === 1);
-    strip(NR, s * 4.75, 0.006, s * 8.5, 0.006, 0x557a45, i => s < 0 || !pits(i, 100));
-    strip(NR, s * 8.5, -2.5, s * 8.5, 0.006, 0x4a6a3c, i => s < 0 || !pits(i, 130));
-    strip(NR, s * 8, 0, s * 8, 0.75, 0x9aa0a6, i => s < 0 || !pits(i, 130));
-  }
-  strip(NR, 4.75, 0.006, 20, 0.006, 0xa9a69e, i => pits(i, 100));
-  strip(NR, 13, 0, 13, 1.1, 0xd6d6d0, i => pits(i, 80)); // the pit wall
-  const road = opens(NPL, [spot(NA, NA.N - 4, 14)]);
-  strip(NPL, -6, 0.012, 6, 0.012, 0x38383a);
-  for (const s of [1, -1]) paint(NPL, s * 5.7, 0.2, i => !road(i, s));
-  strip(NPL, 6, 0.008, 13.5, 0.008, 0xa9a69e, i => pits(nearestSample(NR, NPL.P[i].x, NPL.P[i].z), 85));
-  startLine(site(NR.P[RIG].x, NR.P[RIG].y, NR.P[RIG].z, NR_PIT.rot), 9.5);
-  pitGarages(site(NR_PIT.x, NR_PIT.y, NR_PIT.z, NR_PIT.rot));
-}
+// (the Nordschleife was built here: it's Germany's now - countries/de/world/ring.js. Its meshes drew three's ids from
+// Math.random, 1156 draws; drawn still, so the trees after it - world/terrain.js - stand where they stood)
+for (let k = 0; k < 1156; k++) Math.random(); // shortcut: a count measured on the old build, kept for Malaysia's trees; drop it when they're next placed anew
 setPiece('core');
 // the drift park: asphalt, a painted figure of eight, concrete walls round three sides (open to the street), floodlit
 {

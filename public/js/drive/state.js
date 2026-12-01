@@ -12,7 +12,7 @@ export const inSite = (o, w, d) => { // the car within ±w along site o's local 
   return Math.abs(dx * c - dz * s) < w && Math.abs(dx * s + dz * c) < d;
 };
 export const inPit = () => PITS.find(p => inSite(p, 5, 7)); // in the team's garage at a track
-export const atDesk = () => inSite(DESK, 3.5, 1.6); // in the departures box at the airfield's terminal (roughly)
+export const atDesk = () => !!DESK && inSite(DESK, 3.5, 1.6); // in the departures box at the airfield's terminal (roughly)
 export const startBay = CP_BAYS[/^bay(\d+)$/.exec(query.get('at'))?.[1]];
 export const startUg = (query.get('at') || country.start) === 'basement' ? UG_BAYS[PARKED.indexOf(CAR)] : undefined; // (no ?at=: the country's start - Malaysia's is here)
 export const inBay = () => { // its ?at=, parked (roughly) in a car park bay
@@ -27,7 +27,7 @@ export const inUgBay = () => UG_BAYS.some(b => Math.abs(state.x - b.x) < 1.6 && 
 export const inGarage = () => atHome() > 0 || !!inBay(); // (home's own garage and its basement's bays have home's menu)
 // home's garage and all under it - the ramp (its first 4.5 m behind the garage still above -0.3 m), decks and bays: the
 // house's tank in the HUD
-export const homeGarage = () => inBasement(state.x, state.z, state.y) || (state.x > UG.x0 && state.x < UG.x1 && state.z > HOME.z - 9 && state.z < HOME.z + 4.2 && state.y < 1);
+export const homeGarage = () => inBasement(state.x, state.z, state.y) || (!!UG && state.x > UG.x0 && state.x < UG.x1 && state.z > HOME.z - 9 && state.z < HOME.z + 4.2 && state.y < 1);
 
 // every drive starts under home, in the car's own basement bay, nose out (?at=home1: on the drive just out of the
 // garage, facing down it to the valley road) - or, after a swap in a pit garage, on the pit lane outside it (16 m along
@@ -39,4 +39,4 @@ export const startPit = PITS.find(p => p.at === query.get('at')) ?? PITS.find(p 
 export const state = { ...(startTp ?? (startPit ? pitSpot(startPit) : HOME_SPOTS[/^home(\d)$/.exec(query.get('at'))?.[1] - 1] ?? HOME_SPOT)), speed: 0, steer: 0 };
 if (startBay) Object.assign(state, { x: startBay.x, y: startBay.y, z: startBay.z, heading: startBay.out });
 if (startUg) Object.assign(state, ugSpot(startUg, CAR.length));
-if (CAR.trailer && !startTp) { const b = TANKER_DEPOT.bays[0]; Object.assign(state, { x: b.x - 40 * Math.sin(b.heading), y: b.y, z: b.z - 40 * Math.cos(b.heading), heading: b.heading }); } // a rig: at the fuel depot, in its left bay's lane 40 m short of the loading gantry, facing it (its trailer on the straight, the chase camera clear of the canopy)
+if (CAR.trailer && !startTp && TANKER_DEPOT) { const b = TANKER_DEPOT.bays[0]; Object.assign(state, { x: b.x - 40 * Math.sin(b.heading), y: b.y, z: b.z - 40 * Math.cos(b.heading), heading: b.heading }); } // a rig: at the fuel depot, in its left bay's lane 40 m short of the loading gantry, facing it (its trailer on the straight, the chase camera clear of the canopy)

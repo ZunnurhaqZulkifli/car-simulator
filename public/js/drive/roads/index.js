@@ -26,7 +26,7 @@ export * from './parks.js';
 export * from './carpark.js';
 export * from './basement.js';
 export * from './circuit.js';
-export * from './nordschleife.js';
+export * from './ring-road.js';
 export * from './bypass.js';
 export * from './roadside.js';
 export * from './depot.js';

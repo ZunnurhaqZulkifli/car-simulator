@@ -1,7 +1,7 @@
-// world/ring-uturn.js - the Ring road's U-turn built. Uses: roads, world/build, world/sites, world/merge, three.
+// world/ring-uturn.js - the Ring road's U-turn built, and the barrier at its end. Uses: roads, world/build, world/sites, world/merge, three.
 import * as THREE from 'three';
 import { NA, NU, naAt } from '../roads/index.js';
-import { strip, paint, setPiece } from './build.js';
+import { strip, paint, setPiece, extra } from './build.js';
 import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
 setPiece('core'); // (world/build: the piece it's built in)
@@ -41,4 +41,11 @@ setPiece('core'); // (world/build: the piece it's built in)
     g.add(new THREE.Mesh(new THREE.PlaneGeometry(1.6, 4.8).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: paintTex, transparent: true, depthWrite: false })));
   }
   mergeSite(sign);
+  // the road's end, past the U-turn (the Nordschleife's pit lane met it there: Germany's now): a barrier across it, red
+  // and white on concrete, solid (world/solids.js: boxes at bumper height) - made aside (world/build: extra)
+  extra(() => {
+    const [bx, , bz] = naAt(-0.6, 0), bar = site(bx, y, bz, rot);
+    siteBox(bar, 12, 0.8, 0.6, 0xc9c4b8, 0, 0.4, 0);
+    for (let k = 0; k < 6; k++) siteBox(bar, 2, 0.35, 0.62, k % 2 ? 0xf2f2f2 : 0xd11f1f, -5 + 2 * k, 0.6, 0);
+  });
 }

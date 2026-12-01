@@ -1,13 +1,13 @@
 // countries/my/map.js - Malaysia's maps: the roads on them (MAP_ROADS), its marked spots by kind (MARKS), its places (MAP_PLACES), the overview's roads by kind (OV_ROADS) and its teleports (TP_SPOTS) - ui/map.js draws them. Uses: roads, world/stations, world/workshops.
-import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NR, NPL, NA, NU, PITS, RIG, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, SHOP, UTURNS, ADDED, JOHOR_ROADS, E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JP, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet, DESK, HOME_SPOTS } from '../../roads/index.js';
+import { A, M, K1, K2, K3, RW, STREETS, T, TR, PL, ISF, CR, SL, VL, VIL, ON, NA, NU, PITS, TD, TANKER_DEPOT, HT, HOME_BAY, BP1, BP2, DS, DRAG, W, WEST, XK, XW, KS, WS, NW, KARAK_ROADS, TL, GA, GD, GRR, KK, KP, GH, LP, GU, EC, GB, EX1, EN1, EX2, EN2, JR, RR, KU, KQ, kqStreet, HOMES, CP, CP_BAYS, V, SIGHTS, KQ_PARKS, SIDE, CITY, MID, SOUTH, SHOP, UTURNS, ADDED, JOHOR_ROADS, E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JP, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet, DESK, HOME_SPOTS } from '../../roads/index.js';
 import { nearestSample, spotOn, kTo, pitSpot } from '../../roads/core.js';
 import { STATIONS } from '../../world/stations.js';
 import { SHOPS } from '../../world/workshops.js';
 export const [HOME_SPOT, HOME2_SPOT, HOME3_SPOT, HOME4_SPOT] = HOME_SPOTS;
-export const MAP_ROADS = [A, M, K1, K2, K3, RW, ...STREETS, T, TR, PL, CR, SL, VL, ON, NR, NPL, NA, NU, TD, HT, BP1, BP2, DS, W, XK, XW, KS, WS, NW, ...KARAK_ROADS, KU, ...JOHOR_ROADS, ...ADDED.filter(r => r.added.map)];
+export const MAP_ROADS = [A, M, K1, K2, K3, RW, ...STREETS, T, TR, PL, CR, SL, VL, ON, NA, NU, TD, HT, BP1, BP2, DS, W, XK, XW, KS, WS, NW, ...KARAK_ROADS, KU, ...JOHOR_ROADS, ...ADDED.filter(r => r.added.map)];
 // its marked spots, by kind (ui/map.js: MARKER_KINDS, the phone pad map's legend)
 export const MARKS = { 'Fuel': STATIONS, 'Home & car park': [...HOMES, { x: CP.x1, z: (CP.z0 + CP.z1) / 2 }],
-  'Mechanic & pits': [...SHOPS, ...PITS], 'Sights & views': [V.P[Math.round(V.N / 2)], ...Object.values(SIGHTS).map(p => p.apron.P[p.apron.N]), ...KQ_PARKS.map(p => p.apron.P[p.apron.N]), ...[[MELAKA, 'hill'], [MELAKA, 'tower'], [BATU_PAHAT, 'square'], [JOHOR_BAHRU, 'sultanIbrahim']].map(([T, n]) => ({ x: T.o[0] + T.marks[n].at[0], z: T.o[1] + T.marks[n].at[1] })), (r => r.P[r.N])(townStreet(JB_STREETS, 'Tambak Johor'))], 'Start lines': [T.P[ISF], NR.P[RIG]], 'Village': [VIL],
+  'Mechanic & pits': [...SHOPS, ...PITS], 'Sights & views': [V.P[Math.round(V.N / 2)], ...Object.values(SIGHTS).map(p => p.apron.P[p.apron.N]), ...KQ_PARKS.map(p => p.apron.P[p.apron.N]), ...[[MELAKA, 'hill'], [MELAKA, 'tower'], [BATU_PAHAT, 'square'], [JOHOR_BAHRU, 'sultanIbrahim']].map(([T, n]) => ({ x: T.o[0] + T.marks[n].at[0], z: T.o[1] + T.marks[n].at[1] })), (r => r.P[r.N])(townStreet(JB_STREETS, 'Tambak Johor'))], 'Start lines': [T.P[ISF]], 'Village': [VIL],
   'Drift, drag & mall': [{ x: 800, z: 600 }, { x: DRAG.x, z: DRAG.z0 }, { x: 1000, z: 1505 }] };
 // its places, [name, the points it covers, the loop it's round]: the mini map fits the one it's in (ui/map.js: PLACES)
 export const corners = (x0, x1, z0, z1) => [{ x: x0, z: z0 }, { x: x1, z: z1 }];
@@ -18,10 +18,10 @@ export const MAP_PLACES = [['City', corners(CITY.x0, CITY.x1, CITY.z0, CITY.z1)]
   ['Teluk Cempedak', corners(KQ.o[0] + KQ.beach[2], KQ.o[0] + KQ.beach[3], KQ.o[1] + KQ.beach[4], KQ.o[1] + KQ.beach[5])],
   ...[MELAKA, BATU_PAHAT, JOHOR_BAHRU].map(T => [T.name, corners(T.o[0] + T.core[0], T.o[0] + T.core[1], T.o[1] + T.core[2], T.o[1] + T.core[3])]),
   ['Genting Highlands', [...TL.P, ...GA.P.slice(-120), ...GD.P.slice(0, 120)]], ['Gohtong Jaya', corners(GRR.c.x - 450, GRR.c.x + 450, GRR.c.z - 450, GRR.c.z + 450)],
-  ['Circuit', [...T.P, ...PL.P], [T, PL]], ['Nordschleife', [...NR.P, ...NPL.P], [NR, NPL]], ['Mountain', M.P, [M]]];
+  ['Circuit', [...T.P, ...PL.P], [T, PL]], ['Mountain', M.P, [M]]];
 // the overview's roads, by kind (ui/map.js: OV_KINDS) - whole roads, or [road, which samples]
 export const OV_ROADS = { 'Runway': [RW], 'Streets': STREETS, 'Links & mountain roads': [K1, K2, K3, TR, BP1, BP2, NA, TD, HT, M, CR, SL, VL, DS, GH, GU, GA, TL, GD, EC, ...ADDED.filter(r => r.added.map)],
-  'Highway': [[W, W.hw], GB, KU, SB, ML, BL, JL], 'Autobahn & expressways': [A, [W, i => !W.hw(i)], KK, LP, E2], 'Racetracks': [T, PL, NR, NPL],
+  'Highway': [[W, W.hw], GB, KU, SB, ML, BL, JL], 'Autobahn & expressways': [A, [W, i => !W.hw(i)], KK, LP, E2], 'Racetracks': [T, PL],
   'Ramps & flyovers': [ON, ...UTURNS, NU, XK, XW, KS, WS, NW, EX1, EN1, EX2, EN2, JR, RR, GRR, ...JSLIPS, ...JOVER, ...JRINGS] };
 // its teleports, [name, where, the spot, its region, its kind] - in the order of its lines in countries/teleports.js (the
 // pad's: ui/map.js puts each in its place there)
@@ -29,8 +29,6 @@ export const roof = CP_BAYS[(CP.levels - 1) * CP_BAYS.length / CP.levels];
 export const TP_SPOTS = [
   ['Racetrack', 'the start / finish line', spotOn([T], T.P[ISF].x, T.P[ISF].z, pitSpot(PITS[0]).heading), 'tracks', 'start'],
   ['Racetrack pits', 'outside the team garage', pitSpot(PITS[0]), 'tracks', 'mech'],
-  ['Nordschleife', 'on the grid, behind the start line', spotOn([NR], NR.P[RIG - 3].x, NR.P[RIG - 3].z, pitSpot(PITS[1]).heading), 'tracks', 'start'],
-  ['Nordschleife pits', 'outside the team garage', pitSpot(PITS[1]), 'tracks', 'mech'],
   ['Mountain', 'the viewpoint at the summit', spotOn([V], V.P[V.N >> 1].x, V.P[V.N >> 1].z, Math.PI), 'tracks', 'sight'],
   ['Autobahn', 'northbound, the long straight', spotOn([A], 2000, -3200, 0, 7), 'west', 'road'],
   ['Airfield', "the runway's south end", spotOn([RW], 150, -2900, 0), 'tracks', 'road'],

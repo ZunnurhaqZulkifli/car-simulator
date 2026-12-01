@@ -5,7 +5,7 @@ import { K1 } from './links.js';
 import { W } from './westhaven.js';
 import { KP } from './karak.js';
 import { KQ, kqStreet } from './kuantan.js';
-import { NA } from './nordschleife.js';
+import { NA } from './ring-road.js';
 import { townStreet } from './johor.js';
 import { MELAKA, MK_STREETS } from './melaka.js';
 import { BATU_PAHAT, BP_STREETS } from './batu-pahat.js';

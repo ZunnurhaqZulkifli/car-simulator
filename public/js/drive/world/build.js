@@ -49,6 +49,8 @@ export function placeObject(o, box) { // a run's object to its place, by its box
 // as they were (shortcut: make must draw none of the page's own)
 export let ownDraw = 0x2545f491;
 const ownRandom = () => (ownDraw = (Math.imul(ownDraw, 1664525) + 1013904223) >>> 0) / 4294967296;
+// a seeded draw of its own (a tile's trees, the ring's forest): the same every drive
+export const kRnd = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 export function extra(make) { const random = Math.random; Math.random = ownRandom; try { return make(); } finally { Math.random = random; } }
 // a build in slices (world/stream.js): a generator that yields once it's past due (performance.now()), so it's run a
 // slice a frame; drained at once (drain) as the page loads, when due is Infinity and nothing yields
