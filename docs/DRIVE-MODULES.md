@@ -387,14 +387,16 @@ each place's objects inside its box - or, one reaching out past it (Kuantan's an
 wherever the piece may not be built: none of its triangles within 2.4 km (the fog's end at the Far view) of a road over
 6 km (the streaming's build radius) from its box, else a warning; every teleport in a piece. It prints a table per
 piece - roads, km, solids, poles, pools, glows, trees, objects, triangles and rough GPU MB (buffers, instances,
-textures; a texture shared by several pieces counted in each) - with `shared` last: what the streaming plans against.
+textures; a texture or geometry shared by several pieces counted in each, so the column's sum runs ~1 MB over the
+world's) - with `shared` last: what the streaming plans against.
 `ALL=1` builds every tile of both runs once, a square at a time, so each square shows what it would stream.
 `__dbg.PIECES`, `__dbg.PIECE`, `__dbg.pieceAt` for a probe of its own.
 
 `node tools/stream/views.mjs <out dir>` (`ROOT=` another checkout's `public/`), then `compare <a> <b>`, holds a change
 to the pieces to "looks and runs the same" while the scene's shape changes: the world as built (triangles in all and per
-material, objects), and at 15 fixed views - core, the ring, the Karak run, Genting, Kuantan, the run to Johor and its
-towns; `NIGHT=1` at 21:00 too - the frame time (uncapped: mean, p95), draw calls and triangles drawn, and a shot of the
+material, objects), and at 16 fixed views - the start bay in the basement (drawn as the page draws it there, only
+what's down there), core, the ring, the Karak run, Genting, Kuantan, the run to Johor and its towns; `NIGHT=1` at 21:00
+too - the frame time (uncapped: mean, p95), draw calls and triangles drawn, and a shot of the
 world from a fixed camera (the car and traffic hidden, the clock, ferris wheel, SkyWay and traffic lights held), its
 pixels compared.
 
