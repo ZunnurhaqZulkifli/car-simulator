@@ -1,7 +1,7 @@
 // world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). Uses: config, roads, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR } from '../config.js';
+import { CAR, STREAM } from '../config.js';
 import { scene } from '../render.js';
 import { CELL, A_STATIONS, PIECES, RUNS, pieceAt } from '../roads/index.js';
 // The pieces (roads/pieces.js) and what each built, PIECE[id]: while setPiece(id) is in force everything built is that
@@ -11,8 +11,11 @@ import { CELL, A_STATIONS, PIECES, RUNS, pieceAt } from '../roads/index.js';
 // by its box once the warm-up has them all (placeObject, loop.js) - one bigger than a square stays the run's. Something
 // built for several pieces at once is split, a piece each (byPiece, squares); 'shared' stays empty (what must stay built
 // whichever pieces are is core's, or no piece's: tools/stream/pieces-check.mjs). setPiece(null) ends it: the car, the
-// traffic, the sky
-export const PIECE = Object.fromEntries([...PIECES.map(p => p.id), 'shared'].map(id => [id, { solids: [], scene: new Set(), poles: [], pools: [], glows: [], trees: [] }]));
+// traffic, the sky. Streamed (world/stream.js: STREAMED, the run to Johor's towns and squares) a piece also keeps its
+// solids themselves (vals: cell -> its capsules there), to take them out again when it's dropped; UNBUILT the streamed
+// pieces not built now
+export const STREAMED = new Set(STREAM ? PIECES.filter(p => p.run === 'johor').map(p => p.id) : []), UNBUILT = new Set();
+export const PIECE = Object.fromEntries([...PIECES.map(p => p.id), 'shared'].map(id => [id, { solids: [], scene: new Set(), poles: [], pools: [], glows: [], trees: [], ...(STREAMED.has(id) ? { vals: new Map() } : {}) }]));
 export let piece = null;
 export const OWNER = new WeakMap(), RECORDED = {}, BATCHED = new WeakMap(); // an object's piece; the lists recordList keeps; a batched strip's piece
 export const ownerOf = o => OWNER.get(o) ?? null;
@@ -27,10 +30,11 @@ export function setPiece(id) {
   }
   return (piece = id);
 }
+export let collect = null; export const setCollect = v => (collect = v); // (a Set: every object claimed goes there too - world/stream.js, what a build made)
 export function claim(o, id) { // object o handed to piece id (null: to none)
   const was = OWNER.get(o);
   if (was) PIECE[was].scene.delete(o);
-  if (id) PIECE[id].scene.add(o), OWNER.set(o, id); else OWNER.delete(o);
+  if (id) PIECE[id].scene.add(o), OWNER.set(o, id), collect?.add(o); else OWNER.delete(o);
 }
 export function placeObject(o, box) { // a run's object to its place, by its box's middle - or where it stands, drawing nothing - unless it's bigger than a square
   const run = OWNER.get(o);
@@ -88,13 +92,15 @@ export let solidBend = null; export const setSolidBend = v => (solidBend = v); e
 export function solid(ax, az, bx, bz, r = 0, y0 = -Infinity, y1 = Infinity) {
   if (solidBend) { [ax, az] = solidBend(ax, az); [bx, bz] = solidBend(bx, bz); bentSolids.push(ax, az, bx, bz, r); }
   const m = r + CAR_R, cell = v => Math.floor(v / CELL), i0 = cell(Math.min(ax, bx) - m), i1 = cell(Math.max(ax, bx) + m), j0 = cell(Math.min(az, bz) - m), j1 = cell(Math.max(az, bz) + m);
+  const P = piece && PIECE[pieceHere((ax + bx) / 2, (az + bz) / 2)], vals = P?.vals;
   for (let i = i0; i <= i1; i++)
     for (let j = j0; j <= j1; j++) {
       const k = i + ',' + j;
       if (!solids.has(k)) solids.set(k, []);
       solids.get(k).push(ax, az, bx, bz, r, y0, y1);
+      if (vals) (vals.get(k) ?? vals.set(k, []).get(k)).push(ax, az, bx, bz, r, y0, y1);
     }
-  if (piece) PIECE[pieceHere((ax + bx) / 2, (az + bz) / 2)].solids.push(i0, i1, j0, j1);
+  if (P) P.solids.push(i0, i1, j0, j1);
 }
 
 // ribbon along a road between two (offset, height) edges; flat for paint, upright for walls (solid if they stand
