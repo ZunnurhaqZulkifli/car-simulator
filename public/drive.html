@@ -54,7 +54,26 @@
   .tank small:empty { display: none; }
   #depot-fuels svg { color: var(--fc); background: color-mix(in srgb, var(--fc) 16%, transparent); fill: currentColor; stroke: none; }
   #depot .svc button.on { box-shadow: 0 0 0 2px var(--fc, #8cc6ff); }
-  .svc button:disabled { opacity: .45; cursor: default; } /* (the depot's fuels, a country not built yet) */
+  .svc button:disabled, .board button:disabled { opacity: .45; cursor: default; } /* (the depot's fuels, a country not built yet) */
+  /* the airport's departures board (#desk): a line a flight - flight, city, country, side of the road, status - under
+     its heads; and a flight (#flight), over everything till the page reloads in the country flown to */
+  .board { display: grid; gap: 8px; margin-top: 14px; }
+  .board > div, .menu .board button { display: grid; grid-template-columns: 6em 1.3fr 1fr 1fr 1fr; gap: 12px; align-items: center; }
+  .board > div { padding: 0 13px; color: #8d97a3; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+  .board b { color: #ffc94a; font: 600 15px ui-monospace, Menlo, monospace; letter-spacing: .04em; }
+  .board em { color: #2ecc71; font-style: normal; }
+  .board .on em { color: #8cc6ff; }
+  .board button:disabled em { color: #9aa4b0; }
+  #flight { position: fixed; z-index: 5; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: #0c0e11; color: #fff; font: 13px/1.35 system-ui, sans-serif; }
+  #flight[hidden] { display: none; }
+  #flight svg { width: 44px; height: 44px; color: #ffc94a; fill: currentColor; animation: glide 1.6s ease-in-out both; }
+  #flight b { font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+  #flight small { color: #a7b0bb; font-size: 14px; }
+  #flight i { position: relative; width: 280px; height: 4px; margin-top: 6px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, .12); }
+  #flight i::after { content: ''; position: absolute; inset: 0; background: #4fa8ff; transform-origin: left; animation: progress 1.6s linear both; }
+  @keyframes glide { from { transform: translateX(-120px) rotate(90deg); } to { transform: translateX(120px) rotate(90deg); } }
+  @keyframes progress { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { #flight svg { animation: none; transform: rotate(90deg); } }
   /* every menu (garage, mechanic, pit, home, depot, teleport, time & weather, settings): one dark panel that fits the
      window - its title, Esc pill, tabs and search stay put and .menu-body scrolls under them. Inside: cards (.svc, an icon
      tile, a title and a small grey line), chips (.wx-row, .set-row), pill tabs (.tabs); the cars as photo cards like the
@@ -266,6 +285,15 @@
   </div>
   <button class="menu-leave" data-leave>Leave</button>
 </div>
+<div id="desk" class="menu" hidden>
+  <h2>Departures</h2>
+  <p>Fly this car to another country: each is its own world, with its own roads and its own side of the road to drive on.</p>
+  <div class="menu-body">
+    <div id="desk-board" class="board"></div>
+  </div>
+  <button class="menu-leave" data-leave>Leave</button>
+</div>
+<div id="flight" hidden role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.9 0 1.5 1 1.5 2.5V9l8 5v2l-8-2.5V19l2.5 2v1.5L12 21.6l-4 .9V21l2.5-2v-5.5l-8 2.5v-2l8-5V4.5C10.5 3 11.1 2 12 2z"/></svg><b></b><small></small><i></i></div>
 <div id="teleport" class="menu" hidden>
   <h2>Teleport</h2>
   <p>The car lands there stopped, facing along the road.</p>
