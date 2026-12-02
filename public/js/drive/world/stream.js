@@ -2,20 +2,21 @@
 import * as THREE from 'three';
 import { STREAM } from '../config.js';
 import { scene, camera, texQuality } from '../render.js';
-import { PIECE_OF, pieceAt } from '../roads/pieces.js';
-import { ROADS, KARAK_TILES, kMat, JOHOR_TILES, JOHOR_BUILDS, ASPH, boxSolid, GLOWS, POLES, POOLS, nightLit } from './country.js';
+import { PIECE_OF, RUNS, pieceAt } from '../roads/pieces.js';
+import { ROADS, KARAK_TILES, kMat, JOHOR_TILES, ASPH, boxSolid, GLOWS, POLES, POOLS, nightLit } from './country.js';
 import { state } from '../state.js';
-import { PIECE, STREAMED, UNBUILT, solids, piece, setPiece, claim, ownerOf, extra, setDue, tired, setCollect } from './build.js';
+import { PIECE, STREAMED, UNBUILT, BUILDS, solids, piece, setPiece, claim, ownerOf, extra, setDue, tired, setCollect } from './build.js';
 import { lampsOf, nightLamps, poolMeshes } from './streetlights.js';
 import { glints } from './reflectors.js';
 import { sigLit, sigGlow, setSigDirty } from '../traffic/signals.js';
 import { greens, asphalt, groundMat } from '../weather/sky.js';
 // A streamed piece, built: what the page built of it as it loaded (its own - parked while it's dropped: the streets'
-// strips, the lamps, reflectors and lights the passes over every road made) back in the world, then what world/johor.js
-// builds there (JOHOR_BUILDS) made, its lamps drawn (streetlights: lampsOf), its boxes made solid. Dropped: all of it out
+// strips, the lamps, reflectors and lights the passes over every road made) back in the world, then what the world's
+// modules build there (world/build: BUILDS - world/karak.js, resort.js, homes.js, the roadside's stations and workshops,
+// world/johor.js) made, its lamps drawn (streetlights: lampsOf), its boxes made solid. Dropped: all of it out
 // of the world - the scene, the solids (each piece keeps its own: vals), the lamps' glows (each its slot in GLOWS kept,
 // blanked: nearLights' 32 m index stays good), nightLamps, poolMeshes, glints, sigLit / sigGlow, the weather's lists -
-// and its GPU buffers and textures let go (never those the rest of the world draws with: KEEP); what johor.js built
+// and its GPU buffers and textures let go (never those the rest of the world draws with: KEEP); what its makers built
 // thrown away, the parked kept for next time. One job at a time - a tile, a build, a drop - a slice a frame till
 // tired (world/build: a generator yields once past due); its piece set and Math.random its own (extra) while it runs
 export const BUILD = 6000, DROP = 10000, BUDGET = 2, LIFT = 25; // m, m, ms a frame, ms a frame while a jump is faded
@@ -68,7 +69,7 @@ export function* buildPiece(id) {
     yield* putSolids(S.kept);
     S.home = true;
   }
-  for (const make of JOHOR_BUILDS[id] ?? []) { const g = make(); if (g?.next) yield* g; if (tired()) yield; } // what world/johor.js builds there
+  for (const make of BUILDS[id] ?? []) { const g = make(); if (g?.next) yield* g; if (tired()) yield; } // what the world's modules build there
   yield; // (a slice ends here: what the builds pushed onto POLES and POOLS kept aside by step - for lampsOf, its lamps)
   lampsOf(S.poles, S.pools);
   if (tired()) yield;
@@ -98,7 +99,7 @@ export function* dropPiece(id) {
     if (tired()) yield;
     yield* cutSolids(S.kept);
   }
-  const made = S.made ?? new Set(), mats = S.mats ?? new Set(); // what world/johor.js built: thrown away
+  const made = S.made ?? new Set(), mats = S.mats ?? new Set(); // what its makers built: thrown away
   for (const o of made) { scene.remove(o); claim(o, null); releaseGpu(o); }
   drop(nightLamps, o => made.has(o)); drop(poolMeshes, o => made.has(o));
   drop(greens, m => mats.has(m)); drop(asphalt, m => mats.has(m)); drop(nightLit, ([m]) => mats.has(m));
@@ -108,7 +109,7 @@ export function* dropPiece(id) {
   yield* cutSolids(P.vals);
   P.vals = new Map();
   P.solids.length = 0;
-  for (const key of JOHOR_TILES.solids) if (JOHOR_TILES.square(key) === id) JOHOR_TILES.solids.delete(key); // (its tiles' trees: solid again when built again)
+  for (const T of [KARAK_TILES, JOHOR_TILES]) for (const key of T.solids) if (T.square(key) === id) T.solids.delete(key); // (its tiles' trees: solid again when built again)
 }
 // a slice of a job: its piece set, Math.random its own; a build's lamps, glows and objects kept as they're made - the
 // POLES and POOLS it pushed taken out (drawn by lampsOf), the GLOWS put in its slots (its first build's, kept)
@@ -184,12 +185,12 @@ export const OUTLINE = new Map();
 function outline() {
   if (!STREAMED.size) return; // (nothing streamed in this country)
   const tris = new Map(), mat = kMat(ASPH);
-  for (const r of ROADS) if (r.run === 'johor' || STREAMED.has(r.piece)) for (let i = 0; i + 4 <= r.N; i += 4) {
-    const a = r.P[i], b = r.P[i + 4], id = pieceAt('johor', (a.x + b.x) / 2, (a.z + b.z) / 2), h = Math.min(r.half, 11) * 0.8, La = r.L[i], Lb = r.L[i + 4];
+  for (const r of ROADS) { const run = RUNS[r.piece] ? r.piece : PIECE_OF[r.piece].run; if (run) for (let i = 0; i + 4 <= r.N; i += 4) { // (a run's road: its place there)
+    const a = r.P[i], b = r.P[i + 4], id = pieceAt(run, (a.x + b.x) / 2, (a.z + b.z) / 2), h = Math.min(r.half, 11) * 0.8, La = r.L[i], Lb = r.L[i + 4];
     if (!STREAMED.has(id)) continue;
     const at = (p, L, s) => [p.x + L.x * s * h, p.y - 0.3, p.z + L.z * s * h], q = [at(a, La, 1), at(a, La, -1), at(b, Lb, 1), at(b, Lb, -1)];
     (tris.get(id) ?? tris.set(id, []).get(id)).push(...q[0], ...q[1], ...q[2], ...q[1], ...q[3], ...q[2]);
-  }
+  } }
   for (const [id, v] of tris) extra(() => {
     const b = PIECE_OF[id].box, ox = (b[0] + b[2]) / 2, oz = (b[1] + b[3]) / 2;
     for (let k = 0; k < v.length; k += 3) v[k] -= ox, v[k + 2] -= oz;

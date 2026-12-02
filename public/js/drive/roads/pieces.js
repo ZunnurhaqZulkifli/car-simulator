@@ -18,10 +18,10 @@ export const tag = (id, ...roads) => { for (const r of roads) { r.piece = id; PI
 export const extent = (roads, m = 0) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const r of roads) for (const p of r.P) b[0] = Math.min(b[0], p.x - m), b[1] = Math.min(b[1], p.z - m), b[2] = Math.max(b[2], p.x + m), b[3] = Math.max(b[3], p.z + m); return b; };
 export const inBox = (b, x, z) => x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3];
 // a run: its land grid's tiles (T: js/<run>.js's terrain) in squares, its towns ([id, their streets]) - each its piece,
-// streamed if it is
+// streamed if it is (and STREAM: R.streamed)
 export const RUNS = {};
 export function addRun(run, T, roads, towns, streamed = false) {
-  const W = T.cell * T.tile, S = W * SQUARE_TILES, R = RUNS[run] = { x0: T.x0, z0: T.z0, W, S, towns: [], squares: new Map() };
+  const W = T.cell * T.tile, S = W * SQUARE_TILES, R = RUNS[run] = { x0: T.x0, z0: T.z0, W, S, towns: [], squares: new Map(), streamed: STREAM && streamed };
   addPiece(run, 'run');
   for (const [id, streets] of towns) R.towns.push(addPiece(id, 'town', { run, box: extent(streets, 400) }, streamed));
   const blocks = new Set(T.tiles.map(([i, j]) => Math.floor(i / SQUARE_TILES) * 4096 + Math.floor(j / SQUARE_TILES))); // (the tiles' - world/karak-tiles: tileRun - with land, or a road)
