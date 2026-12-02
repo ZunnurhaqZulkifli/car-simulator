@@ -538,8 +538,9 @@ setPiece('karak');
 // Cempedak - three rows of bays, food stalls along its back facing the last, lamps, its board - and the lookout by the
 // sea off Jalan Padang Golf, at Tanjung Tembeling - a kerb and a rail round its edge, coin binoculars, its board. Each
 // on its apron, local +z out from its street
-for (const p of KQ_PARKS) at(p.apron.piece, () => {
+for (const p of KQ_PARKS) at(p.apron.piece, function* () {
   strip(p.apron, -p.half, 0.012, p.half, 0.012, 0x4a4a4c, i => i >= 2);
+  if (tired()) yield;
   const q = p.r.P[p.i], g = site(q.x, q.y, q.z, away(p.r, p.i, p.s)), e = p.len, h = p.half;
   const board = (lines, x, z) => { const b = kBoard(lines, 7, 2, '#1f5f8b'); b.position.set(x, 3, z); b.rotation.y = Math.PI; g.add(b); for (const o of [-2.8, 2.8]) siteBox(g, 0.14, 4, 0.14, 0x8c9096, x + o, 2, z + 0.1); }; // (facing the street)
   if (p.kind === 'park') {
@@ -559,7 +560,7 @@ for (const p of KQ_PARKS) at(p.apron.piece, () => {
   }
   mergeSite(g);
 });
-at(KU.piece, () => { // Kuantan's road in, from the LPT's end: as the west road's highway
+at(KU.piece, function* () { // Kuantan's road in, from the LPT's end: as the west road's highway (a slice at a time while streamed)
   setBatch(new Map([[ASPH, []]]));
   strip(KU, -7.6, 0.013, 7.6, 0.013, ASPH);
   for (const s of [1, -1]) {
@@ -568,6 +569,7 @@ at(KU.piece, () => { // Kuantan's road in, from the LPT's end: as the west road'
     paint(KU, s * 7.3, 0.2, i => i < KU.N - 6);
     strip(KU, s * 7.6, 0.009, s * 9.6, 0.009, GRAVEL, i => i < KU.N - 4);
     strip(KU, s * 10, 0, s * 10, 0.75, RAIL, i => i > 8 && i < KU.N - 10);
+    if (tired()) yield;
   }
   endBatch();
 });
