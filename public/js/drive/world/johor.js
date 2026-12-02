@@ -1,8 +1,8 @@
-// world/johor.js - the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops - streamed, each place's built when it's wanted (JOHOR_BUILDS). Uses: 7 files of world/, roads, config, three.
+// world/johor.js - the run to Johor Bahru drawn: its roads as stripe specs (drawn by world/johor-tiles), plazas, rest areas, signs and piers; Melaka, Batu Pahat and Johor Bahru, their landmarks, fuel and workshops - streamed, each place's built when it's wanted (world/build: at). Uses: 7 files of world/, roads, config, three.
 import * as THREE from 'three';
 import { STREAM } from '../config.js';
-import { E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JOHOR_ROADS, JRNR, JP, JSIDE, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet, nearestSample, pieceAt } from '../roads/index.js';
-import { strip, solid, setPiece, drain, tired, STREAMED } from './build.js';
+import { E2, SB, ML, BL, JL, JSLIPS, JOVER, JRINGS, JOHOR_ROADS, JRNR, JP, JSIDE, MELAKA, MK_STREETS, BATU_PAHAT, BP_STREETS, JOHOR_BAHRU, JB_STREETS, townStreet, nearestSample, pieceAt, PIECE_OF } from '../roads/index.js';
+import { strip, solid, setPiece, tired, STREAMED, at } from './build.js';
 import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
 import { fuelStation, away } from './stations.js';
@@ -10,12 +10,9 @@ import { workshop } from './workshops.js';
 import { floodlit } from './lamps.js';
 import { lpStrips, linkStrips, laneStrips, ringStrips, plazaStrips, plazaBuild, JPLAZAS, piers, restArea, restBuild, kSign, kBoard, townBuild, CONC } from './karak.js';
 setPiece('johor'); // (world/build: the run's - each thing to the town or square it stands in; the towns' own, below)
-// what's built at a place (its town or square: here) is made at once - or, streamed, kept as a maker in JOHOR_BUILDS[the
-// place], each run when that piece is built (world/stream.js: a maker may hand back a generator, run a slice at a time),
-// in the order the page builds them unstreamed. What the page needs before then (its stations' and workshops' places,
-// the rest areas' bay lines: part 'data') is made now
-export const JOHOR_BUILDS = {};
-const at = (id, make) => { if (STREAM) (JOHOR_BUILDS[id] ??= []).push(make); else { const g = make(); if (g?.next) drain(g); } };
+// what's built at a place (its town or square: here) is made at once - or, streamed, kept as a maker (world/build: at,
+// BUILDS[the place]), run when that piece is built. What the page needs before then (its stations' and workshops'
+// places, the rest areas' bay lines: part 'data') is made now
 const here = (x, z) => pieceAt('johor', x, z);
 // the roads (as the Karak run's: the E2 as the LPT, the links as the Gombak link, slips and the bridges over the E2 as
 // Genting Sempah's, roundabouts), the toll plazas - Sungai Besi at the start, Skudai near the end, each exit's on its
@@ -27,7 +24,7 @@ for (const r of JOVER) laneStrips(r, 4.5, 2);
 for (const r of JRINGS) ringStrips(r);
 for (const p of JPLAZAS) plazaStrips(p);
 for (const p of JPLAZAS) at(here(p.r.P[p.i].x, p.r.P[p.i].z), () => plazaBuild(p, { sungaiBesiToll: 'PLAZA TOL SUNGAI BESI', skudaiToll: 'PLAZA TOL SKUDAI', ayerKerohToll: 'PLAZA TOL AYER KEROH', ayerHitamToll: 'PLAZA TOL AYER HITAM' }[p.n]));
-if (STREAM) for (const id of STREAMED) at(id, () => piers(JOHOR_ROADS, (x, z) => here(x, z) === id)); // (each place's own)
+if (STREAM) { for (const id of STREAMED) if (PIECE_OF[id].run === 'johor') at(id, () => piers(JOHOR_ROADS, (x, z) => here(x, z) === id)); } // (each place's own)
 else piers(JOHOR_ROADS);
 // the rest areas: fuel either side, a workshop, a food court; the signs on the way - the R&Rs 1 km out, each exit 1 km
 // and 400 m out (either way), the distances after Sungai Besi's plaza and on the roads into the towns

@@ -43,7 +43,6 @@ export { SHOPS } from '../../world/workshops.js';
 export { ugShell, ugTubes } from '../../world/basement.js';
 export { turnSkyway, ASPH } from '../../world/karak.js';
 export { kTileKey, kBuild, kDrop, karakTick, KARAK_TILES, kMat, kMats } from '../../world/karak-tiles.js';
-export { JOHOR_BUILDS } from '../../world/johor.js';
 export { JOHOR_TILES, johorTick } from '../../world/johor-tiles.js';
 export { TRAFFIC } from './traffic.js';
 export { MAP_ROADS, MARKS, MAP_PLACES, OV_ROADS, TP_SPOTS } from './map.js';

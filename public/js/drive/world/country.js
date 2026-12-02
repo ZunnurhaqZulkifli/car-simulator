@@ -18,5 +18,5 @@ export const {
   terrainAt, surfaceAt, lands, // the land (world/land.js: as its terrain set it), its meshes for the weather (weather/sky.js)
   POLES, POOLS, GLOWS, nightLit, lampPost, roadPool, boxSolid, // what world/lamps.js and world/merge.js hold, as the pack built them (in its order: the engine reaches them only through here)
   LAMP_ROWS = [], POST_ROWS = [], RW, kMats = [], // lamps and reflectors along its roads (world/reflectors.js, world/streetlights.js), the runs' materials for the weather
-  KK, KP, LP, E2, JP, turnFerris = () => {}, turnSkyway = () => {}, ugShell = [], ugTubes = [], kTileKey, kBuild = () => {}, kDrop = () => {}, karakTick = () => {}, JOHOR_TILES, johorTick = () => {}, KARAK_TILES, kMat, ASPH, JOHOR_BUILDS = {}, // the runs and what moves (loop.js, world/stream.js)
+  KK, KP, LP, E2, JP, turnFerris = () => {}, turnSkyway = () => {}, ugShell = [], ugTubes = [], kTileKey, kBuild = () => {}, kDrop = () => {}, karakTick = () => {}, JOHOR_TILES, johorTick = () => {}, KARAK_TILES, kMat, ASPH, WARM_PIECES = [], // the runs and what moves (loop.js, world/stream.js)
 } = W;

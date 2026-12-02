@@ -199,6 +199,8 @@ URL options for `public/drive.html`:
 - `&at=pits`, `&at=bay<n>`, `&at=basement`, `&at=home2`, `&at=home3`, `&at=home4` or `&at=tp<n>` to start in the racetrack's pit garage, in a car park bay, in the car's own bay under home, at the Westhaven home, the Kuantan home, the Genting safe house or teleport n
 - `&country=de` for Germany (starts outside the Nordschleife's team garage; `&at=ring` too)
 - `&hour=0-3&season=…&sky=…` to set the time and weather
+- `&stream=0` to build the whole world as the page loads (otherwise the Genting / Kuantan run and the run to Johor Bahru
+  are built near the car only)
 - `&test_drive=1` to drive without saving
 
 The page's code is ES modules in `public/js/drive/` ([DRIVE-MODULES.md](DRIVE-MODULES.md): the module map, adding a car or

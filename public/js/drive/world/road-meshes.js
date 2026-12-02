@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { scene } from '../render.js';
 import { A, A_STATIONS, EXIT1, EXIT2, K1, K2, UTURNS, WS, XK, XW, NW, KS, EXIT3, K3, nearestSample, ON, SIDE, SIGHTS, FUEL_SITES, HT, M, V, CR, SL, VIL, VL, NA, NU, naAt, BP1, BP2, D, D2, D3, D4, S, AV, RB, ROUND, TR, TD, W, JUNCTIONS, STREETS, ADDED, nearStation } from '../roads/index.js';
-import { strip, awayFrom, paint, dashed, spot, opens, setBatch, endBatch, solid, setPiece } from './build.js';
+import { strip, awayFrom, paint, dashed, spot, opens, setBatch, endBatch, solid, setPiece, at } from './build.js';
 setPiece('core'); // (world/build: the pieces - core's, but where a road's own piece is said)
 export const ground = new THREE.Mesh(new THREE.PlaneGeometry(130000, 130000), new THREE.MeshLambertMaterial({ color: 0x5a7a4a }));
 ground.rotation.x = -Math.PI / 2;
@@ -90,7 +90,7 @@ strip(S, -9, 0.011, 9, 0.011, 0x77746e); // the mechanic's apron
 twoLane(NA, opens(NA, [...sideSpots(NA), ...bayJoins(NA), spot(BP2, BP2.N, 14), ...[[26, 5], [26, -7]].map(([a, o]) => spot(NU, nearestSample(NU, naAt(a, o)[0], naAt(a, o)[2]), 20))]),
   i => awayFrom(NA, NA.P[0], 25)(i) && awayFrom(NA, NA.P[NA.N], 70)(i)); // (the U-turn's bulbs open its edges, and no rails by them)
 for (const r of [BP1, BP2]) twoLane(r, undefined, i => awayFrom(r, r.P[0], 20)(i) && awayFrom(r, r.P[r.N], 20)(i)); // (no rails across the junctions' mouths)
-for (const p of SIDE) setPiece(p.apron.piece), strip(p.apron, -p.half, 0.012, p.half, 0.012, p.fuel ? 0x4a4a4c : 0x77746e, i => i >= (p.r === W ? 3 : 2)); // (past the west road's shoulder) // the roadside aprons, from the road's edge
+for (const p of SIDE) setPiece(p.apron.piece), at(p.apron.piece, () => strip(p.apron, -p.half, 0.012, p.half, 0.012, p.fuel ? 0x4a4a4c : 0x77746e, i => i >= (p.r === W ? 3 : 2))); // (past the west road's shoulder) // the roadside aprons, from the road's edge (a streamed piece's when it's built: world/build, at)
 // the viewpoint lay-by: asphalt, a stone wall along its edge, benches, a coin telescope and a sign
 setPiece('core');
 strip(V, -8.5, 0.013, 8.5, 0.013, 0x45454a);
