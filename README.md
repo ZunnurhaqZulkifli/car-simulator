@@ -41,6 +41,22 @@ are saved per car, and every drive, refuel, service and tune is logged so you ca
 
 ---
 
+## 🆕 What's new (30 Nov - 2 Dec 2026)
+
+| | |
+|---|---|
+| 🌏 **Countries** | The world is now countries, one loaded per page (`&country=my` / `&country=de`): **Malaysia**, and **Germany** with the Nordschleife moved there, its traffic keeping right. Fly between them from the airport's new **departures desk** (stop in its yellow box, engine off: DR 101 Kuala Lumpur, DR 202 Nürburg, DR 303 Tokyo coming soon) or from the country row in home's basement menu. A teleport to another country's place flies you there |
+| 🌦️ **Live per country** | Live clock, season and weather follow the country you're in: Kuala Lumpur's in Malaysia (no winter, snow falls as rain), the Nürburgring's in Germany |
+| 🇲🇾 **The run to Johor Bahru** | The North-South Expressway from Sungai Besi's toll plaza with its rest areas, off to **Melaka** (Stadthuys, Christ Church, Jonker Street, St Paul's Hill), **Batu Pahat**, and on into **Johor Bahru** to the Causeway, all from OpenStreetMap |
+| 🚛 **Fuel runs** | Every fuel station, home and the depot keep their own stock of each fuel (per country). The Actros tanker loads at the depot and unloads into a station's or the house's tanks at their tanker bays |
+| 📡 **Streaming** | The world is split into pieces. The Johor run, and now Genting, Kuantan and the KL–Karak / LPT too, are built only within 6 km of you and dropped past 10 km, in slices of about 2 ms a frame, without new stutters. Streaming Genting and Kuantan alone made the page load lighter: about a quarter fewer GPU geometries and less than half the textures. A teleport into an unbuilt place fades in while it builds, traffic waits where nothing is built, and one failing build can't freeze the game. `&stream=0` builds everything at load as before |
+| ⚡ **Smoother traffic and lights** | Cars out of sight move every 8th frame, traffic lists are kept between frames, the nearest street lamps come from a 32 m grid, and the basement skips drawing the outdoors when the ramp's mouth can't be seen |
+| 🧭 **Menus** | One look for every drive menu; teleports grouped by region in tabs with a search box, and the phone pad's list under the same headings |
+| 🧱 **Modular code** | `drive.html` is now a thin page over ES modules: a file per car and per road, the world, physics, traffic and UI each their own (`docs/DRIVE-MODULES.md`). Car pages share one engine-sound kit (`car-sound.js`) and one automatic-gearbox model (`car-gearbox.js`), and car tuning is split into data and logic |
+| 🧪 **Proof tools** | `tools/stream` (views compared pixel by pixel against master, the pieces check, a 300 km/h drive out and back, a throwing-build check), `tools/countries/probe.mjs` (Germany boots on its own and laps clean), `tools/traffic/npc-probe.mjs` seeds, and `tools/menus/probe.mjs` |
+
+---
+
 ## 🚗 The cars
 
 | Car | Engine | Gearbox | 3D drive | What's special |
