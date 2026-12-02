@@ -6,7 +6,7 @@
 // Headless Chrome (--mute-audio, a fresh profile in TMPDIR, killed on exit), ROOT's drive.html + js/drive/** (default
 // this checkout's public/), the rest from http://sim-app.test; ?test_drive=1, every non-GET answered here (never sent),
 // the pad relay (:8765, :8766) stubbed. EVAL=<js>: print that page expression's value instead. QUERY='&stream=0': more of
-// the page's query.
+// the page's query. BUILT=1 (below): every streamed piece built first.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -73,7 +73,9 @@ if (process.env.EVAL) {
   quit(); process.exit(0);
 }
 // ALL=1: every tile of both runs built once, a square at a time (measured, then let go): the squares' land, roads and
-// trees as they'd stream, not only those near the start
+// trees as they'd stream, not only those near the start. BUILT=1: every streamed piece built (world/stream.js), so the
+// checks and the table hold what each one's makers build, not only those near the start - and none of them makes a shader
+// (a problem) or a kind of mesh (a warning) that the page's warm-up didn't draw: core's, the engine's, WARM_PIECES'
 const r = await send('Runtime.evaluate', { returnByValue: true, awaitPromise: true, expression: `(async () => {
   const g = __dbg, T = g.THREE, PIECES = g.PIECES, REC = g.PIECE, ids = [...PIECES.map(p => p.id), 'shared'], out = { problems: [], warnings: [] };
   const bad = m => out.problems.length < 60 && out.problems.push(m), warn = m => out.warnings.length < 60 && out.warnings.push(m);
@@ -81,6 +83,20 @@ const r = await send('Runtime.evaluate', { returnByValue: true, awaitPromise: tr
     const R = g.RUNS[name], bySq = new Map();
     for (const key of run.tiles) if (!run.built.has(key)) { const ti = Math.floor(key / 4096), tj = key - ti * 4096, sq = g.squareAt(name, R.x0 + (ti + 0.5) * R.W, R.z0 + (tj + 0.5) * R.W); (bySq.get(sq) ?? bySq.set(sq, []).get(sq)).push(key); }
     for (const [sq, keys] of bySq) { for (const k of keys) run.build(k); out.allTiles = (out.allTiles ?? 0) + keys.length; (out.measured ??= []).push(measure(keys.map(k => run.built.get(k)), sq)); for (const k of keys) run.drop(k); await new Promise(res => setTimeout(res)); }
+  }
+  if (${!!process.env.BUILT}) { // (BUILT=1: every streamed piece built, its makers run - none making a shader, nor a kind of mesh, the page's warm-up didn't draw)
+    const S = g.modules['world/stream'], R = g.renderer, sc = g.scene, sig = o => { const m = [o.material].flat()[0], q = o.geometry; return m && q && (o.isMesh || o.isPoints || o.isLine || o.isSprite) ? [o.type, m.type, !!m.map, !!m.emissiveMap, m.vertexColors, m.side, m.transparent, m.blending, Object.keys(q.attributes).sort().join('+'), !!o.instanceColor].join('|') : null; };
+    const drawAll = () => { const off = []; sc.traverse(o => { if (o.frustumCulled || !o.visible) { off.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; } }); R.render(sc, g.camera); for (const [o, c, v] of off) Object.assign(o, { frustumCulled: c, visible: v }); };
+    const kinds = new Set(), add = o => o.traverse(c => { const k = sig(c); if (k) kinds.add(k); }), streamed = o => { for (let p = o; p; p = p.parent) if (g.STREAMED.has(g.ownerOf(p))) return true; return false; };
+    sc.traverse(o => { if (!streamed(o)) { const k = sig(o); if (k) kinds.add(k); } }); // (core's and the engine's: drawn wherever the drive starts)
+    for (const id of g.WARM_PIECES) if (S.SP[id]) { const on = S.SP[id].on; if (!on) S.finish(S.jobOf('build', id)); for (const o of g.PIECE[id].scene) add(o); if (!on) S.finish(S.jobOf('drop', id)); } // (and the warm-up's places)
+    drawAll(); const p0 = new Set(R.info.programs.map(p => p.cacheKey)); // (the engine's own never drawn yet - rain, snow: drawn now, not a piece's)
+    const newKinds = new Map();
+    for (const id in S.SP) { if (!S.SP[id].on) S.finish(S.jobOf('build', id)); for (const o of g.PIECE[id].scene) o.traverse(c => { const k = sig(c); if (k && !kinds.has(k)) newKinds.set(k, [...(newKinds.get(k) ?? []), id]); }); }
+    drawAll(); const fresh = R.info.programs.filter(p => !p0.has(p.cacheKey));
+    if (fresh.length) bad(fresh.length + ' shader(s) a streamed build made that the warm-up never drew (' + fresh.map(p => p.name || '?').join(', ') + '): add a piece making it to WARM_PIECES');
+    for (const [k, ids] of newKinds) warn('a kind of mesh the warm-up never drew (its first sight may stall building its pipeline): ' + k + ' in ' + [...new Set(ids)].join(' '));
+    out.builtAll = Object.keys(S.SP).length; out.newPrograms = fresh.length; out.newKinds = newKinds.size;
   }
   // what a list of objects draws: triangles (instances counted), objects, and rough GPU bytes - each geometry's buffers,
   // instance matrices and colours, textures (w x h x 4) - each counted once in the list
