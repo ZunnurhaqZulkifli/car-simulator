@@ -81,9 +81,9 @@ world is its pack (`countries/<code>/index.js`: Malaysia's roads and world, Germ
 country a page load, nothing of another's fetched - and read by the engine through `world/country.js`. The world is
 declared in pieces - core, Germany's ring, each run's towns and 11.5 km squares - each recording what it builds and
 owning its own meshes (the land, trees, street lamps, reflectors and traffic lights split a mesh a piece, nothing built
-for several at once), and the run to Johor Bahru's stream: its towns and squares built within 6 km of you and dropped
-past 10 km, a slice of under 2 ms a frame, a teleport there faded while what's in sight is built, its traffic held where
-it isn't (`?stream=0` builds it all as the page loads) ([docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md#streaming),
+for several at once), and both runs - Genting and Kuantan's, Johor Bahru's - stream: their towns and squares built
+within 6 km of you and dropped past 10 km, a slice of under 2 ms a frame, a teleport there faded while what's in sight
+is built, their traffic held where it isn't (`?stream=0` builds it all as the page loads) ([docs/DRIVE-MODULES.md](docs/DRIVE-MODULES.md#streaming),
 `tools/stream/pieces-check.mjs`, `tools/stream/edge-probe.mjs`; `tools/stream/views.mjs` holds a change to them to
 "looks and runs the same").
 
