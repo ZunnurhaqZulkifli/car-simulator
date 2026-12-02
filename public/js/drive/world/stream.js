@@ -1,9 +1,9 @@
-// world/stream.js - the streaming: the run to Johor Bahru's towns and squares (world/build: STREAMED) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame; a jump into one not built faded till it is; its outline where it isn't. Uses: config, render, roads, state, world, traffic/signals, weather/sky, three.
+// world/stream.js - the streaming: both runs' towns and squares (world/build: STREAMED - the Karak run's, Genting and Kuantan too, and the run to Johor Bahru's) built within 6 km of the camera and dropped past 10 km, with the runs' tiles a slice of at most 2 ms a frame; a jump into one not built faded till it is; its outline where it isn't. Uses: config, render, roads, state, world, traffic/signals, weather/sky, three.
 import * as THREE from 'three';
 import { STREAM } from '../config.js';
 import { scene, camera, texQuality } from '../render.js';
 import { PIECE_OF, RUNS, pieceAt } from '../roads/pieces.js';
-import { ROADS, KARAK_TILES, kMat, JOHOR_TILES, ASPH, boxSolid, GLOWS, POLES, POOLS, nightLit } from './country.js';
+import { ROADS, KARAK_TILES, kMat, JOHOR_TILES, ASPH, WARM_PIECES, boxSolid, GLOWS, POLES, POOLS, nightLit } from './country.js';
 import { state } from '../state.js';
 import { PIECE, STREAMED, UNBUILT, BUILDS, solids, piece, setPiece, claim, ownerOf, extra, setDue, tired, setCollect } from './build.js';
 import { lampsOf, nightLamps, poolMeshes } from './streetlights.js';
@@ -203,7 +203,8 @@ function outline() {
   });
 }
 // as the page loads (loop.js, before its warm-up draws everything once): each streamed piece's own as built so far
-// taken as its parked, what the rest of the world draws with as KEEP; then what's near the car built, the rest dropped
+// taken as its parked, what the rest of the world draws with as KEEP; then what's near the car built - and the warm-up's
+// (WARM_PIECES: dropped again once it's drawn them, streamWarmed) - the rest dropped
 export function streamInit() {
   if (!STREAM) return;
   for (const id of STREAMED) {
@@ -220,10 +221,11 @@ export function streamInit() {
     if (o.geometry) KEEP.add(o.geometry);
     for (const m of [o.material].flat()) if (m) { KEEP.add(m); for (const t of texturesOf(m)) KEEP.add(t); }
   });
-  for (const id of STREAMED) finish(jobOf(boxD(SP[id].box, state.x, state.z) < BUILD ? 'build' : 'drop', id));
+  for (const id of STREAMED) finish(jobOf(boxD(SP[id].box, state.x, state.z) < BUILD || WARM_PIECES.includes(id) ? 'build' : 'drop', id));
   outline();
   for (const [id, m] of OUTLINE) m.visible = UNBUILT.has(id);
   lastX = state.x; lastZ = state.z;
   lifted = true; // (the first frames: the tiles round the start built at once, as before)
   document.body.appendChild(fadeEl);
 }
+export const streamWarmed = () => { for (const id of WARM_PIECES) if (SP[id]?.on && boxD(SP[id].box, state.x, state.z) >= BUILD) finish(jobOf('drop', id)); }; // (loop.js, once its warm-up has drawn them)

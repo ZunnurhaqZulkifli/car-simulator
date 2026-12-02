@@ -156,7 +156,7 @@ const shot = (s, hour) => ev(`(async () => { const g = __dbg, T = g.THREE, cam =
   for (const f of g.FAR_SQUARES) f.visible = f.userData.box.distanceToPoint(cam.position) < 4000 * view;
   g.weather.hour = ${hour}; g.skyTick(0);
   const lights = g.headlights.map(l => l.intensity); g.headlights.forEach(l => (l.intensity = 0)); g.glintTick();
-  g.FERRIS.a = 0; g.turnFerris(0); g.SKYWAY.at = 0; g.turnSkyway(0);
+  g.FERRIS.a = 0; g.turnFerris(0); if (g.SKYWAY) g.SKYWAY.at = 0; g.turnSkyway(0); // (the SkyWay: built while Genting is, streamed)
   for (const J of g.SIGNALS) { J.ph = 0; J.s = 0; J.t = 0; J.st[0] = J.st[1] = 9; }
   g.signalsTick(1e-6, ${hour} > 19 || ${hour} < 6);
   const hid = []; // (no piece's: the car, the traffic, smoke, rain - hidden, its lights kept: the same shaders)
