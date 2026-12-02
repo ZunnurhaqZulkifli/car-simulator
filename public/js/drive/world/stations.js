@@ -4,10 +4,10 @@ import { stationKey, A_STATIONS, A, SIDE } from '../roads/index.js';
 import { floodlit, glowAt } from './lamps.js';
 import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
-import { setPiece } from './build.js';
+import { setPiece, piece, STREAMED, at } from './build.js';
 // fuel stations: canopy, two pump islands, a shop and a sign, on a site o m out from road r's sample i on side s
 // (local +Z along the road, +X away from it): the autobahn's, and the roadside ones on their aprons. part: 'data' its
-// place in STATIONS only, 'build' the station only (the run to Johor's while streamed: world/johor.js), 'all' both
+// place in STATIONS only, 'build' the station only (a streamed piece's, when it's built: world/build, at), 'all' both
 export const away = (r, i, s) => Math.atan2(s * r.L[i].x, s * r.L[i].z); // turned so local +z points away from road r on side s
 export const STATIONS = [];
 export function fuelStation(r, i, s, o, part = 'all') {
@@ -33,4 +33,7 @@ export function fuelStation(r, i, s, o, part = 'all') {
 }
 setPiece('core');
 for (const [i, s] of A_STATIONS) fuelStation(A, i, s, 31);
-for (const p of SIDE) if (p.fuel) setPiece(p.apron.piece), fuelStation(p.r, p.i, p.s, 24); // (each its apron's piece: world/build)
+for (const p of SIDE) if (p.fuel) { // (each its apron's piece: world/build)
+  setPiece(p.apron.piece);
+  if (STREAMED.has(piece)) fuelStation(p.r, p.i, p.s, 24, 'data'), at(piece, () => fuelStation(p.r, p.i, p.s, 24, 'build')); else fuelStation(p.r, p.i, p.s, 24);
+}

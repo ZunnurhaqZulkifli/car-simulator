@@ -5,7 +5,7 @@ import { floodlit, glowAt } from './lamps.js';
 import { site, siteBox } from './sites.js';
 import { mergeSite } from './merge.js';
 import { away } from './stations.js';
-import { setPiece } from './build.js';
+import { setPiece, piece, STREAMED, at } from './build.js';
 // workshops: one wide bay open to the road, a lift, a tool chest and a sign, on a site with local +Z away from the
 // road - the mechanic's north of the valley road, and the roadside ones on their aprons, 58 m out. part: as a fuel
 // station's (world/stations.js) - 'data' its place in SHOPS only, 'build' the workshop only, 'all' both
@@ -41,4 +41,8 @@ export function workshop(x, y, z, rot, part = 'all') {
 }
 setPiece('core');
 workshop(SHOP.x, 0, SHOP.z, 0);
-for (const p of SIDE) if (!p.fuel) setPiece(p.apron.piece), workshop(p.r.P[p.i].x + p.r.L[p.i].x * 58 * p.s, p.r.P[p.i].y, p.r.P[p.i].z + p.r.L[p.i].z * 58 * p.s, away(p.r, p.i, p.s));
+for (const p of SIDE) if (!p.fuel) { // (each its apron's piece: world/build)
+  setPiece(p.apron.piece);
+  const w = [p.r.P[p.i].x + p.r.L[p.i].x * 58 * p.s, p.r.P[p.i].y, p.r.P[p.i].z + p.r.L[p.i].z * 58 * p.s, away(p.r, p.i, p.s)];
+  if (STREAMED.has(piece)) workshop(...w, 'data'), at(piece, () => workshop(...w, 'build')); else workshop(...w);
+}

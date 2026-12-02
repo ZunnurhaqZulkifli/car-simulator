@@ -1,4 +1,4 @@
-// world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra). Uses: config, roads/core, roads/pieces, render, three.
+// world/build.js - what the world is built with: solids (what the car hits, in 40 m cells), strips along roads, merged batches; what each piece built (setPiece, PIECE), a mesh built for several split a piece each (byPiece, extra); a streamed piece's makers (BUILDS, at). Uses: config, roads/core, roads/pieces, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR } from '../config.js';
@@ -12,7 +12,7 @@ import { PIECE, STREAMED, RUNS, pieceAt } from '../roads/pieces.js';
 // by its box once the warm-up has them all (placeObject, loop.js) - one bigger than a square stays the run's. Something
 // built for several pieces at once is split, a piece each (byPiece, squares); 'shared' stays empty (what must stay built
 // whichever pieces are is core's, or no piece's: tools/stream/pieces-check.mjs). setPiece(null) ends it: the car, the
-// traffic, the sky. Streamed (world/stream.js: STREAMED, the run to Johor's towns and squares) a piece also keeps its
+// traffic, the sky. Streamed (world/stream.js: STREAMED, the runs' towns and squares) a piece also keeps its
 // solids themselves (vals: cell -> its capsules there), to take them out again when it's dropped; UNBUILT the streamed
 // pieces not built now. (PIECE and STREAMED fill as the country's pieces are declared: roads/pieces.js)
 export { PIECE, STREAMED };
@@ -57,6 +57,11 @@ export function extra(make) { const random = Math.random; Math.random = ownRando
 export let due = Infinity; export const setDue = v => (due = v);
 export const tired = () => due < Infinity && performance.now() > due;
 export const drain = g => { let r; while (!(r = g.next()).done); return r.value; };
+// what's built at a streamed piece (a run's town or square) kept as a maker, BUILDS[the piece], each run when that piece
+// is built (world/stream.js: a maker may hand back a generator, run a slice at a time), in the order the page makes them
+// unstreamed; at(id, make): kept there - or, a piece not streamed (?stream=0: none is), made at once
+export const BUILDS = {};
+export const at = (id, make) => { if (STREAMED.has(id)) (BUILDS[id] ??= []).push(make); else { const g = make(); if (g?.next) drain(g); } };
 // an unindexed geometry's computeVertexNormals() in slices: three r182's own arithmetic, so the same normals to the bit
 export function* normalsOf(geo) {
   const p = geo.attributes.position, n = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3), pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3(), cb = new THREE.Vector3(), ab = new THREE.Vector3();

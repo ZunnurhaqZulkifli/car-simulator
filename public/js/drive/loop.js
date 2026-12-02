@@ -8,7 +8,7 @@ import { eachNear, onRoad } from './roads/cells.js';
 import { KK, KP, LP, E2, JP, inBasement, inCarPark, CP, UG, rampY, turnFerris, ugShell, ugTubes, turnSkyway, kTileKey, kBuild, kDrop, karakTick, JOHOR_TILES, johorTick, surfaceAt, terrainAt } from './world/country.js';
 import { state, inUgBay, atHome, homeGarage, inPit, inGarage, atDesk } from './state.js';
 import { placeObject } from './world/build.js';
-import { streamInit, streamTick } from './world/stream.js';
+import { streamInit, streamTick, streamWarmed } from './world/stream.js';
 import { move } from './physics/collide.js';
 import { car, WHEEL_R, wheels, steeringWheel, tailMat, hmbl, EYE, body, dashAnchor } from './car/body.js';
 import { modelTail, modelTailGlow, modelReverse } from './car/model.js';
@@ -39,11 +39,12 @@ import { settingsEl, setTab, drawPadStatus, fpsEl } from './ui/settings.js';
 import { padSilent } from './input/pad.js';
 // one frame drawn while loading with nothing culled or hidden, so every shader and every object's GPU pipeline is built
 // (two of the run's tiles built for it - rainforest and the tunnel's lights, the estate's palms - and let go after).
-// Streamed, the run to Johor's places near the car are built first, the rest let go (world/stream.js): drawn too
+// Streamed, the runs' places near the car are built first, the rest let go (world/stream.js): drawn too - and the
+// warm-up's places (WARM_PIECES: every kind of mesh the streamed places make), let go after
 export const kWarm = KK ? [KK.P[KP.sempahRR.i], LP.P[KP.temerlohRR.i]].map(p => kTileKey(p.x, p.z)) : [], jWarm = JOHOR_TILES?.key(E2.P[JP.pagohRR.i].x, E2.P[JP.pagohRR.i].z); // (and one of the Johor run's; a country without the runs: none)
 streamInit();
-kWarm.forEach(kBuild);
-JOHOR_TILES?.build(jWarm, STREAM); // (streamed: its trees not made solid now - its square's, when that's built)
+kWarm.forEach(k => kBuild(k, STREAM)); // (streamed: their trees not made solid now - their square's, when that's built)
+JOHOR_TILES?.build(jWarm, STREAM);
 // now: on the Mac (ANGLE on Metal) that happens at an object's first draw, and a town first coming into view stalled
 // that frame 100-130 ms (compileAsync alone doesn't help: it only links). The lights never change, so they hold
 {
@@ -53,6 +54,7 @@ JOHOR_TILES?.build(jWarm, STREAM); // (streamed: its trees not made solid now - 
   for (const [o, culled, visible] of off) Object.assign(o, { frustumCulled: culled, visible });
   kWarm.forEach(kDrop);
   JOHOR_TILES?.drop(jWarm);
+  streamWarmed();
 }
 // the run to Johor Bahru's static objects (all of each south of z -5200), in 12 km squares, each drawn only within 4 km
 // of the camera (not even looked at otherwise), their matrices made once: every object costs each frame, out of sight too.

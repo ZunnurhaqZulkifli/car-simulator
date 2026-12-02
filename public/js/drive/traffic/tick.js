@@ -24,7 +24,7 @@ export let farEvery = 8; export const setFarEvery = v => (farEvery = v); // (too
 const bySI = (a, b) => a.s - b.s || a.i - b.i; // (along it, then as spawned: as a stable sort of npcs would have them)
 // an NPC on a streamed piece that isn't built (world/stream.js) is held where it is, neither moved nor drawn, till it's
 // built again: its piece - its road's, or on a run's long road its place there
-export const unbuiltAt = n => { const r = n.r; if (!(r.sp ??= r.run === 'johor' || STREAMED.has(r.piece))) return false; if (!RUNS[r.piece]) return UNBUILT.has(r.piece); const p = r.P[Math.min(Math.floor(n.s), r.N)]; return UNBUILT.has(pieceAt(r.piece, p.x, p.z)); };
+export const unbuiltAt = n => { const r = n.r; if (!(r.sp ??= STREAMED.has(r.piece) || !!RUNS[r.piece]?.streamed)) return false; if (!RUNS[r.piece]) return UNBUILT.has(r.piece); const p = r.P[Math.min(Math.floor(n.s), r.N)]; return UNBUILT.has(pieceAt(r.piece, p.x, p.z)); };
 export function trafficTick(dt) {
   const on = trafficOn; // each road's cars, in order along it: kept from frame to frame (so nearly in order already), those gone onto another road left out
   npcs.forEach((n, i) => { n.i = i; if (n.listed !== n.r) { if (on.has(n.r)) on.get(n.r).push(n); else on.set(n.r, [n]); n.listed = n.r; } });
