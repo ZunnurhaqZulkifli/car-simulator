@@ -1,16 +1,16 @@
-// world/resort.js - the Genting Highlands resort and Gohtong Jaya buildings. Uses: roads, world/terrain, world/build, render, world/lamps, three.
+// world/resort.js - the Genting Highlands resort and Gohtong Jaya buildings - streamed, built with Genting (world/build: at). Uses: roads, world/terrain, world/build, render, world/lamps, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import KARAK from '../../karak.js?v=6';
 import { scene } from '../render.js';
 import { onRoad } from '../roads/index.js';
-import { solid, setPiece } from './build.js';
+import { solid, setPiece, at } from './build.js';
 import { litWalls } from './lamps.js';
 import { karakLand, terrainAt } from './terrain.js';
 setPiece('genting'); // (world/build: the piece it's built in)
 // the Genting Highlands resort and Gohtong Jaya (OSM's footprints and storeys, on the land): walls in window bays as
 // the towns', flat roofs; First World's in its bands of colour. None where a road runs
-{
+at('genting', () => {
   const c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = c.height = 64;
   g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64);
@@ -43,4 +43,4 @@ setPiece('genting'); // (world/build: the piece it's built in)
     tint(roof, first ? 0xd9d6cf : 0x8d8a85);
   });
   scene.add(new THREE.Mesh(mergeGeometries(parts), litWalls(windows)));
-}
+});

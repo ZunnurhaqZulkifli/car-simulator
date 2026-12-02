@@ -1,9 +1,9 @@
-// world/karak.js - the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan. Uses: 8 files of world/, roads, render, three.
+// world/karak.js - the Genting / Kuantan run's roads as stripe specs, its plazas, signs, sights, the SkyWay and Kuantan - streamed, each place's built when it's wanted (world/build: at). Uses: 8 files of world/, roads, render, three.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene } from '../render.js';
-import { KP, GH, KK, LP, GB, GU, GA, GD, TL, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KARAK_ROADS, ease, nearestSample, RNR, eachNear, onRoad, D4, SIGHTS, KQ_PARKS, KQ, KUANTAN_STREETS, KU, JTOLLS, JRNR } from '../roads/index.js';
-import { solid, opens, awayFrom, dashed, spot, strip, setBatch, batch, endBatch, paint, setPiece, tired, drain, normalsOf } from './build.js';
+import { KP, GH, KK, LP, GB, GU, GA, GD, TL, EX1, EN1, EX2, EN2, EC, JR, RR, GRR, KARAK_ROADS, ease, nearestSample, RNR, eachNear, onRoad, D4, SIGHTS, KQ_PARKS, KQ, KUANTAN_STREETS, KU, JTOLLS, JRNR, pieceAt, PIECE_OF, RUNS } from '../roads/index.js';
+import { solid, opens, awayFrom, dashed, spot, strip, setBatch, batch, endBatch, paint, setPiece, tired, drain, normalsOf, STREAMED, at } from './build.js';
 import { sideSpots } from './road-meshes.js';
 import { floodlit, glowAt, litWalls } from './lamps.js';
 import { site, siteBox } from './sites.js';
@@ -12,6 +12,10 @@ import { mergeSite } from './merge.js';
 import { fuelStation, away } from './stations.js';
 import { workshop } from './workshops.js';
 setPiece('karak'); // (world/build: the run's - each thing to the town or square it stands in; Kuantan's own town, below)
+// what's built at a place (its town or square: here) is made at once - or, streamed, kept as a maker (world/build: at,
+// BUILDS[the place]), run when that piece is built. What the page needs before then (the stripes' specs and their walls,
+// the rest areas' stations and workshops' places and bay lines: part 'data', the tunnel's ends) is made now
+const here = (x, z) => pieceAt('karak', x, z);
 // the run to the Genting Highlands and Kuantan: its land and its roads are drawn tile by tile (960 m, the land's), only
 // near the car (karakTiles, below) - each stripe a spec now, [road, offset 1, height 1, offset 2, height 2, colour, on,
 // lit] (offsets m left of the centre line, or by sample), walls solid everywhere from the start
@@ -180,7 +184,8 @@ export function piers(roads, keep = () => true) {
   }
   if (piers.length) scene.add(new THREE.Mesh(mergeGeometries(piers), new THREE.MeshLambertMaterial({ color: CONC })));
 }
-piers(KARAK_ROADS);
+if (RUNS.karak.streamed) { for (const id of STREAMED) if (PIECE_OF[id].run === 'karak') at(id, () => piers(KARAK_ROADS, (x, z) => here(x, z) === id)); } // (each place's own)
+else piers(KARAK_ROADS);
 // a sign: white words on a board (expressway green; or blue, the plazas'), on its posts or under the canopy, facing
 // the way along road r at i it's read from (way: 1 along it, -1 back)
 export function kBoard(lines, w, h, bg = '#0b6b3a') {
@@ -206,7 +211,6 @@ export function kSign(r, i, way, side, lines, w = 7, h = 3) { // side: m left of
   solid(x, z, x, z, 0.5);
 }
 // the plazas' booths and canopies, their names, lit (a slice at a time while streamed: world/build's tired)
-export const plazaBooths = (p, name) => drain(plazaBuild(p, name));
 export function* plazaBuild(p, name) {
   {
     const { r, i, w } = p, t = r.curve.getTangentAt(i / r.N), g = site(r.P[i].x, r.P[i].y, r.P[i].z, Math.atan2(t.x, t.z)); // local +z along the road, +x its left
@@ -236,10 +240,10 @@ export function* plazaBuild(p, name) {
     mergeSite(g);
   }
 }
-for (const p of PLAZAS) plazaBooths(p, { gombakToll: 'PLAZA TOL GOMBAK', gentingToll: 'GENTING HIGHLANDS', karakToll: 'PLAZA TOL KARAK', kuantanToll: 'PLAZA TOL KUANTAN' }[p.n]);
+for (const p of PLAZAS) at(here(p.r.P[p.i].x, p.r.P[p.i].z), () => plazaBuild(p, { gombakToll: 'PLAZA TOL GOMBAK', gentingToll: 'GENTING HIGHLANDS', karakToll: 'PLAZA TOL KARAK', kuantanToll: 'PLAZA TOL KUANTAN' }[p.n]));
 { // the tunnel's portals: a concrete face round both bores, named; dimming the light inside (karakTick)
   const ends = [0, 1].map(e => { let i = e ? KK.N : 0; if (e) { while (i > 0 && !KK.tunnel(i)) i--; } else { while (i < KK.N && !KK.tunnel(i)) i++; } return i; });
-  for (const [k, i] of ends.entries()) {
+  for (const [k, i] of ends.entries()) at(here(KK.P[i].x, KK.P[i].z), () => {
     const t = KK.curve.getTangentAt(i / KK.N), g = site(KK.P[i].x, KK.P[i].y, KK.P[i].z, Math.atan2(t.x, t.z));
     for (const s of [1, -1]) siteBox(g, 14, 24, 3, CONC, s * 24.6, 10, 0);
     siteBox(g, 35.2, 16, 3, CONC, 0, 15.5, 0);
@@ -249,7 +253,7 @@ for (const p of PLAZAS) plazaBooths(p, { gombakToll: 'PLAZA TOL GOMBAK', genting
     plate.rotation.y = k ? 0 : Math.PI;
     g.add(plate);
     mergeSite(g);
-  }
+  });
   KK.tunnelEnds = ends;
 }
 // the rest-and-service areas (each side: fuel, a workshop, a food court), and the signs on the way. part (the run to
@@ -277,29 +281,30 @@ export function* restBuild(p, s, part = 'all') {
   floodlit(f, [[-14, -10, -10, -16], [14, -10, 10, -16]], [[0, -11, 34, 9]], 1, 1.1, false);
   mergeSite(f);
 }
-for (const p of RNR) for (const s of [1, -1]) restArea(p, s);
+for (const p of RNR) for (const s of [1, -1]) if (RUNS.karak.streamed) restArea(p, s, 'data'), at(here(p.r.P[p.i + 20].x, p.r.P[p.i + 20].z), () => restBuild(p, s, 'build')); else restArea(p, s);
 {
+  const sign = (r, i, way, side, ...more) => at(here(r.P[i].x + r.L[i].x * side * way, r.P[i].z + r.L[i].z * side * way), () => kSign(r, i, way, side, ...more));
   const km = (r, a, b) => Math.round(Math.abs(b - a) * 3 / 1000), rr = { sempahRR: 'Genting Sempah', bentongRR: 'Bentong', temerlohRR: 'Temerloh', gambangRR: 'Gambang', kuantanRR: 'Kuantan' };
   for (const p of RNR) for (const way of [1, -1]) {
     const i = p.i - way * 360 + (way > 0 ? 0 : 36), off = p.r === KK ? 19 : 14;
-    if (i > 10 && i < p.r.N - 10) kSign(p.r, i, way, off, [[`R&R ${rr[p.n]}`, 0.75], ['Petrol · Servis · Rehat   1 km', 0.5]], 7.5, 2.8);
+    if (i > 10 && i < p.r.N - 10) sign(p.r, i, way, off, [[`R&R ${rr[p.n]}`, 0.75], ['Petrol · Servis · Rehat   1 km', 0.5]], 7.5, 2.8);
   }
   const ex = nearestSample(KK, EX1.P[0].x, EX1.P[0].z);
-  for (const [d, label] of [[330, '1 km'], [130, '400 m']]) kSign(KK, ex - d, 1, 19, [['Genting Highlands', 0.75], [`Genting Sempah  ↖  ${label}`, 0.55]], 8, 3);
-  kSign(KK, KP.gombakToll.i + 140, 1, 19, [[`Genting Sempah  ${km(KK, KP.gombakToll.i, ex)} km`, 0.55], [`Bentong  ${km(KK, KP.gombakToll.i, KP.bentongRR.i)} km`, 0.55], [`Karak  ${km(KK, KP.gombakToll.i, KP.karakToll.i)} km`, 0.55]], 7, 3.4);
-  kSign(LP, 120, 1, 14, [[`Temerloh  ${km(LP, 0, KP.temerlohRR.i)} km`, 0.55], [`Gambang  ${km(LP, 0, KP.gambangRR.i)} km`, 0.55], [`Kuantan  ${km(LP, 0, LP.N)} km`, 0.55]], 7, 3.4);
-  kSign(GH, 40, 1, 10.5, [[`Gohtong Jaya  ${km(GH, 0, GH.N)} km`, 0.55], [`Genting Highlands  ${Math.round((GH.N + GU.N + GA.N) * 3 / 1000)} km`, 0.55]], 7, 2.6);
+  for (const [d, label] of [[330, '1 km'], [130, '400 m']]) sign(KK, ex - d, 1, 19, [['Genting Highlands', 0.75], [`Genting Sempah  ↖  ${label}`, 0.55]], 8, 3);
+  sign(KK, KP.gombakToll.i + 140, 1, 19, [[`Genting Sempah  ${km(KK, KP.gombakToll.i, ex)} km`, 0.55], [`Bentong  ${km(KK, KP.gombakToll.i, KP.bentongRR.i)} km`, 0.55], [`Karak  ${km(KK, KP.gombakToll.i, KP.karakToll.i)} km`, 0.55]], 7, 3.4);
+  sign(LP, 120, 1, 14, [[`Temerloh  ${km(LP, 0, KP.temerlohRR.i)} km`, 0.55], [`Gambang  ${km(LP, 0, KP.gambangRR.i)} km`, 0.55], [`Kuantan  ${km(LP, 0, LP.N)} km`, 0.55]], 7, 3.4);
+  sign(GH, 40, 1, 10.5, [[`Gohtong Jaya  ${km(GH, 0, GH.N)} km`, 0.55], [`Genting Highlands  ${Math.round((GH.N + GU.N + GA.N) * 3 / 1000)} km`, 0.55]], 7, 2.6);
 }
 // the Genting Highlands' sights: their sites paved (asphalt, Chin Swee's court past its car park in stone). Chin Swee's
 // temple on its terrace below the way up - a gate where its car park meets the road, a nine-storey pagoda and Qing
 // Shui's statue either side of its court, the SkyWay's middle station at its back between them; the lookout off the
 // way down - a kerb and a rail round its edge over the valley, coin binoculars, its board; lit at night
 export const sightSite = n => { const p = SIGHTS[n], q = p.r.P[p.i]; return site(q.x, q.y, q.z, away(p.r, p.i, p.s)); }; // (local +z out from its road)
-for (const [n, p] of Object.entries(SIGHTS)) {
+for (const [n, p] of Object.entries(SIGHTS)) at(p.apron.piece, () => {
   strip(p.apron, -p.half, 0.012, p.half, 0.012, 0x4a4a4c, i => i >= 2 && (n !== 'chinSwee' || i < 10));
   if (n === 'chinSwee') strip(p.apron, -p.half, 0.012, p.half, 0.012, 0xc9c1b1, i => i >= 10);
-}
-{
+});
+at(SIGHTS.chinSwee.apron.piece, () => {
   const t = sightSite('chinSwee'), RED = 0xa8231b, GOLD = 0xc9a03a, STONE = 0xd5cdbd, part = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); t.add(m); };
   for (const x of [-6.5, 6.5]) siteBox(t, 1, 7, 1, RED, x, 3.5, 12);         // the gate: its posts, beam and green-tiled roof
   siteBox(t, 15, 1.2, 1.4, RED, 0, 7.4, 12);
@@ -318,8 +323,8 @@ for (const [n, p] of Object.entries(SIGHTS)) {
   part(new THREE.CylinderGeometry(0.9, 1.1, 1.1, 12), GOLD, 18, 13.4, 48);
   floodlit(t, [[-26, 20, -18, 28], [26, 20, 18, 28], [-26, 40, -18, 46], [26, 40, 18, 46]], [[0, 18, 52, 26], [0, 44, 52, 26]], 1, 1.1, false);
   mergeSite(t);
-}
-{
+});
+at(SIGHTS.lookout.apron.piece, () => {
   const p = SIGHTS.lookout, l = sightSite('lookout'), e = p.len, h = p.half;
   siteBox(l, 2 * h, 0.5, 0.5, CONC, 0, 0.25, e - 0.25);                       // the kerb round its edge, a rail along the front
   for (const x of [-h + 0.25, h - 0.25]) siteBox(l, 0.5, 0.5, e - 8, CONC, x, 0.25, (e + 8) / 2);
@@ -333,12 +338,13 @@ for (const [n, p] of Object.entries(SIGHTS)) {
   for (const x of [-h + 1.2, -h + 6.8]) siteBox(l, 0.14, 4.3, 0.14, 0x8c9096, x, 2.15, 8.1);
   floodlit(l, [[-h + 1, e - 3, -h + 8, e - 10], [h - 1, e - 3, h - 8, e - 10]], [[0, e / 2 + 2, 2 * h, e - 6]], 1, 1.1, false);
   mergeSite(l);
-}
+});
 // the Awana SkyWay: gondolas from its station at the end of its car park on the way up, by Chin Swee's temple (its
 // middle station) to SkyAvenue at the top, ~2.2 km. The rope 9 m up through the stations (30 m at the top: in over the
 // theme park's rides), on towers where it would come within 12 m of the land (none on a road), up on one side and back
-// down the other; a cabin every ~75 m at 6 m/s (turnSkyway, each frame)
-export const SKYWAY = (() => {
+// down the other; a cabin every ~75 m at 6 m/s (turnSkyway, each frame, while it's built: streamed, with Genting)
+export let SKYWAY = null;
+at(SIGHTS.skyway.apron.piece, () => { SKYWAY = (() => {
   const ground = (x, z) => karakLand(x, z) ?? terrainAt(x, z), at = (n, o) => { const p = SIGHTS[n], q = p.r.P[p.i], L = p.r.L[p.i]; return new THREE.Vector3(q.x + L.x * p.s * o, q.y + 9, q.z + L.z * p.s * o); };
   const TOP = { x: -7631, z: 25682 }; // (a corner of SkyAvenue's footprint the rope comes into clear of the resort's other buildings)
   const stops = [at('skyway', SIGHTS.skyway.len - 10), at('chinSwee', 44), new THREE.Vector3(TOP.x, ground(TOP.x, TOP.z) + 30, TOP.z)];
@@ -396,8 +402,9 @@ export const SKYWAY = (() => {
   cabins.frustumCulled = false; // (they move: the bounds made at the start don't hold)
   scene.add(cabins);
   return { sup, stops, loop, s, total, n, cabins, at: 0, m: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), yAxis: new THREE.Vector3(0, 1, 0) };
-})();
+})(); turnSkyway(0); });
 export function turnSkyway(dt) {
+  if (!SKYWAY?.cabins.parent) return; // (not built, or dropped: world/stream.js)
   const w = SKYWAY, { loop, s } = w;
   w.at = (w.at + dt * 6) % w.total;
   for (let k = 0, j = 0; k < w.n; k++) {
@@ -410,18 +417,16 @@ export function turnSkyway(dt) {
   }
   w.cabins.instanceMatrix.needsUpdate = true;
 }
-turnSkyway(0);
-{ // the SkyWay's car park lit
+at(SIGHTS.skyway.apron.piece, () => { // the SkyWay's car park lit
   const p = SIGHTS.skyway, g = sightSite('skyway');
   floodlit(g, [[-p.half + 1, 14, -p.half + 8, 22], [p.half - 1, 14, p.half - 8, 22], [-p.half + 1, 40, -p.half + 8, 46], [p.half - 1, 40, p.half - 8, 46]], [[0, 18, 2 * p.half, 26], [0, 44, 2 * p.half, 26]], 1, 1.1, false);
-}
+});
 
 // Kuantan (KQ, in its own frame: each mesh about KQ.o): Sungai Kuantan and the sea, the beaches, the parks; a paved patch
 // round each junction (a turning circle at a dead end); the bridge over the river - parapets, the deck's edges and
 // underside, piers; the buildings - walls in window bays as the towns', flat roofs, tiled on the low ones; the state
 // mosque, turned as its footprint, its prayer hall under a great blue dome on a drum and four minarets; Menara Kuantan
 // 188, its shaft, glass deck and spire
-export const townMeshes = (T, streets, landmarks) => drain(townBuild(T, streets, landmarks));
 export function* townBuild(T, streets, landmarks = () => {}) { // (a town from OpenStreetMap in its frame about T.o - Kuantan, the Johor run's towns; landmarks: its own pieces, merged in. A slice at a time while streamed)
   const [ox, oz] = T.o, at = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(ox, 0, oz); scene.add(m); };
   const ground = (v, y, mat) => { // flat triangles [x, z, ...], facing up
@@ -505,7 +510,7 @@ export function* townBuild(T, streets, landmarks = () => {}) { // (a town from O
   at(geo, litWalls(windows));
 }
 setPiece('kuantan');
-townMeshes(KQ, KUANTAN_STREETS, ({ piece, drum }) => {
+at('kuantan', () => townBuild(KQ, KUANTAN_STREETS, ({ piece, drum }) => {
   const [ox, oz] = KQ.o;
   const [mx, mz, rot] = KQ.mosque, mm = new THREE.Matrix4().makeRotationY(rot).setPosition(mx, 0, mz), wall = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(mm);
   drum(38 * Math.SQRT2, 38 * Math.SQRT2, 0, 14, 0xf3f0e8, mm.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4)), 4); // (the hall: 76 m square)
@@ -527,13 +532,13 @@ townMeshes(KQ, KUANTAN_STREETS, ({ piece, drum }) => {
   piece(new THREE.CylinderGeometry(6, 11, 4, 24).translate(0, 162, 0), 0xd9d6cf, tm);
   piece(new THREE.CylinderGeometry(0.4, 1.5, 24, 8).translate(0, 176, 0), 0xc9cdd2, tm);
   solid(ox + KQ.tower[0], oz + KQ.tower[1], ox + KQ.tower[0], oz + KQ.tower[1], 16);
-});
+}));
 setPiece('karak');
 // Kuantan's car parks off its streets (KQ_PARKS, from karak.js's kuantan.places): the beach car park at Teluk
 // Cempedak - three rows of bays, food stalls along its back facing the last, lamps, its board - and the lookout by the
 // sea off Jalan Padang Golf, at Tanjung Tembeling - a kerb and a rail round its edge, coin binoculars, its board. Each
 // on its apron, local +z out from its street
-for (const p of KQ_PARKS) {
+for (const p of KQ_PARKS) at(p.apron.piece, () => {
   strip(p.apron, -p.half, 0.012, p.half, 0.012, 0x4a4a4c, i => i >= 2);
   const q = p.r.P[p.i], g = site(q.x, q.y, q.z, away(p.r, p.i, p.s)), e = p.len, h = p.half;
   const board = (lines, x, z) => { const b = kBoard(lines, 7, 2, '#1f5f8b'); b.position.set(x, 3, z); b.rotation.y = Math.PI; g.add(b); for (const o of [-2.8, 2.8]) siteBox(g, 0.14, 4, 0.14, 0x8c9096, x + o, 2, z + 0.1); }; // (facing the street)
@@ -553,8 +558,8 @@ for (const p of KQ_PARKS) {
     floodlit(g, [[-h + 1, e - 3, -h + 8, e - 10], [h - 1, e - 3, h - 8, e - 10]], [[0, e / 2 + 2, 2 * h, e - 6]], 1, 1.1, false);
   }
   mergeSite(g);
-}
-{ // Kuantan's road in, from the LPT's end: as the west road's highway
+});
+at(KU.piece, () => { // Kuantan's road in, from the LPT's end: as the west road's highway
   setBatch(new Map([[ASPH, []]]));
   strip(KU, -7.6, 0.013, 7.6, 0.013, ASPH);
   for (const s of [1, -1]) {
@@ -565,4 +570,4 @@ for (const p of KQ_PARKS) {
     strip(KU, s * 10, 0, s * 10, 0.75, RAIL, i => i > 8 && i < KU.N - 10);
   }
   endBatch();
-}
+});
